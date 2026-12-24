@@ -1,0 +1,216 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+
+namespace Tide.Net {
+    public sealed class Motion {
+        public int Low,High;
+        public byte Flags;
+        public float Speed=10, Life=1.6f, Amplitude, Frequency=1, Magnitude=3;
+    }
+    public sealed class Kind {
+        public bool Enemy, Solid, Full, Cover, Consumable, Player, Portal, Bag, ShootAbility;
+        public int Slot, Shots=1;
+        public int Hp,Defense,Cost;
+        public float Cooldown;
+        public byte[] Slots;
+        public float Rate=1, Arc;
+    }
+    public sealed class Types {
+        public readonly float[] Speed=new float[256];
+        public readonly float[] PushX=new float[256],PushY=new float[256];
+        public readonly bool[] Water=new bool[256], Hazard=new bool[256];
+        readonly Dictionary<int,Kind> known=new Dictionary<int,Kind>();
+        readonly Dictionary<int,Motion> patterns=new Dictionary<int,Motion>();
+        readonly Kind empty=new Kind();
+        readonly Motion normal=new Motion();
+        public Types(byte[] bytes) {
+            using(var r=new BinaryReader(new MemoryStream(bytes))) {
+                int count=r.ReadUInt16();
+                while(count-->0) {
+                    int n=r.ReadByte(), b=r.ReadByte();
+                    float speed=r.ReadSingle();
+                    PushX[n]=r.ReadSingle(); PushY[n]=r.ReadSingle();
+                    Speed[n]=(b&1)!=0?0:speed; Water[n]=(b&2)!=0; Hazard[n]=(b&12)!=0;
+                }
+                while(r.BaseStream.Position<bytes.Length) {
+                    int n=r.ReadUInt16(), b=r.ReadByte();
+                    var k=new Kind { Enemy=(b&1)!=0,Solid=(b&6)!=0,Full=(b&4)!=0,Cover=(b&14)!=0&&(b&1)==0,
+                        Consumable=(b&16)!=0,Player=(b&32)!=0,Portal=(b&64)!=0,Bag=(b&128)!=0,
+                        Slot=r.ReadByte(),Shots=r.ReadByte(),Rate=r.ReadSingle(),Arc=r.ReadSingle()*.01745329252f,
+                        ShootAbility=r.ReadByte()!=0 };
+                    known[n]=k;
+                    int projectiles=r.ReadByte();
+                    k.Hp=r.ReadInt32(); k.Defense=r.ReadInt32(); k.Cost=r.ReadInt32(); k.Cooldown=r.ReadSingle();
+                    k.Slots=r.ReadBytes(4);
+                    while(projectiles-->0) {
+                        int index=r.ReadByte();
+                        patterns[n*256+index]=new Motion { Flags=r.ReadByte(),Speed=r.ReadSingle(),Life=r.ReadSingle(),
+                            Amplitude=r.ReadSingle(),Frequency=r.ReadSingle(),Magnitude=r.ReadSingle(),
+                            Low=r.ReadInt32(),High=r.ReadInt32() };
+                    }
+                }
+            }
+        }
+        public Kind Get(int type) { Kind k; return known.TryGetValue(type,out k)?k:empty; }
+        public Motion Shot(int type,int index) { Motion m; return patterns.TryGetValue(type*256+index,out m)?m:normal; }
+    }
+
+    public sealed class Actor {
+        public int Id, Type;
+        public float X,Y,TargetX,TargetY,Delay,Flash;
+        public int[] Palette;
+        // An authoritative damage packet may be followed by a batched HP update.
+        public int ReportedDamage;
+        public float ReportWindow;
+        public int SpeechFill,SpeechBorder;
+        public float FaceX,FaceY,Stride,Attack,Walk,Slide,AttackPeriod;
+        public float ShotPeriod(Kind weapon) {
+            float rate=Condition(6)?1.5f:(1.5f+6.5f*Stat[28]/75f)*(Condition(20)?1.5f:1);
+            return 1/Math.Max(.1f,weapon.Rate*rate);
+        }
+        public int StepFrame {
+            get {
+                if(Attack>0) return Attack>AttackPeriod*.5f?4:5;
+                if(Walk<=0) return 0;
+                return Stride<.5f?1:2;
+            }
+        }
+        public void Aim(float angle,float period=.3f) {
+            FaceX=(float)Math.Cos(angle); FaceY=(float)Math.Sin(angle);
+            Attack=AttackPeriod=Math.Max(.001f,period);
+        }
+        public void Moved(float dx,float dy) {
+            if(dx*dx+dy*dy<.000001f) return;
+            if(Walk<=0) Stride=0;
+            Walk=.045f; Stride=(Stride+(float)Math.Sqrt(dx*dx+dy*dy)/3.5f)%1f;
+            if(Attack<=0) { FaceX=dx; FaceY=dy; }
+        }
+        public void MoveTo(float x,float y,float seconds) {
+            if(Distance2(x,y)>9) { Place(x,y); return; }
+            TargetX=x; TargetY=y; Slide=seconds;
+        }
+        public string Name="";
+        public string Speech="",Guild="";
+        public float SpeechLeft,LevelTime;
+        public int Facing=0,SpeechColor=0xffffff;
+        public bool FacesLeft;
+        public void Orient(float x,float y) {
+            float ax=Math.Abs(x),ay=Math.Abs(y);
+            // Keep the previous facing in a narrow band around the octant boundary.
+            if(ax+ay<.00001f) return;
+            if(Facing==0?ay>ax*1.04f:ax<=ay*1.04f) Facing=y>0?1:2;
+            else Facing=0;
+            if(ax>.03f*ay) FacesLeft=x<0;
+        }
+        public Kind Kind;
+        public readonly int[] Stat=new int[66];
+        public int Life { get { return Stat[1]; } set { Stat[1]=value; } }
+        public int Mana { get { return Stat[4]; } set { Stat[4]=value; } }
+        public Actor(int id,int type,Kind kind) {
+            Id=id; Type=type; Kind=kind; Stat[2]=100; Stat[59]=-1;
+            for(int i=8;i<20;i++) Stat[i]=-1;
+        }
+        public void Place(float x,float y) { X=TargetX=x; Y=TargetY=y; Slide=Walk=Attack=Stride=0; }
+        public bool Condition(int index) { return (Stat[29]&(1<<(index-1)))!=0; }
+        public float Distance2(float x,float y) { return (x-X)*(x-X)+(y-Y)*(y-Y); }
+    }
+
+    public sealed class Bolt {
+        public int Owner, Number,Source,Index;
+        public float X,Y,Age,StartX,StartY,Angle;
+        public Motion Pattern;
+        public bool Hostile, Local;
+        public List<int> Hits;
+        public void Advance(float dt) {
+            Age+=dt;
+            float fraction=Age/Math.Max(.001f,Pattern.Life), sign=(Number&1)==0?1:-1;
+            float travel=Age*Pattern.Speed, lateral=0, direction=Angle;
+            if((Pattern.Flags&4)!=0 && fraction>.5f) travel=Pattern.Speed*(Pattern.Life-Age);
+            if((Pattern.Flags&8)!=0) direction+=sign*.19635f*(float)Math.Sin(Age*18.85f);
+            if((Pattern.Flags&16)!=0) {
+                travel=sign*Pattern.Magnitude*(float)Math.Sin(fraction*6.283185f);
+                lateral=Pattern.Magnitude*(float)Math.Sin(fraction*12.56637f)*((Number&2)==0?1:-1);
+            } else if(Pattern.Amplitude!=0) lateral=sign*Pattern.Amplitude*(float)Math.Sin(fraction*Pattern.Frequency*6.283185f);
+            float c=(float)Math.Cos(direction),s=(float)Math.Sin(direction);
+            X=StartX+travel*c-lateral*s; Y=StartY+travel*s+lateral*c;
+        }
+    }
+
+    public sealed class EventLabel {
+        public string Text;
+        public float X,Y,Time;
+        public Actor Target;
+        public int Color;
+    }
+    public abstract partial class World {
+        public abstract void Home();
+        public abstract void Enter();
+        public abstract void Use(int index,float x,float y);
+        public abstract void Swap(Actor a,int from,Actor b,int to);
+        public abstract bool Shoot(float angle);
+        public abstract void Step(float dt,float dx,float dy);
+        public int EquipmentSlot(Kind k) {
+            if(Me!=null && Me.Kind.Slots!=null && k.Slot!=0)
+                for(int s=0;s<4;s++) if(Me.Kind.Slots[s]==k.Slot) return s;
+            return -1;
+        }
+        public readonly Dictionary<int,Actor> Actors=new Dictionary<int,Actor>();
+        public readonly Dictionary<int,int> Tiles=new Dictionary<int,int>();
+        public readonly List<Bolt> Bolts=new List<Bolt>();
+        public readonly List<EventLabel> Labels=new List<EventLabel>();
+        public readonly List<string> Messages=new List<string>();
+        public float RingX,RingY,Radius,RingTime;
+        public int Quest=-1;
+        public int Self, Width, Height;
+        public string Map="",Message="";
+        public float Notice, Hurt;
+        public bool Ended;
+        public Actor Me { get { Actor p; Actors.TryGetValue(Self,out p); return p; } }
+        public static int Cell(int x,int y) { return (y<<16)|(x&65535); }
+        public int Ground(int x,int y) {
+            if(x<0||y<0||x>=Width||y>=Height) return -1;
+            int tile;
+            return Tiles.TryGetValue(Cell(x,y),out tile)?tile:-1;
+        }
+        public void Say(string text) {
+            AddMessage("",-1,"",text);
+        }
+        public void Label(Actor a,string text,int col) {
+            if(Labels.Count>40) Labels.RemoveAt(0);
+            Labels.Add(new EventLabel { X=a.X,Y=a.Y,Text=text,Color=col,Time=1f,Target=a });
+        }
+        public void Launch(int owner,int number,float x,float y,float angle,Motion m,bool hostile,bool local,int source=-1,int index=0) {
+            if(Bolts.Count>=3000) Bolts.RemoveAt(0);
+            Bolts.Add(new Bolt { Owner=owner,Number=number,StartX=x,StartY=y,X=x,Y=y,Angle=angle,
+                Pattern=m,Hostile=hostile,Local=local,Source=source,Index=index });
+        }
+        public void Fade(float dt) {
+            if(SpellPixels.Count>0) AdvanceEffects(dt);
+            Notice-=dt; Hurt-=dt; RingTime-=dt;
+            for(int i=Impacts.Count-1;i>=0;i--) if((Impacts[i].Age+=dt)>=.3f) Impacts.RemoveAt(i);
+            for(int i=Labels.Count-1;i>=0;i--) if((Labels[i].Time-=dt)<=0) Labels.RemoveAt(i);
+            foreach(Actor a in Actors.Values) {
+                if(a.ReportWindow>0 && (a.ReportWindow-=dt)<=0) a.ReportedDamage=0;
+                if(a.LevelTime>0) a.LevelTime-=dt;
+                a.Flash-=dt; a.Walk-=dt; a.Attack-=dt; a.SpeechLeft-=dt;
+                if(a.Id==Self) continue;
+                float t=a.Slide>0?Math.Min(1,dt/a.Slide):Math.Min(1,dt*11);
+                a.Slide-=dt;
+                float x=(a.TargetX-a.X)*t,y=(a.TargetY-a.Y)*t;
+                a.Moved(x,y);
+                a.X+=x; a.Y+=y;
+            }
+        }
+        public Actor Near(bool portal) {
+            Actor found=null; float distance=1.0f;
+            if(Me==null) return null;
+            foreach(Actor a in Actors.Values) {
+                if(!(portal?a.Kind.Portal:a.Kind.Bag)) continue;
+                float d=a.Distance2(Me.X,Me.Y);
+                if(d<=distance) { distance=d; found=a; }
+            }
+            return found;
+        }
+    }
+}

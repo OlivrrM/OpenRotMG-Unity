@@ -1,0 +1,146 @@
+using UnityEngine;
+using Tide.Net;
+
+namespace Tide {
+    public sealed partial class Painter {
+        void ServicePanel(Actor npc,Controls pad) {
+            bool merchant=npc.Type==0x1ca,rename=npc.Type==0x1dc;
+            int type=merchant?npc.Stat[34]:npc.Type;
+            string title=merchant?c.Catalog.Label(type):rename?"Change Name":"Change Character";
+            string action=merchant?"Buy":rename?"Change":"Select";
+            int price=merchant?npc.Stat[36]:rename&&player.Stat[56]>0?1000:0;
+            if(merchant&&npc.Stat[42]<=0) { action="Sold out";price=0; }
+            else if(merchant&&price<=0) action="Unavailable";
+            if(type>0) c.Emblem(type,10,513,32);
+            c.Label(title,50,518,18,Gray,true,false,143);
+            if(merchant&&npc.Stat[45]>player.Stat[30]) {
+                c.Label("Rank Required:",32,558,16);
+                c.Bevel(146,554,38,24,0x1d1d1d,6);
+                c.Label(npc.Stat[45].ToString(),156,558,16,Gray,true,true,18);
+                c.RankStar(npc.Stat[45],165,558,16,false);
+                return;
+            }
+            bool hover=!pad.Pad&&pad.Pointer.x>=right+12&&pad.Pointer.x<right+108&&pad.Pointer.y>=330;
+            c.Bevel(32,554,136,32,hover?0xe1dfdc:0xffffff,5);
+            int color=0x292929;
+            if(pad.Pad) action+=" [A]";
+            if(price>0) {
+                c.Label(action+" for "+price,89,561,16,color,true,true,98,false);
+                c.Coin(!merchant||npc.Stat[40]==0,139,561,18);
+            } else c.Label(action,100,561,16,color,true,true,130,false);
+        }
+    }
+    public sealed partial class Harbour {
+        int loadingClass=0x30e,offerPrice,offerItem,offerCurrency;
+        string loadingMap="",dialogText="",nameError="";
+        Character deleting;
+        Actor vendor;
+        float loadingFadeUntil;
+        void Loading(float opacity=1) {
+            int start=c.QuadCount;
+            c.BoxAt(0,0,640,360,0);
+            string map=remote==null?status:remote.Map==""?loadingMap:remote.Map;
+            Definition d=c.Catalog.Find(loadingClass);
+            if(remote!=null&&d!=null&&d.Tiles.Length!=0) {
+                bool flip;
+                Frame f=d.Tiles[0].Animate(0,false,(int)(Time.unscaledTime*5)%2+1,out flip);
+                c.Draw(f,308,134,24,24,0,flip);
+            }
+            c.Label(map,400,remote==null?285:291,30,0xffffff,true,true,710,false);
+            if(opacity<1) c.FadeFrom(start,opacity);
+        }
+        void DesktopAccount() {
+            c.Bevel(209,157,382,276,0x999999,8);
+            c.Bevel(211,159,378,272,Slate,6);
+            c.Label("Play",400,179,30,0xffffff,true,true);
+            Move(4);
+            for(int i=0;i<3;i++) {
+                int y=230+53*i;
+                bool hit=Select(i,Hover(242,y,316,42));
+                c.Bevel(242,y,316,42,selected==i?0x696969:0x505050);
+                c.Label(i==0?"Play as guest":i==1?"Sign in":SoloLabel,
+                    400,y+10,20,selected==i?Amber:0xffffff,true,true);
+                if(!hit) continue;
+                if(i==0) SignIn(true);
+                else if(i==1) { user=password="";field=0;Go(Page.Login); }
+                else Solo();
+                return;
+            }
+            c.Label(profile.Temporary?"Guest progress is temporary.":"Character death online is permanent.",400,396,14,Silver,false,true);
+            if(Link(3,"back",400,36,520)||Back) Title();
+        }
+        void Notify(string text) { dialogText=text;Go(Page.Notice); }
+        void Interact() {
+            if(world==null||world.Me==null) return;
+            vendor=remote==null?null:world.Service();
+            if(vendor==null||world.Near(true)!=null) { world.Enter();return; }
+            if(remote.ActionPending) { Notify("Waiting for the last request to finish.");return; }
+            if(vendor.Type==0x1cc) { Disconnect();SignIn(false);return; }
+            if(vendor.Type==0x1dc) {
+                if(password.Length==0) { Notify("Register an account before choosing a name.");return; }
+                line=nameError="";
+                offerPrice=world.Me.Stat[56]!=0?1000:0;
+                Go(Page.Rename);return;
+            }
+            offerPrice=vendor.Stat[36];offerItem=vendor.Stat[34];offerCurrency=vendor.Stat[40];
+            if(vendor.Stat[42]<=0||offerItem<=0||offerPrice<=0) Notify("This item is unavailable.");
+            else if(world.Me.Stat[30]<vendor.Stat[45]) Notify("Requires "+vendor.Stat[45]+" class stars.");
+            else if(world.Me.Stat[offerCurrency==0?35:39]<offerPrice) Notify("Not enough "+(offerCurrency==0?"gold.":"fame."));
+            else Go(Page.Buy);
+        }
+        void CheckName() {
+            bool valid=line.Length>=3&&line.Length<=10;
+            foreach(char ch in line) valid&=ch>='A'&&ch<='Z'||ch>='a'&&ch<='z';
+            if(!valid) { nameError="Use 3 to 10 letters, without spaces.";return; }
+            if(remote.Me.Stat[35]<offerPrice) { Notify("You need "+offerPrice+" gold to change your name.");return; }
+            Go(Page.ConfirmName);
+        }
+        void ConfirmDialog() {
+            Page exit=remote!=null?Page.Playing:Page.Roster;
+            if(page==Page.Rename&&controls.Pad) {
+                Keyboard();
+                if(nameError!="") c.Label(nameError,400,470,16,Amber,true,true);
+                return;
+            }
+            bool entry=page==Page.Rename,notice=page==Page.Notice;
+            string title=page==Page.Delete?"Delete Character":page==Page.BuySlot?"Buy Character Slot":page==Page.Buy?"Buy Item":
+                page==Page.ConfirmName||entry?"Change Name":"OpenRotMG";
+            string message=notice?dialogText:entry?"Enter a name with 3 to 10 letters.":
+                page==Page.Delete?"Permanently delete "+c.Catalog.Label(deleting.Type)+" "+deleting.Level+"?":
+                page==Page.BuySlot?"Buy a character slot for "+offerPrice+" gold?":
+                page==Page.Buy?"Buy "+c.Catalog.Label(offerItem)+" for "+offerPrice+(offerCurrency==0?" gold?":" fame?"):
+                "Change your name to "+line+(offerPrice>0?" for "+offerPrice+" gold?":"?");
+            c.RectAt(0,0,800,600,0,158);
+            c.Bevel(178,182,444,236,0x999999,8);c.Bevel(180,184,440,232,Slate,6);
+            c.Label(title,400,202,30,0xffffff,true,true);
+            c.Label(message,400,entry?243:276,18,Silver,false,true,413);
+            if(entry) {
+                line=TypeInto(line,10);
+                c.Bevel(232,272,336,39,0x999999);c.Bevel(234,274,332,35,0x222222);
+                c.Label(line+"_",245,279,20);
+                c.Label(nameError!=""?nameError:offerPrice==0?"Free":offerPrice+" Gold",400,321,16,Amber,true,true);
+            }
+            if(!entry&&Ready&&!notice&&(controls.Step!=0||controls.Side!=0)) { selected=1-selected;keyboardFocus=true; }
+            if(Back) { Go(exit);return; }
+            for(int i=0;i<(notice?1:2);i++) {
+                int x=notice?318:218+200*i;
+                bool hover=Hover(x,354,164,42);
+                bool hit=entry?Ready&&(controls.Click&&hover||controls.Ok&&i==1):Select(i,hover);
+                bool on=hover||!entry&&selected==i&&(controls.Pad||keyboardFocus);
+                c.Bevel(x,354,164,42,on?0x6b6b6b:0x505050);
+                string label=notice?"OK":i==0?"Cancel":entry?"Next":page==Page.Delete?"Delete":page==Page.ConfirmName?"Change":"Buy";
+                c.Label(label,x+82,364,20,on?Amber:0xffffff,true,true);
+                if(!hit) continue;
+                if(i==0) Go(exit);
+                else if(entry) CheckName();
+                else if(page==Page.Delete&&account.Characters.Contains(deleting)) AccountRequest("native-char/delete");
+                else if(page==Page.BuySlot&&offerPrice==account.SlotPrice) AccountRequest("account/purchaseCharSlot");
+                else if(page==Page.Buy||page==Page.ConfirmName) {
+                    bool sent=page==Page.Buy?remote.Buy(vendor,offerItem,offerPrice,offerCurrency):remote.ChangeName(vendor,line,offerPrice);
+                    if(sent) Go(Page.Playing);else Notify("The offer changed or you moved away. Try again.");
+                }
+                return;
+            }
+        }
+    }
+}

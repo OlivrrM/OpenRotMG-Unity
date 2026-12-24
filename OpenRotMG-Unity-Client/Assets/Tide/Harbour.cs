@@ -1,0 +1,495 @@
+using UnityEngine;
+using UnityEngine.Networking;
+using Tide.Net;
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using C = Tide.Canvas2D;
+using Types = Tide.Net.Types;
+
+namespace Tide {
+    public sealed partial class Harbour : MonoBehaviour {
+        public const string GameName="OpenRotMG-Unity";
+        enum Page { Title, Online, Login, Waiting, Roster, Classes, Playing, Pause, Options, Finish, Failure, Bag, Chat, Rename, ConfirmName, Buy, BuySlot, Notice, Delete,
+            Players, Player, Trade, ConfirmTrade, Drop, Servers, Credits, Legends, Quit, MapPlayers }
+        Page page,back;
+        Options options;
+        readonly Profile profile=new Profile();
+        int chosenClass=0x30e,drag=-1;
+        float nextSave;
+        void Store(bool force) {
+            if(island==null||review||!island.Dirty||profile.UserChanged) return;
+            if(!force && Time.unscaledTime<nextSave) return;
+            nextSave=Time.unscaledTime+3;
+            profile.Character=island.Save();
+            profile.Best=best=Math.Max(best,island.Score);
+            profile.Save(); island.Dirty=false;
+        }
+        Controls controls;
+        Sounds sounds;
+        Camera cam;
+        C c;
+        Painter painter;
+        Types types;
+        World world;
+        Island island;
+        Session remote;
+        Account account;
+        Connection link;
+#if UNITY_XBOX360 && !UNITY_EDITOR
+        WWW request;
+#else
+        UnityWebRequest request;
+#endif
+        string user="",password="",line="",status="",error="";
+        float deadline,epoch;
+        int selected,best,slot=-1,field;
+        Actor holder;
+        bool blocked,review=false,localFailure;
+        Vector2 oldPointer;
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+        int windowWidth=1280,windowHeight=720;
+        float nextDisplay=0;
+#endif
+        bool showPerformance;
+
+        void ToggleDisplay() {
+#if UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            if(Time.unscaledTime<nextDisplay) return;
+            nextDisplay=Time.unscaledTime+.35f;
+            if(!Screen.fullScreen) {
+                windowWidth=Screen.width; windowHeight=Screen.height;
+                Resolution desktop=Screen.currentResolution;
+                Screen.SetResolution(desktop.width,desktop.height,true);
+            } else Screen.SetResolution(windowWidth,windowHeight,false);
+#endif
+        }
+
+        void Awake() {
+            Application.targetFrameRate=60;
+            Application.runInBackground=true;
+            QualitySettings.vSyncCount=1;
+            // Sampling across a sprite-sheet boundary at a partially covered pixel leaks adjacent tiles.
+            QualitySettings.antiAliasing=0;
+            cam=gameObject.AddComponent<Camera>();
+            cam.transform.position=new Vector3(320,180,-10);
+            cam.clearFlags=CameraClearFlags.SolidColor; cam.backgroundColor=Color.black;
+            cam.orthographic=true; cam.orthographicSize=180; cam.farClipPlane=1800;
+            gameObject.AddComponent<AudioListener>();
+            profile.Begin(); controls=new Controls(); options=new Options(profile);
+            types=new Types(Resources.Load<TextAsset>("Types").bytes);
+            c=new C(new GameObject("Coast"));
+            sounds=new Sounds(gameObject,c.Catalog);
+            painter=new Painter(c,types);
+            best=profile.Best;
+#if UNITY_STANDALONE_WIN
+            review=Array.IndexOf(Environment.GetCommandLineArgs(),"-tide-review")>=0;
+            soloReview=review&&Array.IndexOf(Environment.GetCommandLineArgs(),"-tide-solo-review")>=0;
+            if(review) StartCoroutine(Review());
+#endif
+        }
+        void Go(Page destination) {
+            if(destination==Page.Pause&&!controls.Pad) { back=Page.Playing; destination=Page.Options; }
+            editing=-1; tapOwner=null;
+            drag=-1; dragOwner=null; holder=null; page=destination; selected=destination==Page.Classes?2:0; blocked=true; slot=-1; changed=Time.frameCount;
+            if(destination!=Page.Playing) Cursor.visible=true;
+        }
+        void Disconnect() {
+            loadingFadeUntil=0;accountAction="";report=null;sampleWorld=null;
+            Store(true);
+            controls.AutoFire=false;
+            if(link!=null) { link.Dispose(); link=null; }
+            if(request!=null) {
+#if !UNITY_XBOX360 || UNITY_EDITOR
+                request.Abort();
+#endif
+                request.Dispose(); request=null;
+            }
+            remote=null; world=null; island=null;
+        }
+        void Title() {
+            Disconnect(); StopLocal(); account=null; user=password=line=""; Go(Page.Title);
+        }
+        void Fail(string message) {
+            localFailure=localGame; Disconnect(); StopLocal(); user=password=""; error=message; Go(Page.Failure);
+        }
+        void Solo() {
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            if(!review||soloReview) { StartLocal(); return; }
+#endif
+            Disconnect(); controls.Rotation=Controls.DefaultRotation;
+            island=new Island(types,review?"":profile.Character,review?3107:0); world=island;world.Sound=sounds.Cue; Go(Page.Playing);
+        }
+        void SignIn(bool guest) {
+            if(guest) {
+                user=profile.Guest;
+                if(user.Length==0) {
+                    user=Guid.NewGuid().ToString("N");
+                    profile.Guest=user; profile.Save();
+                }
+                password="";
+            }
+            AccountRequest("");
+        }
+        string accountAction="";
+        void AccountRequest(string action) {
+            if(request!=null) return;
+            accountAction=action;
+            status=action==""?"Requesting character list":"Updating character list";
+            string endpoint=action==""?Account.Api:"https://game.openrotmg.org/legacy-api/"+action;
+            if(localGame) {
+                if(localKey==null || password!="" || action!=""&&action!="native-char/delete") { Fail("Unsupported singleplayer request."); return; }
+                endpoint="http://127.0.0.1:"+localHttp+"/legacy-api/"+(action==""?"native-char/list":action);
+            }
+            bool buy=action=="account/purchaseCharSlot";
+            string fieldName=buy?"ignore":"charId";
+            string value=buy?Guid.NewGuid().GetHashCode().ToString():action==""?"":deleting.Id.ToString();
+            Go(Page.Waiting);
+            try {
+#if UNITY_XBOX360 && !UNITY_EDITOR
+                WWWForm form=new WWWForm();
+                form.AddField("guid",user); form.AddField("password",password);
+                if(action!="") form.AddField(fieldName,value);
+                request=new WWW(endpoint,form);
+#else
+                var form=new Dictionary<string,string>();
+                form.Add("guid",user); form.Add("password",password);
+                if(action!="") form.Add(fieldName,value);
+                request=UnityWebRequest.Post(endpoint,form);
+                request.redirectLimit=0;
+                request.Send();
+#endif
+                deadline=Time.realtimeSinceStartup+18;
+            } catch(Exception) { Fail(localGame?"Cannot contact the local server.":"HTTPS is unavailable on this device."); }
+        }
+        void Connect(int id,int destination,int stamp,byte[] ticket) {
+            if(remote==null) loadingClass=chosenClass;
+            if(remote==null||loadingMap=="") loadingMap=destination==-2?"Nexus":"Realm";
+            foreach(Character ch in account.Characters) if(ch.Id==id) loadingClass=ch.Type;
+            if(link!=null) link.Dispose();
+            status=ticket.Length==0?(localGame?"Joining singleplayer":"Connecting to OpenRotMG"):"Entering another world";
+            Go(Page.Waiting); epoch=Time.realtimeSinceStartup; deadline=epoch+18;
+            try {
+                Packet hello=Account.Hello(user,password,destination,stamp,ticket,localKey);
+                link=new Connection(localGame?"127.0.0.1":account.Host,localGame?localPort:Account.Port,hello);
+                remote=new Session(types,id,link.Send); remote.ClassId=chosenClass; world=remote;world.Sound=sounds.Cue;
+            } catch(Exception e) { Fail("Cannot start the game connection. "+e.GetType().Name); }
+        }
+        void Network() {
+            if(page==Page.Finish) { PollReport(); return; }
+            if(page==Page.Waiting && Time.realtimeSinceStartup>deadline) { Fail("Server timed out. Check your connection."); return; }
+            if(localGame&&localKey==null) { PollLocal(); return; }
+            if(request!=null && request.isDone) {
+#if UNITY_XBOX360 && !UNITY_EDITOR
+                if(!string.IsNullOrEmpty(request.error)) {
+#else
+                if(request.isError || request.responseCode!=200) {
+#endif
+                    Fail(localGame?"Local character list unavailable.":"Character list unavailable. Check HTTPS access."); return;
+                }
+                try {
+#if UNITY_XBOX360 && !UNITY_EDITOR
+                    string body=request.text;
+#else
+                    string body=request.downloadHandler.text;
+#endif
+                    if(accountAction!="") {
+                        request.Dispose(); request=null;accountAction="";
+                        if(body.Trim()=="<Success/>") SignIn(false);
+                        else Notify("The server declined this request. Check your character list.");
+                        return;
+                    }
+                    account=Account.Parse(body,localGame); if(localGame) account.SlotPrice=0; newsOffset=lastHero=0;
+                }
+                catch(Exception) { Fail("Could not read roster. Check your sign-in."); return; }
+                request.Dispose(); request=null; loadingFadeUntil=Time.unscaledTime+.5f; Go(Page.Roster); return;
+            }
+            if(link==null) return;
+            remote.Clock=Mathf.Max(1,(int)((Time.realtimeSinceStartup-epoch)*1000));
+            for(int i=0;i<512;i++) {
+                Packet p=link.Poll();
+                if(p==null) { if(link.Error!=null) Fail(link.Error); break; }
+                try { remote.Accept(p); }
+                catch(Exception e) { Fail("Packet "+p.Id+"  "+e.GetType().Name); return; }
+                if(remote.Problem!=null) { Fail(remote.Problem); return; }
+                if(remote.Ended) { link.Dispose(); link=null; BeginDeath(); return; }
+                if(remote.Deal==null && (page==Page.Trade||page==Page.ConfirmTrade)) Go(Page.Playing);
+                else if(remote.Deal!=null && page!=Page.Trade && page!=Page.ConfirmTrade) Go(Page.Trade);
+                else if(page==Page.ConfirmTrade && remote.Deal!=null && !remote.Deal.Ready(remote.Clock)) Go(Page.Trade);
+                if(remote.Transfer!=null) {
+                    loadingMap=remote.NextMap;
+                    Connect(remote.CharacterId,remote.Destination,remote.Stamp,remote.Transfer); return;
+                }
+                if(page==Page.Waiting && remote.Me!=null) {
+                    loadingFadeUntil=Time.unscaledTime+.5f;
+                    Go(Page.Playing);
+                }
+            }
+        }
+        void Update() {
+            float aspect=Screen.width/(float)Mathf.Max(1,Screen.height);
+            cam.aspect=aspect;
+            cam.orthographicSize=Mathf.Max(180,(world!=null&&page!=Page.Finish&&options.Values[1]?320:240)/aspect);
+            if(!review && editing<0 && (controls.Keys[23]==KeyCode.F11 || page!=Page.Login&&page!=Page.Chat&&page!=Page.Rename)
+                && controls.Press(23))
+                ToggleDisplay();
+            bool waiting=profile.Loading;
+            profile.Tick();
+            if(profile.Loading) {
+                painter.Title(); Panel("Storage","Loading profile..."); painter.Finish(); return;
+            }
+            if(waiting) { options.Reload(); best=profile.Best; }
+            if(profile.UserChanged) {
+                Title(); profile.UserChanged=false; options.Reload(); best=0;
+            }
+            if(page==Page.Playing&&focused&&!review) options.ZoomCamera((controls.Press(34)?1:0)-(controls.Press(35)?1:0));
+            controls.Read(cam,options.Scale,options.Values[5],options.Values[6],page==Page.Playing&&focused&&!review,options.Values[1],options.Values[8],
+                world!=null&&world.Me!=null&&world.Me.Condition(11));
+#if UNITY_STANDALONE_WIN
+            if(review) {
+                controls.Pad=reviewPad;
+                if(reviewPointer!=Vector2.zero) controls.Pointer=reviewPointer;
+            }
+#endif
+            sounds.Settings(options,review);
+            Network();
+            float dt=Mathf.Min(.1f,Time.unscaledDeltaTime);
+            bool accepting=focused&&!review;
+            if(accepting && page==Page.Playing && controls.Lost&&controls.Pad) Go(Page.Pause);
+            if(accepting && page==Page.Playing && controls.Pause) { back=Page.Playing; Go(Page.Options); }
+            if(accepting && page==Page.Playing && controls.Bag) Go(Page.Bag);
+            if(page==Page.Playing && remote!=null && accepting && (Input.GetKeyDown(KeyCode.P)||controls.People))
+                OpenPlayers();
+            if(page==Page.Playing && remote!=null && accepting && controls.MapPeople) ShowTargets(Vector2.zero,true);
+            if(accepting && page==Page.Playing && remote!=null && (controls.Press(20)||controls.Press(28)||controls.Press(29)||controls.Press(30)||Input.GetKeyDown(KeyCode.JoystickButton6))) {
+                line=controls.Press(28)?"/":controls.Press(29)?"/tell ":controls.Press(30)?"/guild ":""; Go(Page.Chat);
+            }
+            if(page==Page.Playing && accepting && world!=null && world.Me!=null) {
+                if(controls.Press(33)) { showPerformance=!showPerformance;sampleWorld=null; }
+                if(controls.Press(31)||controls.Press(32)) {
+                    world.Scroll=Mathf.Clamp(world.Scroll+(controls.Press(31)?5:-5),0,Mathf.Max(0,world.ChatLog.Count-7));
+                    world.Notice=12;
+                }
+                if(controls.Zoom!=0) painter.ZoomMap(world,controls.Zoom);
+                if(!controls.Pad) PointerActions();
+                else { drag=-1;dragOwner=tapOwner=null; }
+                if(world==null) return;
+            }
+            bool active=page==Page.Playing && accepting;
+            Cursor.visible=!controls.Pad && (!active || controls.OverPanel);
+            if(accepting && remote!=null && page!=Page.Playing && page!=Page.Waiting && page!=Page.Chat && page!=Page.Rename &&
+                page!=Page.Finish && editing<0 && controls.Home) {
+                if(remote.Deal!=null) remote.CancelTrade();
+                remote.Home(); Go(Page.Playing);
+            }
+            if(active && !controls.Shoot && !controls.Ok && !controls.Interact) blocked=false;
+            if(world!=null && world.Me!=null && !world.Ended && (active||remote!=null||review)) {
+                Vector2 v=active?controls.Move:page==Page.MapPlayers&&accepting?controls.KeyboardMove:Vector2.zero;
+#if UNITY_STANDALONE_WIN
+                if(soloReview&&localGame&&page==Page.Playing) v=testMotion;
+#endif
+                float angle=Mathf.Atan2(controls.Aim.y,controls.Aim.x);
+                if(active && !blocked && drag<0) {
+                    if(controls.Shoot||controls.AutoFire) world.Shoot(angle);
+                    if(controls.Cast) {
+                        world.Use(1,world.Me.X+controls.Aim.x*controls.Reach,world.Me.Y+controls.Aim.y*controls.Reach);
+                    }
+                    if(controls.Interact) { Interact(); if(world==null) return; }
+                    if(controls.QuickSlot>=0) Quick(world.Me,controls.QuickSlot);
+                    if(controls.Quick||controls.Press(25)) {
+                        int potion=controls.Quick?0xa22:0xa23;
+                        for(int i=4;i<12;i++) if(world.Me.Stat[8+i]==potion) { Quick(world.Me,i); break; }
+                    }
+                    if(controls.Home) world.Home();
+                }
+                int steps=Mathf.Max(1,Mathf.CeilToInt(dt*60));
+                for(int i=0;i<steps;i++) world.Step(dt/steps,v.x,v.y);
+                if(island!=null) {
+                    Store(island.Ended);
+                    if(island.Ended) BeginDeath();
+                }
+            }
+            if(page==Page.Bag&&world!=null&&world.Me!=null) Inventory();
+            painter.InventoryIndex=page==Page.Bag?selected:-1;
+            painter.MapHover=page==Page.Playing;
+            painter.HeldIndex=page==Page.Bag&&slot>=0?slot+(holder==world.Me?0:12):-1;
+            if(page==Page.Finish) DeathBackdrop();
+            else if(page!=Page.Waiting && world!=null && world.Me!=null) painter.WorldView(world,options,controls);
+            else painter.Title(page==Page.Title);
+            if(page!=Page.Playing) Menu();
+            if(drag>=0 && world!=null && world.Me!=null)
+                c.Icon(dragItem,controls.Pointer.x-12,controls.Pointer.y-12,24);
+            if(showPerformance&&page==Page.Playing&&world!=null&&world.Me!=null) Performance();
+            if((page==Page.Playing||page==Page.Roster)&&Time.unscaledTime<loadingFadeUntil) Loading(Mathf.SmoothStep(0,1,(loadingFadeUntil-Time.unscaledTime)*2));
+            if(profile.Saving) c.Text("SAVING",5,5,1,C.Gold);
+            if(page==Page.Title && profile.Temporary) c.Text("TEMPORARY SESSION  /  SAVES UNAVAILABLE",280,339,1,C.Gold);
+            painter.Finish();
+            oldPointer=controls.Pointer;
+        }
+        bool focused=true;
+        void OnApplicationFocus(bool focus) {
+            focused=focus;
+            if(focus) return;
+            drag=-1; dragOwner=tapOwner=null; blocked=true;
+            if(controls!=null) controls.AutoFire=false;
+            Cursor.visible=true;
+        }
+        void OnDestroy() {
+            Disconnect(); StopLocal(); profile.Close();
+            if(sounds!=null) sounds.Dispose();
+            if(c!=null) c.Dispose();
+        }
+
+#if UNITY_STANDALONE_WIN
+        bool reviewPad;
+        Vector2 reviewPointer;
+        IEnumerator Review() {
+            yield return new WaitForSeconds(.6f);
+            if(Controls.Stick(new Vector2(.1f,.1f),.19f)!=Vector2.zero ||
+                Mathf.Abs(Controls.Stick(new Vector2(1,1),.19f).magnitude-1)>.001f)
+                throw new InvalidOperationException("Stick test failed");
+            Debug.Log("TIDE stick tests OK");
+            foreach(int scale in new int[]{20,30,40}) for(int i=0;i<360;i++) {
+                Vector2 dir=Controls.Rotate(Vector2.right,i*Mathf.Deg2Rad);
+                Vector2 delta=dir*Controls.AimLimit(dir,scale,scale==20)*scale;
+                if(Mathf.Abs(delta.x)>(scale==20?246.1f:166.1f)||Painter.FocusY+delta.y<13.9f||Painter.FocusY+delta.y>346.1f)
+                    throw new InvalidOperationException("Gamepad aim outside playfield");
+            }
+            Debug.Log("TIDE 1080 controller aim limits OK");
+            Array.Clear(options.Values,0,options.Values.Length);
+            if(soloReview) {
+                yield return StartCoroutine(SoloReview());
+                Debug.Log("TIDE review complete"); Application.Quit(); yield break;
+            }
+            string guest=Environment.GetEnvironmentVariable("TIDE_LIVE_GUEST");
+            if(!string.IsNullOrEmpty(guest)) {
+                user=guest;
+                SignIn(false);
+                while(page==Page.Waiting) yield return null;
+                if(page==Page.Roster && account.Characters.Count>0) {
+                    Connect(account.Characters[0].Id,-2,0,new byte[0]);
+                    while(page==Page.Waiting || (page==Page.Playing && remote.Ticks<12 && Time.realtimeSinceStartup<deadline))
+                        yield return null;
+                }
+                if(remote!=null && remote.Ticks>=12) {
+                    int others=0,portals=0;
+                    foreach(Actor a in remote.Actors.Values) {
+                        if(a.Kind.Player) {
+                            if(a.Id!=remote.Self) { others++; a.Name="Guest"+others; }
+                            else a.Name="Guest";
+                        }
+                        if(a.Type==0x712 && a.Name.Length>0) portals++;
+                    }
+                    Debug.Log("TIDE live OK. Ticks "+remote.Ticks+" tiles "+remote.Tiles.Count+" actors "+remote.Actors.Count+
+                        " other players "+others+" realm portals "+portals);
+                    remote.Notice=0;
+                    int merchants=0,renderable=0;
+                    foreach(Actor actor in remote.Actors.Values) {
+                        actor.SpeechLeft=0;
+                        if(actor.Type!=0x1ca||actor.Stat[34]<=0) continue;
+                        merchants++;
+                        Definition item=c.Catalog.Find(actor.Stat[34]);
+                        if(item!=null&&item.Tiles.Length>0) renderable++;
+                    }
+                    Debug.Log("TIDE live merchant graphics "+renderable+" of "+merchants);
+                    int snow=0;
+                    foreach(int tile in remote.Tiles.Values) if(tile==129) snow++;
+                    Debug.Log("TIDE winter paving tiles "+snow);
+                    yield return null;
+                    yield return new WaitForEndOfFrame();
+                    Capture("Online");
+                }
+                else Debug.LogWarning("TIDE live failed. "+page+" "+error);
+                Title();
+            }
+            for(int i=0;i<18;i++) {
+                if(i==1) { Go(Page.Options); optionsTab=0; back=Page.Title; }
+                if(i==2) {
+                    Solo(); options.Values[0]=false;
+                    for(int j=0;j<53;j++) island.Step(1/60f,0,0);
+                    island.Shoot(-1.9f);
+                    for(int j=0;j<6;j++) island.Step(1/60f,0,0);
+                }
+                if(i==3) { options.Values[0]=true; }
+                if(i==4) Go(Page.Bag);
+                if(i==5) { Title(); account=new Account { Stars=1,Fame=22,Credits=100,Capacity=1 }; account.BestFame[0x30e]=22; Go(Page.Classes); }
+                if(i==6) {
+                    Solo(); controls.Rotation=.45f; options.Values[1]=true;
+                    island.Me.Place(24.5f,43.5f); island.Use(1,24,40);
+                    for(int k=0;k<11;k++) island.Step(1f/60,-.4f,.5f);
+                }
+                if(i==7) {
+                    controls.Rotation=0; options.Values[1]=false; options.ZoomSteps=2;
+                    island.Me.Place(24.5f,45.1f);
+                }
+                if(i==8) {
+                    options.Values[0]=false;options.ZoomSteps=0;
+                    island.Home();
+                    island.Me.Place(13.5f,15.5f);
+                    for(int j=0;j<6;j++) {
+                        Actor a=new Actor(4000+j,classes[j+1],types.Get(classes[j+1]));
+                        a.Name="Guest"+(j+1); a.Place(10.5f+j,12.5f); a.Stat[56]=j%2;a.Stat[30]=j*13;
+                        island.Actors.Add(a.Id,a);
+                    }
+                    int[] stats=island.Me.Stat; stats[7]=20; stats[57]=43; stats[58]=100;
+                    stats[20]=46; stats[48]=1;stats[21]=9;stats[49]=8;stats[22]=36;
+                    stats[26]=18; stats[27]=49;stats[52]=4;stats[28]=45;
+                    stats[10]=0xa5d;stats[11]=0xa25;stats[12]=-1;stats[16]=0xa23;
+                    for(int j=0;j<4;j++) {
+                        Actor a=new Actor(5000+j,0x120,types.Get(0x120));
+                        a.Place(11.5f+j,17.5f); island.Actors.Add(a.Id,a);
+                    }
+                }
+                if(i==9) controls.Rotation=.65f;
+                if(i==10) { Title(); Go(Page.Online); }
+                if(i==11) {
+                    account=new Account { Name="Guest",Capacity=1,Stars=5,Credits=200,Fame=194,SlotPrice=600 };
+                    account.Characters.Add(new Character { Type=0x30e, Level=20,Fame=172 });
+                    for(int j=0;j<10;j++) {
+                        account.News.Add(j==0?"News from OpenRotMG":"Your "+c.Catalog.Label(classes[j])+" died at level "+(20-j));
+                        account.Icons.Add(j==0?"news":"fame");
+                        account.Tags.Add(j==0?"Welcome to the Nexus!":"You earned "+(40-j)+" glorious Fame");
+                        account.Dates.Add((int)(DateTime.UtcNow-new DateTime(1970,1,1)).TotalSeconds-86400*(7+j));
+                    }
+                    Go(Page.Roster);
+                }
+                if(i==12) { Go(Page.Options);optionsTab=1; }
+                if(i==13) { Go(Page.Login); }
+                if(i==14) { Go(Page.Servers); }
+                if(i==15) { Go(Page.Credits); }
+                if(i==16) { Go(Page.Options);optionsTab=3; }
+                if(i==17) { Go(Page.Login);reviewPad=true; }
+                yield return null;
+                yield return new WaitForEndOfFrame();
+                Capture(i.ToString());
+            }
+            Go(Page.Options);optionsTab=0;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Controller");
+            reviewPad=false;
+            if(c.Catalog.Find(0x30e)!=null && (c.Catalog.Projectile(0xa97,0)==null||
+                c.Catalog.Find(0x30e).Tiles[0].Rows<3 || c.Catalog.Find(0x310).Prerequisites.Length<2))
+                throw new InvalidOperationException("Missing animation, projectile or class data");
+            Vector2 test=Controls.Rotate(Controls.Rotate(new Vector2(1,0),.93f),-.93f);
+            if((test-Vector2.right).sqrMagnitude>.00001f || Painter.PointSlot(new Vector2(452,248),false)!=4||
+                Painter.PointSlot(new Vector2(612,280),true)!=11) throw new InvalidOperationException("Camera or inventory targeting");
+            Debug.Log("TIDE camera and inventory tests OK");
+            if(Controls.Turn(0,1,.1f)>=0 || Controls.Turn(0,-1,.1f)<=0)
+                throw new InvalidOperationException("Camera rotation direction");
+            foreach(bool wide in new bool[]{true,false}) for(int slotIndex=0;slotIndex<12;slotIndex++) {
+                Vector2 p=new Vector2((wide?520:440)+.6f*(34+44*(slotIndex%4)),.6f*(384+44*(slotIndex/4)));
+                if(Painter.PointSlot(p,wide)!=slotIndex) throw new InvalidOperationException("Misaligned slot");
+            }
+            Debug.Log("TIDE classic HUD and Q/E tests OK");
+            yield return StartCoroutine(ParityReview());
+            Debug.Log("TIDE review complete"); Application.Quit();
+        }
+        void Capture(string suffix) {
+            Texture2D capture=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
+            capture.ReadPixels(new Rect(0,0,Screen.width,Screen.height),0,0);
+            capture.Apply();
+            System.IO.File.WriteAllBytes(Application.dataPath+"/../../../Logs/Review"+suffix+".png",capture.EncodeToPNG());
+            Destroy(capture);
+        }
+#endif
+    }
+}

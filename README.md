@@ -1,0 +1,148 @@
+# OpenRotMG-Unity
+
+An independent Unity 5.4.1f1 client for [OpenRotMG](https://openrotmg.org/). [Download the Windows and Xbox 360 preview](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.2.0-preview). Online character death is permanent. Use a guest for initial tests and leave valuable characters in the regular client until the multiplayer paths have been checked on your hardware.
+
+## Version 0.2.0 preview
+
+This build adds a death and fame report with a character portrait, rising totals, bonus descriptions and a scrollable list. The server supplies the statistics. A failed report request can be retried from the death screen. Press Enter or A to finish the count, then continue to refresh the roster. The death review uses a simulated death and a sample report.
+
+The scrolling title map now blends adjacent terrain and draws trees in depth order. Portraits face right. The display fades into the roster and new maps. In the Nexus, approach a dye or cloth to preview the colors on your character. Walking away cancels the preview. Previewing never spends gold or alters the saved outfit. Item descriptions highlight effects in yellow. Unusable equipment has a red slot background. Nearby hits play sounds within six tiles. Leveling up emits two green particle spirals.
+
+| Singleplayer Nexus | Animated death report with sample stats |
+| --- | --- |
+| ![Wizard at a Nexus portal](https://raw.githubusercontent.com/OlivrrM/OpenRotMG-Unity/v0.2.0-preview/Docs/Nexus.png) | ![Death screen after the tally](https://raw.githubusercontent.com/OlivrrM/OpenRotMG-Unity/v0.2.0-preview/Docs/Death.png) |
+
+## Start playing
+
+**Windows** — Extract the whole Windows archive and run `Play.cmd`. It starts the 32-bit player with a compatibility setting scoped to the game. Keep the executable and its data folder together. You can keep an older extraction while testing a new build. Close one before starting the other because normal launches share player settings, guest identity and singleplayer data. Press F11 or open Options → Graphics → Fullscreen Mode to switch displays. Returning to windowed mode restores the previous window size. You can resize the window or rebind the shortcut in Hot Keys.
+
+**Xbox 360** — Extract the Xbox archive into its own directory on your test hardware. Keep `Xbox360.xex` and the complete `Media` directory together. Sign in on controller one before launching the XEX. Choose a storage device if prompted. Wait for SAVING to disappear before quitting. A temporary-session warning means the game cannot retain a guest key, settings or an offline character across launches. The local test title ID is `4C54D7A9`. Its global uniqueness is unconfirmed. Check it against your installed titles before using storage. The package has been compiled locally and has yet to run on console hardware.
+
+**Online play** — Choose play, then Play as guest or Sign in. Select account on the title screen to open the sign-in dialog directly. Choose a character, or choose New character and an unlocked class. A new account starts with Wizard. Move up from the Nexus spawn to find realm portals. Stand on a portal and use the enter control. Escape to the Nexus before losing all HP. Menus do not pause the online world. The client uses the official HTTPS roster endpoint and the game host returned by OpenRotMG over TCP port 2050. Guest access is device specific. Account passwords are not saved.
+
+**Windows singleplayer** — Choose Play → Singleplayer or select Singleplayer under Servers and then Play. The included 64-bit OpenRotMG server starts on this PC and listens only on loopback. Allow time for the world to initialize. Choose New Character → Wizard, then walk north from the Nexus through the center aisle to a Realm entrance. Press 0 or click Enter to travel. You can return to the Nexus with Insert or controller X. Death is permanent for the local character. The local world keeps running while you use menus. Back to home closes the connection and stops the server.
+
+The local database and offline guest identity are in `%USERPROFILE%\AppData\LocalLow\OpenRotMG-Unity\OpenRotMG-Unity\Singleplayer`. Back up that whole folder with the game closed. Online and offline identities and progress remain separate. The local client implements the offline game loop from [OpenRotMG Single Player](https://openrotmg.org/single-player/). The desktop launcher’s world hosting, joining friends, and import of live accounts are unavailable here.
+
+**Console practice** — The Windows server requires x64 Windows. On Xbox 360 the offline entry is called Practice and uses the earlier Saltwind campaign with a local save. The Windows change leaves previous Saltwind saves intact. The console cannot run the bundled server.
+
+## Controls
+
+| Action | Controller | Keyboard and mouse |
+| --- | --- | --- |
+| Move | Left stick | WASD |
+| Aim and set spell distance | Right stick direction and tilt | Mouse position |
+| Fire | Hold RT | Hold left mouse |
+| Ability | LT | Space or right mouse |
+| Enter portal or interact with a vendor | A | 0 or click the sidebar action |
+| Rotate and reset | LB or RB, click right stick to reset | Q or E, R to reset |
+| Health potion | Click left stick | Assign Health Potion in Hot Keys or use the backpack number |
+| Mana potion | Use X on the item in inventory | Assign Mana Potion in Hot Keys or use the backpack number |
+| Inventory and nearby loot | Y | Point to an item or assign an inventory key in Hot Keys |
+| Move item | A then A | Drag between HUD slots |
+| Use, equip or take | X in inventory | Double-click the item, Shift-click a consumable to use it, or press 1–8 for backpack slots |
+| Drop an item | RB on a backpack item in inventory, then confirm | Drag a carried item onto the playfield to drop it immediately, or press Delete over a backpack slot and confirm |
+| Nexus | X during play | Insert |
+| Toggle autofire | Optional Stick Fires setting | I |
+| Center on player | Hold RB and click right stick | Assign Toggle Centering of Player in Controls |
+| Players and trade | D-pad up | P |
+| Zoom minimap out or in | D-pad left or right | − or =, keypad − or +, minimap arrows or wheel |
+| Teleport | D-pad down, select a player, A | Click a minimap marker, select a name, click Teleport |
+| Camera zoom in or out | — | ] or [ |
+| Performance stats | — | F3 |
+| Toggle fullscreen | Console uses the entire display | F11 |
+| Chat | Back | Enter, / for commands, Tab for tells, G for guild |
+| Chat history | — | Page Up and Page Down |
+| Menu | Start | O or Esc |
+| Select and go back | D-pad, A and B | Arrows, Enter and Esc |
+
+**Dragging an item onto the playfield drops it without a prompt.** This applies to the online and Windows singleplayer sessions. The client ignores releases on the black borders and unused sidebar space. In the inventory, X takes, equips or uses an item. In the text keyboard it deletes a character.
+
+When the server supplies your account lists, select another player to lock or ignore them. Locked players take priority in the nearby list. Ignore suppresses their chat and speech bubbles. The server saves these changes. Use Unlock or Unignore from the same menu to reverse them.
+
+The controller keyboard uses A to type, Y to change case, X to delete and Start to submit. The trade window highlights offered items. Review the exchange with Y or Tab before accepting. Changes to either offer reset the confirmation.
+
+## Graphics and settings
+
+The classic 800 × 600 stage scales to fit the display. Side borders on widescreen displays keep the original 4:3 proportions. Both graphics modes use the imported sprite sheets, outlined characters and items, and orthographic 3D geometry. Move the pointer over a bar to see exact values. Hover over an item for details, scroll over the minimap to zoom, and click a nearby player to open their interaction menu. The minimap uses the Flash zoom progression from four pixels per tile down to the scale for the current world. Distant players appear at the edge. To choose among overlapping markers, click a name in the list before choosing Teleport. WASD keeps moving your character while the selector is open. Use the wheel or arrow keys to reach more than six names. Escape or B closes the list. Teleports wait for the server to approve the move. The client checks the world permission, paused or invisible targets, players who have left, and the ten-second cooldown.
+
+Approach the character changer to return to the roster. The name changer requires a registered account. The first name is free and a later change costs 1,000 gold. Check the price shown in the confirmation dialog. Merchant offers also require confirmation. A full roster shows the next character slot and its server price when available. The X on a character opens a permanent deletion confirmation. No transaction is retried automatically.
+
+The upper-right toolbar icon opens options in the Nexus and Vault and returns you to the Nexus in the field.
+
+Press Esc or Start to open Options. The five tabs are Controls, Hot Keys, Chat, Graphics and Sound. Switch tabs with the mouse, arrow keys or controller bumpers. Select a key on Windows to reassign it. Esc cancels rebinding. R resets the view to the diagonal camera. New desktop settings start with Allow Camera Rotation off, following the supplied Flash defaults. Turn it on under Controls for Q and E or controller bumpers. Existing saved rotation preferences carry over. On the console, controller rotation defaults to on. Assign Toggle Centering of Player in Controls. Assigning a key removes its previous action. F3 toggles a frame-time graph, frame rate, network traffic, tick rate, world coordinates, object counts, managed memory and camera information. Graphics includes Draw Shadows and Show Quest Portraits. Chat includes Text Bubbles. Losing focus releases input and clears autofire. It leaves the current screen open and the world running. F11 is retained as a Windows shortcut. Using a controller switches the settings to controller bindings and opens a controller keyboard for text entry. Mouse or keyboard input restores the desktop interface. The game continues online while menus are open.
+
+The additional graphics and quality-of-life settings start disabled. Enhanced Graphics adds dynamic light, shadows, glints and reflections. The camera keys change the scale independently of minimap zoom. Standard zoom is 100% and Wide View starts at 67%. Health bars, a larger reticle, stick firing and swapped sticks can be enabled separately. The Sound tab controls music, effects and weapon sounds. The speaker on the title and character screens toggles the supplied theme. The Windows test loaded 175 of 176 distinct audio names referenced by the client and supplied objects. The supplied files lack `spell/heal_nova`. No substitute plays for this clip.
+
+The title art, background map, Myriad Pro regular and bold type, and geometry references come from the supplied SWF. This UI adapts the 2012 layout for OpenRotMG-Unity. Options takes the editor position on the title bar, Legends shows the local practice record, and the account flow retains guest access and a controller keyboard. The exact behavior of every original Flash screen has not been reproduced.
+
+Classic rendering uses 50 stage pixels for each ground tile and per unit of elevation. White Bench geometry follows the server's connection data, with adjacent cells used when the data is absent. Composite tiles use neighboring terrain. Walking and attacks read the available sprite columns for each direction. Attack duration follows the weapon and dexterity, including status effects. The importer preserves timed animation sequences, animation probability, shared timing and moving terrain. The client combines higher-priority ground tiles with the 4 × 4 masks from the supplied movie. Side mask variants are picked deterministically for each neighborhood. The Flash player randomly selects a variant on a cache miss, so exact pixels can vary. The red glow follows server stat 59. In this server revision a player qualifies when an eligible character from the account ranks in the top ten by awarded death fame over seven days, thirty days or all time.
+
+## Flash comparison
+
+The following changes use the supplied Flash file and object data. The original code references below identify what was compared.
+
+| Area | Reference | Behavior in this build |
+| --- | --- | --- |
+| Sprites | TextureRedrawer, GameObject, the supplied character and grave definitions | Square one-stage-pixel outline at normal scale with a separate soft edge, darkening near the feet, names on the twelve grave types that request them and shadows on submerged players. The console shader uses fewer samples for the halo. |
+| Speech | Flash speech balloon and network text handler | Regular 14 px Myriad Pro text in a 150 px field with the original grey fill, white border, clipped corners and pointer. NPC, guild, private and merchant speech have distinct colors. |
+| Motion | Parameters, Player | The start and reset projection uses the Flash angle of 7π/4. Rotation is 3 radians per second. Confusion swaps and reverses movement axes before camera rotation and reverses turning. |
+| Conditions and combat | ConditionEffect, GameObject.damage, HitEffect, ExplosionEffect | Animated status icons, rising damage numbers and fragments sampled from the current sprite. The data can override individual colors with BloodProb and BloodColor. A hit emits 10 fragments, a death 30 and a stopped projectile 3. |
+| Spells | ShowEffect message 56 and the supplied server ability handlers | Potion, teleport, throw, nova, burst, line, area blast, ring and lightning particles. Some effects and exact particle timing still differ. Trails sample the path at fixed time intervals. |
+| Inventory | EquipmentToolTip and slot handlers | Descriptions, tier, damage, range, bonuses, binding hints and restrictions come from the imported objects. Dragging from nearby bags and Shift-clicking consumables work with the ordinary double-click actions. The server confirms inventory changes. |
+| Sound | ObjectProperties, Projectile, Player, Character, Container and inventory handlers | Local weapon volleys use the first projectile’s OldSound at 75% volume. The Energy Staff uses magicShoot. Consumables use use_potion. Indexed sounds come from packet 44. The supplied music loops at 30% volume. |
+
+The server suppresses the shooter's own bullet damage broadcasts for enemies. A recent local hit followed by removal of that enemy within eight tiles can trigger a death burst. This is a visual inference only. It can misclassify a nearby despawn or miss a kill at high latency. No client-side reward or kill message is generated.
+
+### Network comparison
+
+A static review found 70 numbered message constants in the supplied Flash client. The Unity session has 28 incoming dispatch cases and 27 distinct outgoing message IDs. Those numbers count code paths only. A parsed message can have incomplete behavior, and several Flash messages serve no gameplay function in the supplied server.
+
+| Remaining area | Flash message IDs | Result of comparison |
+| --- | --- | --- |
+| Guild creation, joining, invitations and ranks | 5, 8, 15, 40, 58, 77, 78 | Guild text and name coloring work separately. Management and invitations still need client support. |
+| Global announcements, pictures and files | 9, 28, 55 | The corresponding Flash delivery paths are absent. Normal server chat and character notices use different messages. |
+| Condition changes and client stats | 10, 75 | The client reads server-applied status flags. It does not send these legacy messages. |
+| Credit refresh and other collision reports | 48, 51, 66 | The supplied server reads and discards these. The Unity client handles player hits, enemy hits, blocked shots and currency updates separately. |
+
+The player menu reads list snapshots from message 46. Message 53 is sent only for a player action. The client waits for the server to return the updated list. Verification used simulated accounts.
+
+## Build from source
+
+Use Windows and Unity 5.4.1f1. The build scripts expect the editor under `C:\Program Files\Unity\Editor`. Xbox builds also require the matching Xbox 360 player module and a configured SDK. The source package omits the SDK, player binaries, imported art, editor caches, private guest state and unrelated starter assets.
+
+From the workspace root, use PowerShell. For original sprites, place your own supplied game file at `Supplied\openrotmg.swf` before importing. The import step needs FFDec in its default Windows installation folder, a JDK with javac and java on PATH, Python 3 and .NET Framework. The importer reads graphics, fonts, XML, sound references, map data and OBJ meshes without running Flash. It also copies the locally supplied file `Supplied\Realm of the Mad God Main Theme.mp3` into Unity Resources if present. The effects importer reads the game directories in `Supplied\Open-RotMG-Server-main\data\sfx` and optional overrides in `Supplied\sfx`. It skips the music folder. Audio event names refer to clips under `Assets/Tide/Resources/SuppliedSfx` in the Unity project. For example, the Energy Staff uses `magicShoot` for firing. The source ZIP excludes supplied graphics and audio. A build without the supplied assets uses fallback icons and lettering.
+
+The source archive includes the server code, runtime data and license under `ServerSource`. In the development workspace the builder also recognizes `Supplied\Open-RotMG-Server-main`. BuildSolo uses Python 3.10+, Rust stable via rustup, the MSVC x64 build tools and the Windows SDK. Cargo uses the supplied lockfile. Once dependencies are cached you can pass `--offline`. BuildSolo adapts a copy under `Logs\SoloServer` and puts the server executable and required data under `Builds\Windows\Singleplayer`. Preserve the server data files byte for byte, including line endings, for its content checks.
+
+```powershell
+python Tools/BuildSolo.py
+.\Tools\ImportArt.ps1
+.\Tools\Build.ps1 Prepare
+.\Tools\Test.ps1
+.\Tools\Build.ps1 Windows
+.\Tools\Review.ps1 -Display
+.\Tools\Review.ps1 -Solo
+.\Tools\Build.ps1 ConsoleBuild
+python Tools/Package.py
+```
+
+Prepare creates the input axes and configures the launch scene in a fresh extraction. The scene is `OpenRotMG-Unity-Client/Assets/Tide/Harbour.unity`. Windows review writes screenshots under `Logs` and exits. `-Display` exercises fullscreen and window restoration. `-Solo` creates an isolated test folder under Logs, starts and stops the server twice, checks character persistence, walks through the Nexus, enters a Realm, fires and returns home. The optional live review is for a separately provisioned private test guest. The teleport test uses an in-memory session with no outbound connection. Local tests use recorded packet fixtures and loopback TCP. The packaged Xbox player never deploys itself.
+
+## Verification and limits
+
+An earlier Windows build verified guest sign-in, the live Nexus map stream and the presence of other players. This revision was tested locally with the supplied server and packet fixtures. Local tests cover protocol framing, timing, movement, equipment, trade messages, practice encounters, local Realm entry, return to Nexus, death and saved-character recovery. The server does not report the client software used by the other players. A live teleport, realm combat, portal handoff, trade settlement, individual class behaviors, Xbox networking, controller feel, save-device behavior and performance still require play testing. Shop purchases, renaming, slot purchases and character deletion have not been exercised on live accounts. Guild administration, account registration, parts of the trade interface and some class-specific features remain incomplete.
+
+### Xbox 360 hardware checklist
+
+1. Check the development title ID and use a separate directory. Launch with a profile signed in on controller one. Record any storage warning or boot error before continuing.
+2. Start Practice. Verify all directions on both sticks, both triggers at once, and aim at full tilt. Rotate with LB and RB and click the right stick to reset. Movement should stay relative to the screen.
+3. Defeat a pirate, stand on the loot bag and press Y. Use X to take the robe, then X on the backpack slot to equip it. Toggle Enhanced Graphics and choose back to home. Wait until saving finishes. Relaunch and check the setting, the saved practice character, and the equipped robe.
+4. Select play and Play as guest. If the roster fails, note the message on the disconnected screen. A roster failure occurs before the game socket opens. If the roster loads but joining fails, record the exact message and whether the Nexus ever appeared. Keep credentials and guest identifiers private.
+5. In the Nexus check movement, animation, nearby players and the minimap. For a cross-client check, use a second player on the Flash client and verify each sees the other move. Test a realm only with a character you can afford to lose. Check that Back opens Chat. Close Chat and check that X returns to the Nexus.
+
+## Data and distribution
+
+The numerical type tables and packet tests use [OpenRotMG's server](https://github.com/OpenRotMG/Open-RotMG-Server/tree/8a4b73e) at revision `8a4b73e`. `Tests/packets.txt` is derived from `src/packets.json`. To regenerate `Types.bytes`, run `python Tools/ProtocolData.py PATH_TO_SERVER_DATA` with the directory containing `objects.xml` and `grounds.xml`. The upstream project's license is in `Notices/OpenRotMG-Server-LICENSE.txt`.
+
+The source tree contains the server, gameplay data, build scripts and Unity client. It excludes the raw Flash file, imported art, music, sound clips, SDKs, credentials and saves. The Windows and Xbox 360 downloads contain the compiled client and integrated game media. The Windows package also includes the local OpenRotMG server. Its source and license are under `ServerSource`, with desktop adaptations in `Tools/BuildSolo.py`. Third-party assets and code remain subject to their respective terms. No license has been selected for the new client code.

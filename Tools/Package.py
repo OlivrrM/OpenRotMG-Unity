@@ -1,0 +1,71 @@
+"""Make verified release archives. Keep supplied art, user state and SDK files out of the source archive."""
+from pathlib import Path
+from zipfile import ZipFile, ZIP_DEFLATED
+from hashlib import sha256
+from os import replace
+
+root = Path(__file__).resolve().parents[1]
+project = root / 'OpenRotMG-Unity-Client'
+packages = root / 'Packages'
+packages.mkdir(exist_ok=True)
+common = [root / 'README.md', root / 'Notices/OpenRotMG-Server-LICENSE.txt']
+digests = []
+
+def package(label, pairs):
+    out = packages / ('OpenRotMG-Unity-' + label + '.zip')
+    temp = out.with_suffix('.zip.partial')
+    with ZipFile(temp, 'w', ZIP_DEFLATED, compresslevel=6) as z:
+        for path, entry in sorted(pairs):
+            if not path.is_file() or path.is_symlink():
+                raise ValueError(path)
+            path.resolve().relative_to(root)
+            z.write(path, entry.as_posix())
+    with ZipFile(temp) as z:
+        if z.testzip() is not None or len(set(z.namelist())) != len(pairs):
+            raise ValueError('Archive is inconsistent')
+        for path, name in pairs:
+            if sha256(z.read(name.as_posix())).digest()!=sha256(path.read_bytes()).digest():
+                raise ValueError(str(name))
+    replace(temp,out)
+    digests.append(sha256(out.read_bytes()).hexdigest()+'  '+out.name)
+    print(out.name,len(pairs),'files verified',out.stat().st_size,'bytes')
+
+def entries(paths):
+    return [(p,p.relative_to(root)) for p in paths]
+
+sources = common + [root / n for n in ['Tools/ClassicData.py','Tools/ClassicFont.java',
+    'Tools/ProtocolData.py','Tools/ImportArt.cs','Tools/ImportArt.ps1','Tools/Package.py','Tools/BuildSolo.py','Tools/ImportSfx.ps1',
+    'Tools/Test.ps1','Tools/Review.ps1','Tools/Build.ps1','Tests/Checks.cs','Tests/packets.txt',
+    'Play.cmd','.gitignore','.gitattributes']]
+sources += [project/'Assets/Tide.meta',project/'ProjectSettings/ProjectVersion.txt']
+sources += [p for p in (project/'Assets/Tide').rglob('*') if p.is_file() and
+            p.suffix in {'.cs','.shader','.meta','.unity','.bytes'} and not any(x.startswith('Supplied') for x in p.parts)]
+server=root/'ServerSource'
+if not server.exists(): server=root/'Supplied/Open-RotMG-Server-main'
+server_files=[server/name for name in ('Cargo.toml','Cargo.lock','LICENSE','README.md','rust-toolchain.toml')]
+server_files += [p for p in (server/'src').rglob('*') if p.is_file()]
+game_data=[p for p in (server/'data').rglob('*') if p.is_file() and
+           p.relative_to(server/'data').parts[0] not in ('sfx','reference')]
+server_source=[(p,Path('ServerSource')/p.relative_to(server)) for p in server_files+game_data]
+package('Source', entries(sources)+server_source)
+for target, executable in [('Xbox360','Xbox360.xex'),('Windows','OpenRotMG-Unity.exe')]:
+    base=root/'Builds'/target
+    media=base/('Media' if target=='Xbox360' else 'OpenRotMG-Unity_Data')
+    # Debug symbols and linker input files carry build-machine paths. Ship the runtime only.
+    excluded={'.pdb','.mdb','.xdb','.def','.log','.tmp'}
+    binaries=[base/executable]+[p for p in media.rglob('*') if p.is_file() and p.suffix.lower() not in excluded]
+    if len(binaries)<5 or not (media/'resources.assets').is_file():
+        raise ValueError('Build incomplete: '+target)
+    if target=='Xbox360':
+        if binaries[0].read_bytes()[:4]!=b'XEX2':
+            raise ValueError('Invalid XEX')
+        package(target,entries(common)+[(p,p.relative_to(base)) for p in binaries])
+    else:
+        solo=base/'Singleplayer'
+        binaries += [solo/'OpenRotMG-Local.exe',solo/'LICENSE']
+        for p in game_data:
+            runtime=solo/p.relative_to(server)
+            if runtime.read_bytes()!=p.read_bytes(): raise ValueError('Stale data '+str(runtime))
+            binaries.append(runtime)
+        package(target,entries(common+[root/'Play.cmd']+binaries))
+(packages/'SHA256SUMS.txt').write_text('\n'.join(digests)+'\n',encoding='ascii')

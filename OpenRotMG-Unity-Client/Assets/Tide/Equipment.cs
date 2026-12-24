@@ -1,0 +1,187 @@
+using UnityEngine;
+using Tide.Net;
+using C=Tide.Canvas2D;
+
+namespace Tide {
+    public sealed partial class Harbour {
+        internal static readonly int[] classes={0x300,0x307,0x30e,0x310,0x31d,0x31e,0x31f,0x320,0x321,0x322,0x323,0x324,0x325};
+        string Missing(int id) {
+            Definition d=c.Catalog.Find(id);
+            if(d==null) return id==0x30e?"":"Requires imported class data";
+            int[] req=d.Prerequisites;
+            if(req==null) return "";
+            for(int i=0;i+1<req.Length;i+=2)
+                if(account.Best(req[i])<req[i+1]) return "Reach level "+req[i+1]+" with "+c.Catalog.Label(req[i]);
+            return "";
+        }
+        void ChooseClass() {
+            if(!AccountHeader(false)) return;
+            int n=classes.Length;
+            if(Ready) selected=(selected+controls.Side+5*controls.Step+n)%n;
+            bool click=false,showReason=controls.Pad;
+            for(int i=0;i<n;i++) {
+                int x=68+(i%5)*140,y=88+(i/5)*140,id=classes[i];
+                bool locked=Missing(id)!="";
+                bool hover=Hover(x,y,105,105);
+                if(Ready&&hover&&(controls.Click||oldPointer!=controls.Pointer)) { selected=i; click=controls.Click; }
+                if(hover) showReason=true;
+                c.Bevel(x-3,y+1,111,109,0,7,47);
+                c.Bevel(x-6,y,117,114,0,10,28);
+                if(i==selected&&(controls.Pad||hover)) c.Bevel(x-1,y-1,107,107,locked?0xaaaaaa:0xffffff,5);
+                if(!c.Graphic(locked?36:33,x,y,105,105)) c.Bevel(x,y,105,105,locked?0x222222:0x545454,5);
+                if(locked) {
+                    Frame padlock=c.Catalog.SmallIcon(5);
+                    c.Draw(padlock,c.Origin+(x+3)*.6f,(y+7)*.6f,9.6f,9.6f);
+                    Definition d=c.Catalog.Find(id);
+                    if(d!=null&&d.Tiles.Length>0) c.Draw(d.Tiles[0].Pose(0,0),c.Origin+(x+32.5f)*.6f,(y+12)*.6f,24,24,-1,false,0x101010);
+                    c.Label("Locked",x+52.5f,y+63,14,0xff0000,true,true);
+                } else {
+                    c.Emblem(id,x+32.5f,y+12,40,C.Fox);
+                    int fame;account.BestFame.TryGetValue(id,out fame);
+                    for(int k=0;k<Account.Goals.Length;k++)
+                        c.RankStar(fame>=Account.Goals[k]?-1:-2,x+23+k*12,y+60,12,false);
+                }
+                c.Label(c.Catalog.Label(id),x+52.5f,y+(locked?83:79),14,0xffffff,true,true,100);
+            }
+            string reason=Missing(classes[selected]);
+            if(showReason&&reason!="") c.Label(reason,400,491,16,Silver,true,true,750);
+            if(Back || Ready&&controls.Click&&Hover(330,518,140,50)) { Go(Page.Roster); return; }
+            c.Label("back",400,524,36,Hover(330,518,140,50)?Amber:0xffffff,true,true);
+            if(!browseClasses && Ready && reason=="" && (click||controls.Ok)) {
+                chosenClass=classes[selected]; Connect(0,-2,0,new byte[0]);
+            }
+        }
+        void Quick(Actor from,int index) {
+            if(from==null||index<0||index>=12||world.Me==null) return;
+            Actor p=world.Me;
+            int id=from.Stat[8+index];
+            if(id<0) return;
+            Kind k=types.Get(id);
+            if(from==p&&(k.Consumable||index==1)) {
+                world.Use(index,p.X+controls.Aim.x*controls.Reach,p.Y+controls.Aim.y*controls.Reach);
+                return;
+            }
+            int gear=world.EquipmentSlot(k);
+            if(from==p&&index>=4&&gear>=0) { world.Swap(p,index,p,gear); return; }
+            Actor to=from==p && index>=4?world.Near(false):p;
+            if(to==null) return;
+            for(int i=to==p?4:0;i<(to==p?12:8);i++)
+                if(to.Stat[8+i]<0) { world.Swap(from,index,to,i); return; }
+            world.Say("No empty slot");
+        }
+        Actor tapOwner,dragOwner;
+        void Grab(Actor owner,int index,bool shift) {
+            drag=-1; dragOwner=null;
+            if(owner==null||index<0||owner.Stat[8+index]<0) { tapOwner=null;return; }
+            int item=owner.Stat[8+index];
+            if(shift&&types.Get(item).Consumable) {
+                tapOwner=null;
+                if(owner==world.Me) Quick(owner,index);
+                else if(remote!=null) remote.UseBag(owner,index);
+                return;
+            }
+            dragOwner=owner;dragItem=item;drag=index;
+        }
+        void Release(Actor owner,int index) {
+            Actor from=dragOwner;
+            int slotIndex=drag;
+            drag=-1;dragOwner=null;
+            if(owner==null&&from==world.Me&&slotIndex>=0&&remote!=null&&!controls.OverPanel&&
+                controls.Pointer.x>=(options.Values[1]?0:80)&&controls.Pointer.x<(options.Values[1]?520:440)&&
+                controls.Pointer.y>=0&&controls.Pointer.y<360) {
+                tapOwner=null;remote.Drop(slotIndex,dragItem);return;
+            }
+            if(from==null||slotIndex<0||from!=world.Me&&from!=world.Near(false)||
+                from.Stat[8+slotIndex]!=dragItem||owner==null||index<0) {
+                tapOwner=null;return;
+            }
+            if(owner==from&&slotIndex==index) Tap(from,index,0);
+            else { tapOwner=null;world.Swap(from,slotIndex,owner,index); }
+        }
+        int tapSlot,tapItem,tapButton,dragItem;
+        float tapTime;
+        void Tap(Actor owner,int index,int button) {
+            int item=owner.Stat[8+index];
+            float time=Time.unscaledTime;
+            if(item>=0 && tapOwner==owner && index==tapSlot && tapItem==item && tapButton==button && time-tapTime<=.35f) {
+                tapOwner=null; slot=-1; holder=null; Quick(owner,index);
+            } else {
+                tapOwner=item>=0?owner:null; tapSlot=index; tapItem=item; tapButton=button; tapTime=time;
+            }
+        }
+        void PointerActions() {
+            int here=Painter.PointSlot(controls.Pointer,options.Values[1]);
+            float x=(controls.Pointer.x-(options.Values[1]?520:440))/.6f,y=controls.Pointer.y/.6f;
+            if(x>=4&&x<196&&y>=4&&y<196) {
+                float wheel=Input.mouseScrollDelta.y;
+                if(wheel!=0) painter.ZoomMap(world,wheel>0?1:-1);
+                if(controls.Click) {
+                    if(x>=172&&y<35) painter.ZoomMap(world,y<=21?1:-1);
+                    else if(remote!=null) ShowTargets(new Vector2(x,y),false);
+                }
+            }
+            Actor bag=world.Near(false);
+            int loot=bag==null?-1:Painter.LootIndex(x,y);
+            if(controls.Click&&here<0&&loot<0) tapOwner=null;
+            if(controls.Click&&x>=0 && x<200) {
+                bool shift=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
+                if(here>=0) Grab(world.Me,here,shift);
+                if(y>=199&&y<230&&x>=164) {
+                    if(world.Map=="Nexus"||world.Map=="Vault") { back=Page.Playing; Go(Page.Options); }
+                    else world.Home();
+                    return;
+                }
+                if(y>=505&&y<=599) {
+                    if(loot>=0) Grab(bag,loot,shift);
+                    else if(remote!=null&&bag==null&&world.Service()!=null) { if(y>=548) Interact(); }
+                    else if(bag==null&&world.Near(true)!=null) world.Enter();
+                    else if(remote!=null&&bag==null) {
+                        Actor other=painter.Neighbor((int)((y-505)/32)*2+(x>=100?1:0));
+                        if(other!=null) { person=other; Go(Page.Player); }
+                    }
+                }
+            }
+            if(here>=4&&remote!=null&&world.Me.Stat[8+here]>=0&&Input.GetKeyDown(KeyCode.Delete)) {
+                dropItem=world.Me.Stat[8+here];dropSlot=here; Go(Page.Drop);return;
+            }
+            if(here>=0&&Input.GetMouseButtonDown(1)) Tap(world.Me,here,1);
+            if(drag>=0&&!Input.GetMouseButton(0))
+                Release(here>=0?world.Me:loot>=0?bag:null,here>=0?here:loot);
+        }
+        void Inventory() {
+            var bag=world.Near(false);
+            int count=bag==null?12:20;
+            if(holder!=world.Me&&holder!=bag) { holder=null; slot=-1; }
+            selected=(selected+count)%count;
+            if(Ready) selected=(selected+controls.Side+4*controls.Step+count)%count;
+            bool clicked=false,quick=false;
+            if(Ready&&!controls.Pad&&(oldPointer!=controls.Pointer||controls.Click||Input.GetMouseButtonDown(1))) {
+                int here=Painter.PointSlot(controls.Pointer,options.Values[1]);
+                int loot=Painter.LootIndex((controls.Pointer.x-(options.Values[1]?520:440))/.6f,controls.Pointer.y/.6f);
+                if(here<0&&bag!=null&&loot>=0) here=loot+12;
+                if(here>=0) { selected=here; clicked=controls.Click; quick=Input.GetMouseButtonDown(1); }
+            }
+            var current=selected<12?world.Me:bag;
+            int s=selected<12?selected:selected-12;
+            int id=current.Stat[8+s];
+            if(!Ready) return;
+            if(Back||controls.Bag) { Go(Page.Playing); return; }
+            if(remote!=null && current==world.Me && s>=4 && id>=0) {
+                if(Input.GetKeyDown(KeyCode.Delete)||Input.GetKeyDown(KeyCode.JoystickButton5)) {
+                    dropItem=id; dropSlot=s; Go(Page.Drop); return;
+                }
+            }
+            if(quick||clicked) { Tap(current,s,quick?1:0); return; }
+            if(Input.GetKeyDown(KeyCode.JoystickButton2)||Input.GetKeyDown(KeyCode.Space)) {
+                Quick(current,s); slot=-1; holder=null; return;
+            }
+            if(!controls.Ok) return;
+            if(slot<0) {
+                if(id>=0) { holder=current; slot=s; }
+            } else {
+                if(holder==world.Me||holder==bag) world.Swap(holder,slot,current,s);
+                holder=null; slot=-1;
+            }
+        }
+    }
+}

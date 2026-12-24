@@ -1,0 +1,221 @@
+using UnityEngine;
+
+namespace Tide {
+    public class Controls {
+        public readonly string[] KeyNames={"Move Up","Move Left","Move Down","Move Right","Rotate Left","Rotate Right","Reset Camera","Use Ability",
+            "Escape to Nexus","Interact","Inventory","Health Potion","Slot 1","Slot 2","Slot 3","Slot 4","Slot 5","Slot 6","Slot 7","Slot 8","Chat",
+            "Mini-Map Zoom In","Mini-Map Zoom Out","Toggle Fullscreen Mode","Toggle Centering of Player","Mana Potion",
+            "Toggle Autofire","Options","Chat Command","Tell","Guild Chat","Scroll Chat Up","Scroll Chat Down","Toggle Performance Stats","Camera Zoom In","Camera Zoom Out"};
+        static readonly KeyCode[] defaults={KeyCode.W,KeyCode.A,KeyCode.S,KeyCode.D,KeyCode.Q,KeyCode.E,KeyCode.R,KeyCode.Space,
+            KeyCode.Insert,KeyCode.Alpha0,KeyCode.None,KeyCode.None,KeyCode.Alpha1,KeyCode.Alpha2,KeyCode.Alpha3,KeyCode.Alpha4,
+            KeyCode.Alpha5,KeyCode.Alpha6,KeyCode.Alpha7,KeyCode.Alpha8,KeyCode.Return,KeyCode.Equals,KeyCode.Minus,KeyCode.F11,
+            KeyCode.None,KeyCode.None,KeyCode.I,KeyCode.O,KeyCode.Slash,KeyCode.Tab,KeyCode.G,KeyCode.PageUp,KeyCode.PageDown,KeyCode.F3,KeyCode.RightBracket,KeyCode.LeftBracket};
+        public readonly KeyCode[] Keys=(KeyCode[])defaults.Clone();
+        public Controls() {
+#if !UNITY_XBOX360 || UNITY_EDITOR
+            try {
+                int version=PlayerPrefs.GetInt("Tide.Key.Version",0);
+                for(int i=0;i<Keys.Length;i++) {
+                    KeyCode value=(KeyCode)PlayerPrefs.GetInt("Tide.Key."+i,(int)defaults[i]);
+                    if(version==0 &&
+                        (i==6&&value==KeyCode.Z||i==8&&value==KeyCode.R||i==9&&value==KeyCode.F||
+                        i==10&&value==KeyCode.Tab||i==11&&value==KeyCode.H)) value=defaults[i];
+                    if(version<2&&i==25) value=KeyCode.None;
+                    if(version<2&&i==33&&value==KeyCode.None) value=KeyCode.F3;
+                    if(value!=KeyCode.None&&System.Array.IndexOf(Keys,value,0,i)>=0) value=KeyCode.None;
+                    Keys[i]=value;
+                }
+            } catch(System.Exception) {}
+#endif
+        }
+        public void Bind(int index,KeyCode key,bool persist=true) {
+            if(index<0) System.Array.Copy(defaults,Keys,Keys.Length);
+            else {
+                if(key!=KeyCode.None) for(int i=0;i<Keys.Length;i++)
+                    if(Keys[i]==key) Keys[i]=KeyCode.None;
+                Keys[index]=key;
+            }
+#if !UNITY_XBOX360 || UNITY_EDITOR
+            try {
+                if(!persist) return;
+                PlayerPrefs.SetInt("Tide.Key.Version",2);
+                for(int i=0;i<Keys.Length;i++) PlayerPrefs.SetInt("Tide.Key."+i,(int)Keys[i]);
+                PlayerPrefs.Save();
+            } catch(System.Exception) { Debug.LogWarning("Key binding active for this session only."); }
+#endif
+        }
+        public Vector2 Move, KeyboardMove, Aim=Vector2.right, Pointer;
+        public int Step,Side,Zoom;
+        public bool Shoot,Cast,Ok,Cancel,Pause,Interact,Bag,Home,Click,Pad;
+        public float Reach=5;
+        // Flash stores the view angle (7pi/4), while the renderer rotates the map.
+        public const float DefaultRotation=Mathf.PI*.25f;
+        public float Rotation=DefaultRotation;
+        public bool OverPanel,Quick,People,MapPeople,AutoFire,Centered=true;
+        public int QuickSlot=-1;
+        public Vector2 ScreenAim=Vector2.right;
+        public static Vector2 Rotate(Vector2 v,float angle) {
+            float co=Mathf.Cos(angle),si=Mathf.Sin(angle);
+            return new Vector2(v.x*co-v.y*si,v.x*si+v.y*co);
+        }
+        Vector3 lastMouse;
+        float next;
+        int old,oldSide,mapSide;
+        bool held,trigger,hadPad,peopleHeld,mapHeld;
+        public bool Lost;
+        float poll;
+        static bool Down(int number) { return Input.GetKeyDown((KeyCode)((int)KeyCode.JoystickButton0+number)); }
+        static bool Key(KeyCode k) { return k!=KeyCode.None && Input.GetKeyDown(k); }
+        public bool Press(int i) { return Key(Keys[i]); }
+        public float CenterY { get { return Centered?195:270; } }
+        static float Axis(string name) { return Input.GetAxisRaw(name); }
+        public static Vector2 Stick(Vector2 raw,float dead) {
+            float m=raw.magnitude;
+            if(m<=dead) return Vector2.zero;
+            return raw*(Mathf.Clamp01((m-dead)/(1-dead))/m);
+        }
+        // Distance to the inner edge of the visible field along the current aim ray.
+        public static float AimLimit(Vector2 direction,float pixels,bool wide,float centerY=195) {
+            float x=(wide?246f:166f)/Mathf.Max(.001f,Mathf.Abs(direction.x));
+            float y=(direction.y<0?centerY-14:346-centerY)/Mathf.Max(.001f,Mathf.Abs(direction.y)*Painter.PitchCos);
+            return Mathf.Min(9,Mathf.Min(x,y)/pixels);
+        }
+        static int Dir(float axis) { return axis>.55f?1:axis<-.55f?-1:0; }
+        public static Vector2 Confuse(Vector2 v) { return new Vector2(-v.y,-v.x); }
+        public static float Turn(float rotation,float input,float elapsed) { return rotation-input*elapsed*3f; }
+        public void Read(Camera cam,float pixels,bool twin,bool left,bool playing,bool wide,bool fixedCamera,bool confused) {
+            Vector2 l=Stick(new Vector2(Axis("TideLX"),Axis("TideLY")),.19f);
+            Vector2 r=Stick(new Vector2(Axis("TideRX"),Axis("TideRY")),.22f);
+            float px=Axis("TideDX"), py=Axis("TideDY");
+            int horizontal=Dir(px);
+            Zoom=playing && horizontal!=mapSide?horizontal:0;
+            mapSide=horizontal;
+            if(playing && (Key(Keys[21])||Key(KeyCode.KeypadPlus))) Zoom=1;
+            if(playing && (Key(Keys[22])||Key(KeyCode.KeypadMinus))) Zoom=-1;
+            People=playing && py<-.55f && !peopleHeld;
+            peopleHeld=py<-.55f;
+            MapPeople=playing && py>.55f && !mapHeld;
+            mapHeld=py>.55f;
+            int dir=Dir(py!=0?py:l.y);
+            int horiz=Dir(px!=0?px:l.x);
+            Step=Side=0;
+            if(dir!=old||horiz!=oldSide||Time.unscaledTime>=next) {
+                Step=dir; Side=horiz;
+                next=Time.unscaledTime+((dir!=old||horiz!=oldSide)?.34f:.13f);
+                old=dir; oldSide=horiz;
+            }
+            if(Key(KeyCode.UpArrow)||Key(KeyCode.W)) Step=-1;
+            if(Key(KeyCode.DownArrow)||Key(KeyCode.S)) Step=1;
+            if(Key(KeyCode.LeftArrow)||Key(KeyCode.A)) Side=-1;
+            if(Key(KeyCode.RightArrow)||Key(KeyCode.D)) Side=1;
+            bool rt=Axis("TideRT")>(held?.22f:.43f);
+            bool lt=Axis("TideLT")>(trigger?.22f:.43f);
+            held=rt;
+            Click=Input.GetMouseButtonDown(0);
+            Vector3 pos=Input.mousePosition;
+            if((pos-lastMouse).sqrMagnitude>.1f||Click||Input.GetMouseButtonDown(1)) Pad=false;
+            lastMouse=pos;
+            Vector3 view=cam.ScreenToWorldPoint(pos);
+            Pointer=new Vector2(view.x,360-view.y);
+            OverPanel=playing && (Pointer.x>=(wide?520:440)||Pointer.x<(wide?0:80)||Pointer.y<0||Pointer.y>=360);
+            if(r.sqrMagnitude>0||l.sqrMagnitude>0||rt||lt||Down(0)||Down(7)||px!=0||py!=0) Pad=true;
+            if(Down(1)||Down(2)||Down(3)||Down(4)||Down(5)||Down(6)||Down(8)||Down(9)) Pad=true;
+            if(Input.inputString.Length>0 || Key(KeyCode.Escape)||Key(KeyCode.UpArrow)||Key(KeyCode.DownArrow)) Pad=false;
+#if UNITY_XBOX360 && !UNITY_EDITOR
+            Pad=true;
+#endif
+            Vector2 keys=new Vector2((Input.GetKey(Keys[3])?1:0)-(Input.GetKey(Keys[1])?1:0),
+                (Input.GetKey(Keys[2])?1:0)-(Input.GetKey(Keys[0])?1:0));
+            KeyboardMove=keys.normalized;
+            Move=keys.sqrMagnitude>0?KeyboardMove:left?r:l;
+            if(confused) {
+                Move=Confuse(Move);
+                KeyboardMove=Confuse(KeyboardMove);
+            }
+            if(playing) {
+                bool centerChord=Input.GetKey(KeyCode.JoystickButton5)&&Down(9);
+                if(Press(24)||centerChord) Centered=!Centered;
+                if(Press(26)) AutoFire=!AutoFire;
+                float turn=(Input.GetKey(Keys[5])||Input.GetKey(KeyCode.JoystickButton5)?1:0)
+                    -(Input.GetKey(Keys[4])||Input.GetKey(KeyCode.JoystickButton4)?1:0);
+                Rotation=fixedCamera?DefaultRotation:Turn(Rotation,confused?-turn:turn,Time.unscaledDeltaTime);
+                if(Key(Keys[6])||Down(9)&&!centerChord) Rotation=DefaultRotation;
+                Move=Rotate(Move,-Rotation);
+            }
+            KeyboardMove=Rotate(KeyboardMove,-Rotation);
+            Vector2 stick=left?l:r;
+            if(Pad) {
+                if(stick.sqrMagnitude>.005f) {
+                    ScreenAim=stick.normalized;
+                    Reach=Mathf.Lerp(.15f,AimLimit(ScreenAim,pixels,wide,CenterY),stick.magnitude);
+                } else Reach=Mathf.Min(Reach,AimLimit(ScreenAim,pixels,wide,CenterY));
+            } else if(!Pad) {
+                Vector2 offset=Pointer-new Vector2(260,CenterY);
+                offset.y/=Painter.PitchCos;
+                if(offset.sqrMagnitude>1 && !OverPanel) ScreenAim=offset.normalized;
+                if(!OverPanel) Reach=Mathf.Clamp(offset.magnitude/pixels,.05f,16);
+            }
+            Aim=Rotate(ScreenAim,-Rotation);
+            Shoot=rt||(!OverPanel&&Input.GetMouseButton(0))||(twin&&stick.sqrMagnitude>.25f);
+            Cast=(lt&&!trigger)||Key(Keys[7])||(!OverPanel && Input.GetMouseButtonDown(1));
+            trigger=lt;
+            Ok=Down(0)||Key(KeyCode.Return)||Key(KeyCode.KeypadEnter);
+            Cancel=Down(1)||Key(KeyCode.Escape);
+            Pause=Down(7)||Key(KeyCode.Escape)||(playing&&Press(27));
+            Interact=Down(0)||Key(Keys[9]);
+            Quick=Down(8)||Key(Keys[11]);
+            QuickSlot=-1;
+            for(int k=0;k<8;k++) if(Key(Keys[12+k])) QuickSlot=k+4;
+            Bag=Down(3)||Key(Keys[10]);
+            Home=(playing&&Down(2))||Key(Keys[8]);
+            Lost=false;
+            if(Time.unscaledTime>poll) {
+                poll=Time.unscaledTime+1;
+                bool connected=false;
+                foreach(string n in Input.GetJoystickNames()) if(!string.IsNullOrEmpty(n)) connected=true;
+                Lost=hadPad&&!connected&&Pad; hadPad=connected;
+#if !UNITY_XBOX360 || UNITY_EDITOR
+                if(!connected) Pad=false;
+#endif
+            }
+        }
+    }
+
+    public sealed class Options {
+        public readonly string[] Names={"Enhanced Graphics","Wide View","","Health Bars","Large Reticle","Stick Fires","Swap Sticks","Play Sound Effects","Allow Camera Rotation","Show Chat","Play Weapon Sounds","Play Music","","Draw Shadows","Text Bubbles","Show Quest Portraits"};
+        public readonly string[] Help={
+            "Dynamic light, shadows and water reflections",
+            "See more of the surrounding terrain",
+            "",
+            "Show health above wounded characters",
+            "Make the aiming marker easier to see",
+            "Fire while pushing the aim stick",
+            "Aim with the left stick and move with the right",
+            "Play sound effects during the game",
+            "Use Q and E or the bumpers to rotate the camera",
+            "Show messages on the playfield",
+            "Play a sound when firing a weapon","Play the original theme","",
+            "Draw shadows beneath objects and characters","Show speech above characters","Show the quest target at the edge of the screen"
+        };
+        public const int Count=16;
+        public readonly bool[] Values=new bool[Count];
+        public int ZoomSteps;
+        public float Scale { get { return Mathf.Clamp((Values[1]?20:30)+5*ZoomSteps,20,50); } }
+        public void ZoomCamera(int delta) {
+            ZoomSteps=Mathf.Clamp(ZoomSteps+delta,Values[1]?0:-2,Values[1]?6:4);
+        }
+        readonly Profile profile;
+        public Options(Profile p) { profile=p; Reload(); }
+        public void Reload() {
+            for(int i=0;i<Values.Length;i++) Values[i]=i!=2&&i!=12&&(profile.Flags&(1<<i))!=0;
+            ZoomSteps=0;
+        }
+        public void Toggle(int i) {
+            Values[i]=!Values[i];
+            if(i==1) ZoomSteps=0;
+            profile.Flags=0;
+            for(int j=0;j<Values.Length;j++) if(Values[j]) profile.Flags|=1<<j;
+            profile.Save();
+        }
+    }
+}

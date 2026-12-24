@@ -1,0 +1,266 @@
+using UnityEngine;
+using Tide.Net;
+
+namespace Tide {
+    public sealed partial class Canvas2D {
+        public void Soft(float cx,float cy,float w,float h,int alpha,float foot=-10000,int color=0) {
+            int i=count;
+            BoxAt(cx-w*.5f,cy-h*.5f,w,h,color,alpha,5);
+            if(i==count) return;
+            // Match every corner to the ground plane, just above its tile masks.
+            // Flat depth here used to punch circular holes through sprites and wall faces.
+            if(foot!=-10000) for(int k=i;k<i+4;k++)
+                vertices[k].z=Depth+.5f*(vertices[k].y-(360-foot))-.55f;
+            uv[i]=Vector2.zero;uv[i+1]=Vector2.right;uv[i+2]=Vector2.one;uv[i+3]=Vector2.up;
+        }
+        public void Pointer(Vector2 tip,Vector2 root,float halfWidth,int color) {
+            Vector2 d=(tip-root).normalized;
+            Vector2 n=new Vector2(-d.y,d.x)*halfWidth;
+            int i=count;
+            BoxAt(80,0,1,1,color);
+            if(i==count) return;
+            vertices[i]=new Vector3(root.x+n.x,360-root.y-n.y,Depth);
+            vertices[i+1]=new Vector3(root.x-n.x,360-root.y+n.y,Depth);
+            vertices[i+2]=vertices[i+3]=new Vector3(tip.x,360-tip.y,Depth);
+        }
+        public void RankStar(int stars,float x,float y,float diameter=16,bool backing=true) {
+            int color=stars==-2?0x373737:stars<0?0xaaaaaa:stars<13?0x8a98de:stars<26?0x314ddb:stars<39?0xc1272d:stars<52?0xf7931e:stars<65?0xffff00:0xffffff;
+            if(backing) {
+                Soft(Origin+(x+diameter*.5f)*Unit,(y+diameter*.5f)*Unit,diameter,diameter,235);
+                Bevel(x,y,diameter,diameter,0x121212,4,140);
+                x+=2;y+=2;diameter-=4;
+            }
+            Frame f;
+            if(graphics.TryGetValue(15,out f)) Draw(f,Origin+x*Unit,y*Unit,diameter*Unit,diameter*Unit,0,false,color);
+            else Label("*",x,y,14,color);
+        }
+        public void Coin(bool gold,float x,float y,float diameter) {
+            Frame f=Catalog.ObjectIcon(gold?225:224);
+            if(f.W>0) Outline(f,Origin+x*Unit,y*Unit,diameter*Unit,diameter*Unit);
+            else Label(gold?"G":"F",x,y,16,gold?0xffd600:0xff8000);
+        }
+    }
+    public sealed partial class Painter {
+        int NameColor(Actor a) {
+            return a.Guild.Length!=0&&a.Guild==player.Guild?0x66ff66:a.Stat[56]>0?0xffdc00:0xdddddd;
+        }
+        void Fountain(Actor a) {
+            Vector2 p=Project(a.X,a.Y);
+            // The movie schedules bursts on 50 ms boundaries. Each drop gets its
+            // own direction, keeping the arc stable when the camera rotates.
+            float now=Time.time;
+            int burst=Mathf.FloorToInt(now*20);
+            for(int i=0;i<30;i++) {
+                float t=now-(burst-i)*.05f;
+                float height=.75f+6.5f*t-4.9f*t*t;
+                if(height<=0) continue;
+                float radius=.8f*t,r=size*.10f;
+                for(int j=0;j<4;j++) {
+                    int seed=unchecked((burst-i)*73856093+a.Id*19349663+j*83492791);
+                    seed=unchecked((seed^(seed>>16))*0x45d9f3b);
+                    float direction=rotation+(seed&65535)*(2*Mathf.PI/65536);
+                    float x=p.x+size*radius*Mathf.Cos(direction);
+                    float y=p.y+size*(radius*Mathf.Sin(direction)-height);
+                    c.BoxAt(x-r*.5f-.55f,y-r*.5f-.55f,r+1.1f,r+1.1f,0x131827,230);
+                    c.BoxAt(x-r*.5f,y-r*.5f,r,r,0x4165d5);
+                }
+            }
+        }
+        readonly System.Random debris=new System.Random();
+        // Index is the one-based condition number. Flash cycles Weak and Paralyzed.
+        static readonly int[] conditionIcons={-1,-1,32,34,1,39,44,45,41,42,43,2,-1,-1,53,0,46,-1,47,49,50,-1,-1,-1,-1,17,16,55,42};
+        void Conditions(Actor a,float x,float top) {
+            int count=0,phase=(int)(Time.time*2);
+            for(int i=2;i<conditionIcons.Length;i++) if(conditionIcons[i]>=0&&a.Condition(i)) count++;
+            x-=count*4.8f;
+            for(int i=2;i<conditionIcons.Length;i++) {
+                int icon=conditionIcons[i];
+                if(icon<0||!a.Condition(i)) continue;
+                if(i==3) icon+=phase%4;
+                if(i==14) icon+=phase%2;
+                c.Outline(c.Catalog.SmallIcon(icon),x+2.4f,top-8.4f,4.8f,4.8f);
+                x+=9.6f;
+            }
+        }
+        void LevelSpiral(Actor a) {
+            float t=1-a.LevelTime*.5f,edge=size*.10f;
+            for(int i=0;i<20;i++) {
+                float fraction=i/20f,z=2*t-1+fraction;
+                if(z<0||z>1) continue;
+                for(int side=0;side<2;side++) {
+                    float angle=2*Mathf.PI*(fraction+t)+side*Mathf.PI;
+                    Vector2 p=Project(a.X+.5f*Mathf.Cos(angle),a.Y+.5f*Mathf.Sin(angle));
+                    float x=p.x-edge*.5f,y=p.y-z*size-edge*.5f;
+                    c.BoxAt(x-.6f,y-.6f,edge+1.2f,edge+1.2f,0);
+                    c.BoxAt(x,y,edge,edge,0x00ff00);
+                }
+            }
+        }
+        void Details(World w,Controls pad,Options opt) {
+            foreach(Actor a in visible) {
+                if(a.Type==0x1c7) Fountain(a);
+                if(a.LevelTime>0) LevelSpiral(a);
+            }
+            foreach(SpellPixel fx in w.SpellPixels) {
+                float t=fx.Age;
+                if(t<0) continue;
+                float x=fx.X+t*fx.VX,y=fx.Y+t*fx.VY;
+                if(fx.Anchor!=null) { x+=fx.Anchor.X;y+=fx.Anchor.Y; }
+                float z=fx.Z+t*fx.VZ+fx.Arc*Mathf.Sin(Mathf.PI*t/fx.Life);
+                Vector2 p=Project(x,y);
+                float side=Mathf.Floor(fx.Size*(fx.Shrink?1-t/fx.Life:1)/20)*size/50;
+                if(side<=0) continue;
+                x=p.x-.5f*side;y=p.y-z*size-.5f*side;
+                c.BoxAt(x-.6f,y-.6f,side+1.2f,side+1.2f,0);
+                c.BoxAt(x,y,side,side,fx.Color);
+            }
+            foreach(Impact hit in w.Impacts) {
+                if(hit.Particles==null) {
+                    Definition def=hit.Target==0?c.Catalog.Projectile(hit.Source,hit.Index):c.Catalog.Find(hit.Source);
+                    if(def==null) continue;
+                    hit.Emit(debris,hit.Palette??def.Palette,def.BloodProbability,def.BloodColor);
+                }
+                float side=Mathf.Max(1,hit.Size/20)*size/50f;
+                foreach(Impact.Fragment part in hit.Particles) {
+                    if(hit.Age>=part.Life) continue;
+                    Vector2 p=Project(hit.X+hit.Age*part.DX,hit.Y+hit.Age*part.DY);
+                    float x=p.x-side*.5f,y=p.y-size*.5f-side*.5f;
+                    c.BoxAt(x-.6f,y-.6f,side+1.2f,side+1.2f,0);
+                    c.BoxAt(x,y,side,side,part.Color);
+                }
+            }
+            foreach(Actor a in visible) {
+                Definition def=c.Catalog.Find(a.Type);
+                if(a.Name.Length>0 && (a.Type==0x712||def!=null&&def.ShowName)) {
+                    Vector2 gate=Project(a.X,a.Y);
+                    float labelWidth=Mathf.Min(c.Measure(a.Name,16),210)*.6f;
+                    float tag=gate.y+3;
+                    foreach(Actor nearby in visible) if(nearby.Kind.Player) {
+                        Vector2 anchor=Project(nearby.X,nearby.Y);
+                        if(Mathf.Abs(anchor.x-gate.x)<labelWidth*.5f+size*.5f &&
+                           tag<anchor.y+2&&tag+11>anchor.y-size*.85f)
+                            tag=anchor.y+(nearby==player?3:16);
+                    }
+                    c.Label(a.Name,(gate.x-c.Origin)/.6f,tag/.6f,16,0xffffff,true,true,210);
+                }
+                if(a==player||!a.Kind.Player||a.Name.Length==0) continue;
+                Vector2 p=Project(a.X,a.Y);
+                float width=Mathf.Min(120,c.Measure(a.Name,16)),x=(p.x-c.Origin)/.6f-(width+20)/2,y=p.y/.6f+5;
+                c.RankStar(a.Stat[30],x,y);
+                c.Label(a.Name,x+20,y,16,NameColor(a),true,false,120);
+            }
+            if(!opt.Values[14]) foreach(Actor a in visible) {
+                if(a.SpeechLeft>0) Bubble(a,a.Speech,a.SpeechColor,a.SpeechFill,a.SpeechBorder,false);
+                else if(a.Type==0x1ca&&a.Stat[34]>0) {
+                    int mins=a.Stat[43],discount=a.Stat[44];
+                    if(mins>0&&mins<=5&&(discount<=0||(int)Time.time%6<3))
+                        Bubble(a,"Going in "+mins+(mins==1?" min!":" mins!"),0xff8d42,0x571d1d);
+                    else if(discount>0) Bubble(a,discount+"% off!",0xffff99,0x68771b);
+                }
+            }
+            Actor target;
+            if(!opt.Values[15]&&w.Actors.TryGetValue(w.Quest,out target)&&target!=player) Quest(target,pad);
+        }
+        int WrapText(string text,bool bold,out float width,float limit) {
+            int lines=0,start=0;
+            width=0;
+            while(start<text.Length&&lines<parts.Length) {
+                int end=start,space=-1;
+                float used=0;
+                while(end<text.Length&&text[end]!='\n') {
+                    char ch=text[end];
+                    if(ch==' ') space=end;
+                    float advance=c.Advance(ch,14,bold);
+                    if(used+advance>limit && end>start) break;
+                    used+=advance;end++;
+                }
+                if(end<text.Length&&text[end]!='\n'&&space>start) end=space;
+                string part=text.Substring(start,end-start).TrimEnd();
+                parts[lines++]=part;
+                width=Mathf.Max(width,c.Measure(part,14,bold));
+                start=end;
+                if(start<text.Length&&text[start]=='\n') start++;
+                while(start<text.Length&&text[start]==' ') start++;
+            }
+            return lines;
+        }
+        void Bubble(Actor a,string text,int ink,int fill,int border=-1,bool bold=true) {
+            if(string.IsNullOrEmpty(text)) return;
+            if(border<0) border=ink;
+            Vector2 p=Project(a.X,a.Y);
+            if(p.x<left||p.x>right||p.y<0||p.y>370) return;
+            Definition d=c.Catalog.Find(a.Type);
+            float rows=d!=null&&d.Tiles.Length>0?d.Tiles[0].H:8;
+            float bottom=(p.y-size*rows*a.Stat[2]*.001f)/.6f-14;
+            if(bottom<0) return;
+            float width;
+            // Flash TextField has two pixels of gutter on each side of its 150 px box.
+            int lines=WrapText(text,bold,out width,146);
+            float h=16+lines*17,w=Mathf.Floor(width)+16;
+            float x=Mathf.Clamp((p.x-c.Origin)/.6f-w*.5f,(left-c.Origin)/.6f+1,(right-c.Origin)/.6f-w-1);
+            float y=bottom-h;
+            c.BalloonShadow(x,y,w,h);
+            c.Bevel(x-1,y-1,w+2,h+2,border,5);
+            c.Bevel(x+1,y+1,w-2,h-2,fill,3);
+            Vector2 root=new Vector2(Mathf.Clamp(p.x,c.Origin+(x+9)*.6f,c.Origin+(x+w-9)*.6f),bottom*.6f);
+            c.Pointer(root+Vector2.up*8.25f,root-Vector2.up*.6f,5.83f,border);
+            c.Pointer(root+Vector2.up*6.05f,root-Vector2.up*1.25f,4.88f,fill);
+            for(int i=0;i<lines;i++) c.Label(parts[i],x+8,y+9+i*17,14,ink,bold,false,w-15,false);
+        }
+        readonly string[] parts=new string[32];
+        void Quest(Actor a,Controls pad) {
+            Vector2 pos=Project(a.X,a.Y),focus=new Vector2(FocusX,focusY);
+            if(pos.x>=left+12&&pos.x<=right-12&&pos.y>=15&&pos.y<=345) return;
+            Vector2 dir=(pos-focus).normalized;
+            float distance=Mathf.Min((right-FocusX-25)/Mathf.Max(.001f,Mathf.Abs(dir.x)),
+                (dir.y<0?focusY-25:335-focusY)/Mathf.Max(.001f,Mathf.Abs(dir.y)));
+            pos=focus+dir*distance;
+            bool hover=!pad.Pad&&Mathf.Abs(pad.Pointer.x-pos.x)<16&&Mathf.Abs(pad.Pointer.y-pos.y)<16;
+            float width=hover?120:38,height=hover?84:38;
+            float x=(Mathf.Clamp(pos.x,left+width*.3f+18,right-width*.3f-18)-c.Origin)/.6f-width/2;
+            float y=Mathf.Clamp(pos.y,height*.3f+18,342-height*.3f)/.6f-height/2;
+            Vector2 mid=new Vector2(c.Origin+(x+width/2)*.6f,(y+height/2)*.6f);
+            float extent=Mathf.Min(width/Mathf.Max(.001f,Mathf.Abs(dir.x)),height/Mathf.Max(.001f,Mathf.Abs(dir.y)))*.3f;
+            Vector2 root=mid+dir*extent;
+            c.PanelShadow(x,y,width,height);
+            c.Pointer(root+dir*10,root-dir*2,7,0xff9944);
+            c.Pointer(root+dir*8.6f,root-dir*2,6,0xab260e);
+            c.Bevel(x,y,width,height,0xff963d,5);
+            c.Bevel(x+1,y+1,width-2,height-2,0x591d1d,4);
+            c.Emblem(a.Type,x+9,y+(hover?46:9),20);
+            if(hover) {
+                c.Label("Quest!",x+9,y+12,22,0xff8937);
+                c.Label(a.Name==""?c.Catalog.Label(a.Type):a.Name,x+36,y+48,14,Gray,true,false,80);
+            }
+        }
+        void Messages(World w) {
+            int end=w.ChatLog.Count-w.Scroll;
+            float start=(left-c.Origin)/.6f+5;
+            int row=0;
+            for(int i=end-1;i>=0&&row<7;i--) {
+                ChatLine m=w.ChatLog[i];
+                bool npc=m.Name.StartsWith("#"),sys=m.Name==""||m.Name.StartsWith("*")||m.Name.StartsWith("@");
+                bool tell=m.To!=""&&m.To!="*Guild*";
+                int color=m.To=="*Guild*"?0x66ff66:tell?0x66ffff:0xffffff;
+                if(sys) color=m.Name=="*Error*"?0xff3333:m.Name=="@ANNOUNCEMENT"?0xffcc00:m.Name=="*Discord*"?0x9999ff:0x1438ff;
+                string prefix=sys?"":"<"+(npc?m.Name.Substring(1):m.Name)+"> ";
+                float x=start+(m.Stars>=0&&!sys&&!npc?18:0);
+                float offset=Mathf.Min(175,c.Measure(prefix,14));
+                int cut=m.Body.Length;
+                if(c.Measure(m.Body,14)>480-offset) {
+                    cut=0;
+                    while(cut<m.Body.Length&&c.Measure(m.Body.Substring(0,cut+1),14)<480-offset) cut++;
+                    int space=m.Body.LastIndexOf(' ',Mathf.Max(0,cut-1));
+                    if(space>0) cut=space;
+                    c.Label(m.Body.Substring(cut).TrimStart(),start+18,568-row*20,14,color,true,false,477);
+                    row++;
+                }
+                float y=568-row*20;
+                if(x>start) c.RankStar(m.Stars,start,y);
+                if(!sys) c.Label(prefix,x,y,14,npc?0xffa500:tell?0x66ffff:0x00ff00,true,false,175);
+                c.Label(cut==m.Body.Length?m.Body:m.Body.Substring(0,cut),x+offset,y,14,color,true,false,490-offset);
+                row++;
+            }
+        }
+    }
+}

@@ -1,0 +1,220 @@
+using UnityEngine;
+using Tide.Net;
+using C=Tide.Canvas2D;
+
+namespace Tide {
+    public sealed partial class Painter {
+        const int Gray=0xb3b3b3,GoldText=0xffdc85,Dark=0x363636;
+        readonly Actor[] neighbors=new Actor[6];
+        public int InventoryIndex=-1,HeldIndex=-1;
+        void Bar(int y,int color,string text,int value,int max,bool hover) {
+            c.RectAt(12,y,176,16,0x545454);
+            c.RectAt(12,y,176*Mathf.Clamp01((float)value/Mathf.Max(1,max)),16,color);
+            c.Label(text,14,y+1,14);
+            if(hover) c.Label(value+" / "+max,113,y+1,14,0xffffff,true,true,120);
+        }
+        public static int PointSlot(Vector2 p,bool wide) {
+            float x=(p.x-(wide?520:440))/.6f-14,y=p.y/.6f-364;
+            if(x<0||x>=172||x%44>=40||y<0||y>=128||y%44>=40) return -1;
+            return (int)(y/44)*4+(int)(x/44);
+        }
+        public void Slot(int x,int y,int index,int item,bool selected,bool held=false) {
+            Kind kind=item>=0?types.Get(item):null;
+            bool blocked=false;
+            if(kind!=null&&!kind.Consumable&&kind.Slot>0&&player!=null&&player.Kind.Slots!=null)
+                blocked=System.Array.IndexOf(player.Kind.Slots,(byte)kind.Slot)<0;
+            int color=held?0xb68b43:blocked?(selected?0xa04545:0x762222):selected?0x777777:0x545454;
+            if(selected||held) c.Bevel(x-1,y-1,42,42,GoldText,2);
+            c.RectAt(x,y,40,40,color);
+            if(index==0||index==3||index==8||index==11) {
+                for(int i=0;i<4;i++) c.RectAt(x+(index%4==0?0:36+i),y+(index<4?i:39-i),4-i,1,Dark);
+            }
+            if(item>=0) c.Emblem(item,x+4,y+4,32);
+            else if(index>=4&&index<12) c.Label((index-3).ToString(),x+20,y+5,24,0x363636,true,true,36,false);
+        }
+        void Stat(int x,int y,string label,int stat,int bonus) {
+            int n=player.Stat[bonus];
+            string value=player.Stat[stat]+(n!=0?" ("+(n>0?"+":"")+n+")":"");
+            c.Label(label+" -",x-28,y,12,Gray,false,false,26);
+            c.Label(value,x,y,12,n>0?0x66cc33:n<0?0xff6666:Gray,true,false,55);
+        }
+        void Closest(World w) {
+            Session session=w as Session;
+            for(int i=0;i<6;i++) neighbors[i]=null;
+            foreach(Actor a in w.Actors.Values) {
+                if(!a.Kind.Player||a==player||a.Name.Length==0) continue;
+                bool locked=session!=null&&session.Locked(a);
+                float dist=player.Distance2(a.X,a.Y);
+                for(int i=0;i<6;i++) {
+                    Actor other=neighbors[i];
+                    if(other!=null) {
+                        bool pinned=session!=null&&session.Locked(other);
+                        if(locked!=pinned?pinned:other.Distance2(player.X,player.Y)<=dist) continue;
+                    }
+                    for(int j=5;j>i;j--) neighbors[j]=neighbors[j-1];
+                    neighbors[i]=a; break;
+                }
+            }
+            for(int i=0;i<6;i++) {
+                Actor a=neighbors[i]; if(a==null) break;
+                int x=8+i%2*100,y=508+i/2*32;
+                if(session!=null&&session.Locked(a)) c.Bevel(x-3,y-3,92,26,0,4,120);
+                c.Portrait(a.Type,x,y,20,a.Stat[32],a.Stat[33]);
+                c.Label(a.Name,x+26,y+3,14,NameColor(a),true,false,65);
+            }
+        }
+        public Actor Neighbor(int i) { return i<0||i>=6?null:neighbors[i]; }
+        public static int LootIndex(float x,float y) {
+            x-=14;y-=508;
+            return x>=0&&x<172&&y>=0&&y<84&&x%44<40&&y%44<40?(int)(x/44)+4*(int)(y/44):-1;
+        }
+        // Lay out on item/slot changes only, even when the pointer is moving.
+        readonly string[] tipText=new string[32];
+        readonly int[] tipColor=new int[32];
+        int tipCount,tipItem=-1,tipSlot,tipClass,tipKey;
+        bool tipPad;
+        void TipLine(string text,int tint=Gray) {
+            if(tipCount>=tipText.Length) return;
+            if(text==null) { tipText[tipCount++]=null;return; }
+            float width;
+            int lines=WrapText(text,false,out width,226);
+            for(int i=0;i<lines&&tipCount<tipText.Length;i++) {
+                tipText[tipCount]=parts[i];tipColor[tipCount++]=tint;
+            }
+        }
+        const int EffectYellow=0xffff8f;
+        void TipEffect(string line) {
+            if(line.StartsWith("Heal: ")) line="+"+line.Substring(6);
+            if(line.StartsWith("Magic: ")) line="+"+line.Substring(7);
+            TipLine(line,EffectYellow);
+        }
+        void ItemTooltip(World w,Controls pad,int item,int hover,float preferredY) {
+            Definition d=c.Catalog.Find(item);
+            Kind k=types.Get(item);
+            int gear=w.EquipmentSlot(k);
+            bool unusable=!k.Consumable&&k.Slot!=0&&gear<0;
+            bool equipped=hover>=0&&hover<4;
+            if(item!=tipItem||hover!=tipSlot||player.Type!=tipClass||pad.Pad!=tipPad||tipKey!=(int)pad.Keys[7]) {
+                tipItem=item;tipSlot=hover;tipClass=player.Type;tipPad=pad.Pad;tipKey=(int)pad.Keys[7];
+                tipCount=0;
+                if(d!=null&&!string.IsNullOrEmpty(d.Description)) TipLine(d.Description);
+                int desc=tipCount;
+                Tide.Net.Motion m=types.Shot(item,0);
+                if(m.High>0||d!=null&&(d.Cost>0||d.ItemEffects!=null)) {
+                    if(desc>0) TipLine(null);
+                    if(m.High>0) {
+                        if(k.Shots>1) TipEffect("Shots: "+k.Shots);
+                        TipEffect("Damage: "+(m.Low==m.High?m.High.ToString():m.Low+" - "+m.High));
+                        if((m.Flags&32)!=0) TipLine("Ignores defense of target",0xffffff);
+                        if((m.Flags&2)!=0) TipLine("Shots hit multiple targets",0xffffff);
+                        if((m.Flags&1)!=0) TipLine("Shots pass through obstacles",0xffffff);
+                        float range=Mathf.Floor(m.Speed*m.Life*((m.Flags&4)!=0?5:10)+.5001f)/10;
+                        TipEffect("Range: "+range.ToString("0.#",System.Globalization.CultureInfo.InvariantCulture));
+                        if(k.Rate!=1) TipEffect("Rate of Fire: "+Mathf.RoundToInt(k.Rate*100)+"%");
+                    }
+                    if(d!=null&&d.Cost>0) TipEffect("MP Cost: "+d.Cost);
+                    if(d!=null&&d.ItemEffects!=null) foreach(string effect in d.ItemEffects) TipEffect(effect);
+                }
+                int end=tipCount;
+                if(end>0) TipLine(null);
+                if(d!=null&&d.Soulbound) TipLine("Soulbound");
+                if(unusable) TipLine("Not usable by "+c.Catalog.Label(player.Type),0xfcdf42);
+                if(!k.Consumable&&k.Slot>0&&!equipped) {
+                    TipLine("Must be equipped to use");
+                    if(!unusable&&gear>=0&&hover>=4) TipLine(pad.Pad?"Press X to equip":"Double-Click to equip");
+                }
+                if(!k.Consumable&&k.Slot!=0&&k.Slot!=9) {
+                    string list="";
+                    foreach(int id in Harbour.classes) {
+                        byte[] slots=types.Get(id).Slots;
+                        if(slots!=null&&System.Array.IndexOf(slots,(byte)k.Slot)>=0)
+                            list+=(list==""?"":", ")+c.Catalog.Label(id);
+                    }
+                    if(list!="") TipLine("Usable by: "+list);
+                }
+                if(k.Consumable) {
+                    TipLine("Consumed with use");
+                    TipLine(pad.Pad?(hover<0?"Press X to take":"Press X to use"):
+                        hover<0?"Double-Click to take & Shift-Click to use":"Double-Click or Shift-Click on item to use",0xffffff);
+                } else if(hover<0) TipLine(pad.Pad?"Press X to take":"Double-Click to take",0xffffff);
+                else if(hover==1) TipLine("Press ["+(pad.Pad?"LT":Harbour.KeyName(pad.Keys[7]))+"] in world to use",0xffffff);
+                if(tipCount==end+1&&tipText[end]==null) tipCount=end;
+            }
+            float h=62;
+            for(int i=0;i<tipCount;i++) h+=tipText[i]==null?20:17;
+            float y=Mathf.Clamp(preferredY,5,595-h);
+            const float x=-254;
+            c.PanelShadow(x,y,250,h);
+            c.Bevel(x,y,250,h,unusable?0xa75045:0x9b9b9b,5);
+            c.Bevel(x+1,y+1,248,h-2,unusable?0x442222:Dark,4);
+            c.Emblem(item,x+13,y+12,28);
+            bool tier=d!=null&&!k.Consumable&&k.Slot!=0;
+            c.Label(c.Catalog.Label(item),x+54,y+18,16,unusable?0xfcdf42:0xffffff,true,false,tier?150:187);
+            if(tier) c.Label(d.Tier<0?"UT":"T"+d.Tier,x+224,y+18,16,d.Tier<0?0x8a2be2:0xffffff,false,true,32);
+            y+=52;
+            for(int i=0;i<tipCount;i++) {
+                if(tipText[i]==null) {
+                    c.RectAt(x+12,y+8,226,2,0);
+                    for(int j=-4;j<=4;j++) {
+                        int cap=4-Mathf.Abs(j);
+                        c.RectAt(x+12-cap,y+9+j,cap*2+1,1,0);
+                        c.RectAt(x+238-cap,y+9+j,cap*2+1,1,0);
+                    }
+                    y+=20;
+                } else {
+                    string line=tipText[i];
+                    int split=tipColor[i]==EffectYellow?line.IndexOf(": "):-1;
+                    if(split>=0) {
+                        string key=line.Substring(0,split+2);
+                        float used=c.Measure(key,14,false);
+                        c.Label(key,x+10,y,14,Gray,false,false,230,false);
+                        c.Label(line.Substring(split+2),x+10+used,y,14,EffectYellow,false,false,230-used,false);
+                    } else c.Label(line,x+10,y,14,tipColor[i],false,false,230,false);
+                    y+=17;
+                }
+            }
+        }
+        void Sidebar(World w,Controls pad) {
+            c.Origin=right;
+            c.RectAt(0,0,200,600,Dark);
+            c.RectAt(0,0,2,600,0x1d1d1d);
+            MapBox(w,pad);
+            c.Portrait(player.Type,10,204,20,previewClothing,previewTrim);
+            c.Label(player.Name==""?c.Catalog.Label(player.Type):player.Name,38,205,20,Gray,true,false,129);
+            bool safe=w.Map=="Nexus"||w.Map=="Vault";
+            Frame wrench=c.Catalog.Interface(safe?5:6);
+            if(wrench.W>0) c.Outline(wrench,right+103,122,11,11);
+            else c.Label(safe?"*":"R",174,204,18);
+            float px=(pad.Pointer.x-right)/.6f,py=pad.Pointer.y/.6f;
+            bool hoverBar=!pad.Pad&&px>12&&px<188&&py>=232&&py<=296;
+            if(player.Stat[7]>=20) Bar(232,0xe25f00,"Fame",player.Stat[57],player.Stat[58],hoverBar);
+            else Bar(232,0x5a8025,"Lvl "+player.Stat[7],player.Stat[6],player.Stat[5],hoverBar);
+            Bar(256,0xe03434,"HP",player.Life,player.Stat[0],hoverBar);
+            Bar(280,0x6084e0,"MP",player.Mana,player.Stat[3],hoverBar);
+            Stat(58,307,"ATT",20,48); Stat(144,307,"DEF",21,49);
+            Stat(58,322,"SPD",22,50); Stat(144,322,"DEX",28,53);
+            Stat(58,337,"VIT",26,51); Stat(144,337,"WIS",27,52);
+            int hover=InventoryIndex>=0?(InventoryIndex<12?InventoryIndex:-1):pad.Pad?-1:PointSlot(pad.Pointer,left==0);
+            for(int i=0;i<12;i++) Slot(14+i%4*44,364+i/4*44,i,player.Stat[8+i],i==hover,i==HeldIndex);
+            c.RectAt(8,498,184,4,0x202020);
+            for(int i=-4;i<=4;i++) {
+                int k=4-Mathf.Abs(i);
+                c.RectAt(8-k,500+i,k*2+1,1,0x202020); c.RectAt(192-k,500+i,k*2+1,1,0x202020);
+            }
+            Actor portal=w.Near(true),bag=w.Near(false);
+            int loot=InventoryIndex>=0?InventoryIndex-12:pad.Pad?-1:LootIndex(px,py);
+            if(bag!=null) {
+                for(int i=0;i<8;i++) Slot(14+i%4*44,508+i/4*44,-1,bag.Stat[8+i],i==loot,i+12==HeldIndex);
+            } else if(portal!=null) {
+                c.Label(portal.Name==""?c.Catalog.Label(portal.Type):portal.Name,100,521,18,0xffffff,true,true,178);
+                int width=pad.Pad?92:56;
+                c.Bevel(100-width/2,561,width,28,0xffffff,4);
+                c.Label(pad.Pad?"Enter [A]":"Enter",100,566,16,0x292929,true,true,width-5,false);
+            } else if(w is Session&&w.Service()!=null) ServicePanel(w.Service(),pad);
+            else Closest(w);
+            int item=hover>=0?player.Stat[8+hover]:loot>=0&&bag!=null?bag.Stat[8+loot]:-1;
+            if(item>=0) ItemTooltip(w,pad,item,hover,InventoryIndex>=0?322+44*(InventoryIndex/4):py-50);
+            c.Origin=80;
+        }
+    }
+}

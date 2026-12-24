@@ -1,0 +1,5 @@
+# Server content checks use exact file bytes. Keep cross-platform checkouts identical.
+* -text
+*.bytes binary
+*.png binary
+*.zip binary

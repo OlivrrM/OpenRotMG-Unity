@@ -1,0 +1,384 @@
+#if UNITY_STANDALONE_WIN
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using Tide.Net;
+
+namespace Tide {
+    public sealed partial class Harbour {
+        IEnumerator ParityReview() {
+            Title(); controls.Pad=false;
+            controls.Bind(-1,KeyCode.None,false);
+            controls.Bind(24,KeyCode.F3,false);
+            if(controls.Keys[33]!=KeyCode.None||controls.Keys[24]!=KeyCode.F3) throw new InvalidOperationException("Key conflict");
+            controls.Bind(-1,KeyCode.None,false);
+            options.ZoomCamera(100); if(options.Scale!=50) throw new InvalidOperationException("Zoom in");
+            options.ZoomCamera(-100); if(options.Scale!=20) throw new InvalidOperationException("Zoom out");
+            options.ZoomSteps=0;
+            Go(Page.Options);optionsTab=0;back=Page.Title;
+            yield return null; yield return new WaitForEndOfFrame();Capture("Bindings");
+            sounds.VerifyEffects();
+            if(Mathf.Abs(Controls.Turn(0,1,.1f)+.3f)>.0001f ||
+                Controls.Confuse(Vector2.right)!=Vector2.down || Controls.Confuse(Vector2.up)!=Vector2.left ||
+                Mathf.Abs(Controls.Rotate(Vector2.right,Controls.DefaultRotation).y-.707107f)>.001f)
+                throw new InvalidOperationException("Flash camera or confused movement");
+            Array.Clear(options.Values,0,options.Values.Length);
+            if(c.Catalog.Available) {
+                // Isolate the shore so NPCs and projectiles cannot affect the motion comparison.
+                remote=new Session(types,1,sentPacket=>{}) { Width=100,Height=100,Self=1,Map="Shore" };
+                world=remote;
+                Actor testing=new Actor(1,0x30e,types.Get(0x30e));
+                testing.Place(50.5f,50.5f);remote.Actors[1]=testing;
+                for(int y=36;y<=64;y++) for(int x=36;x<=64;x++)
+                    world.Tiles[World.Cell(x,y)]=y<51?0xbd:0x72;
+                Go(Page.Playing);
+                controls.Rotation=0;
+                for(int i=0;i<3;i++) {
+                    options.Values[1]=i==1; options.ZoomSteps=i==2?2:0;
+                    yield return null;yield return new WaitForEndOfFrame();Capture("Shore"+i+"a");
+                    yield return new WaitForSeconds(.65f);
+                    yield return new WaitForEndOfFrame();Capture("Shore"+i+"b");
+                }
+                options.Values[1]=false;options.ZoomSteps=0;
+                Title();
+            }
+            int animated=0,steps=0,missing=0,clips=0;
+            foreach(Definition d in c.Catalog.Definitions) {
+                if(d.Clips!=null) clips+=d.Clips.Length;
+                foreach(Frame tile in d.Tiles) {
+                    if(tile.Rows==0) continue;
+                    animated++;
+                    for(int i=0;i<tile.Rows;i++) {
+                        int bits=(tile.Poses>>(7*i))&127;
+                        if((bits&1)==0) { missing++; continue; }
+                        foreach(int step in new int[]{0,1,2,4,5}) {
+                            bool flip;
+                            Frame f=tile.Animate(i,false,step,out flip);
+                            int col=(f.X-tile.X)/tile.W;
+                            if((bits&(1<<col))==0 || f.W<tile.W || f.W>2*tile.W)
+                                throw new InvalidOperationException("Animation pose missing: "+d.Name);
+                            steps++;
+                        }
+                    }
+                }
+            }
+            Debug.Log("TIDE poses OK: "+animated+" animated entries, "+steps+" poses, "+missing+" empty rows, "+clips+" object sequences");
+            var sent=new List<Packet>();
+            remote=new Session(types,1,sent.Add) { Width=142,Height=130,Self=1,Map="Nexus",CanTeleport=true };
+            world=remote;
+            Actor me=new Actor(1,0x30e,types.Get(0x30e));
+            me.Name="Wizard";me.Place(51.5f,35.5f);me.Stat[0]=me.Life=100;me.Stat[3]=me.Mana=100;
+            me.Stat[7]=1;me.Stat[5]=50;me.Stat[8]=0xa97;me.Stat[9]=0xa2e;me.Stat[12]=0xa22;
+            me.Stat[20]=me.Stat[26]=me.Stat[27]=12;me.Stat[22]=10;me.Stat[28]=15;
+            world.Actors[1]=me;
+            string path=Application.dataPath+"/../../../Logs/ParityScene.txt";
+            bool hasScene=System.IO.File.Exists(path);
+            if(hasScene) {
+                int id=1000;
+                foreach(string row in System.IO.File.ReadAllLines(path)) {
+                    string[] fields=row.Split(' ');
+                    int x=int.Parse(fields[0]),y=int.Parse(fields[1]),type=int.Parse(fields[3]);
+                    world.Tiles[World.Cell(x,y)]=int.Parse(fields[2]);
+                    if(type<0) continue;
+                    Actor prop=new Actor(++id,type,types.Get(type));
+                    prop.Place(x+.5f,y+.5f);
+                    prop.Stat[2]=int.Parse(fields[4]); prop.Stat[41]=int.Parse(fields[5]);
+                    world.Actors.Add(id,prop);
+                }
+            } else {
+                for(int y=25;y<53;y++) for(int x=38;x<66;x++) world.Tiles[World.Cell(x,y)]=116;
+                for(int dy=-2;dy<=2;dy++) for(int dx=-2;dx<=2;dx++) {
+                    if(Math.Max(Math.Abs(dx),Math.Abs(dy))!=2) continue;
+                    int x=47+dx,y=35+dy,id=1000+5*(dy+2)+dx+2;
+                    Actor prop=new Actor(id,456,types.Get(456));prop.Place(x+.5f,y+.5f);
+                    world.Actors[id]=prop;world.Tiles[World.Cell(x,y)]=253;
+                }
+            }
+            controls.Rotation=Mathf.PI*.25f;
+            Go(Page.Playing);
+            yield return null;
+            yield return new WaitForEndOfFrame(); Capture("Garden");
+            if(c.Catalog.Available) {
+                if(c.Catalog.Find(456).Connected==0||painter.Terrain(world,49,35)<0)
+                    throw new InvalidOperationException("Bench or composite ground");
+                foreach(Actor a in world.Actors.Values) if(a.Type==456) {
+                    int links=painter.Connections(a);
+                    if(links!=3&&links!=5&&links!=6&&links!=9&&links!=10&&links!=12)
+                        throw new InvalidOperationException("Bench connection word");
+                }
+            }
+            controls.Rotation=0;
+            yield return null;yield return new WaitForEndOfFrame();Capture("GardenFront");
+            // Pose checks use the real imported frames without advancing the server or moving a live player.
+            for(int step=0;step<5;step++) {
+                me.Place(51.5f,35.5f);me.FaceX=1;me.FaceY=0;
+                if(step==1 || step==2) { me.Moved(step==1?.4f:2f,0); me.Walk=.5f; }
+                if(step>=3) { me.Aim(0,1); if(step==4) me.Attack=.4f; }
+                yield return null;yield return new WaitForEndOfFrame();Capture("Pose"+step);
+            }
+            me.Place(51.5f,35.5f);me.FaceX=0;me.FaceY=1;
+            for(int i=0;i<3;i++) {
+                Actor friend=new Actor(11+i,classes[1+i],types.Get(classes[1+i]));
+                friend.Name="Guest"+(i+1);friend.Stat[7]=5+i;friend.Place(i==2?112:50.5f+i,33.5f);
+                world.Actors.Add(friend.Id,friend);
+            }
+            var stack=new List<Actor>();
+            if(painter.MapScale!=4) throw new InvalidOperationException("Minimap scale");
+            Vector2 edge=painter.MapPoint(world,world.Actors[13]);
+            if(edge.x>194 || edge.x<193) throw new InvalidOperationException("Minimap edge markers");
+            painter.FindTargets(world,edge,false,stack);
+            if(stack.Count!=1||stack[0].Id!=13) throw new InvalidOperationException("Distant player");
+            painter.ZoomMap(world,-1);painter.ZoomMap(world,-1);painter.ZoomMap(world,-1);
+            if(Mathf.Abs(painter.MapScale-192f/130)>.0001f) throw new InvalidOperationException("Map fit");
+            Vector2 marker=painter.MapPoint(world,world.Actors[12]);
+            ShowTargets(marker,false);
+            if(targets.Count!=2||targets[0].Id!=12||page!=Page.MapPlayers) throw new InvalidOperationException("Stacked markers");
+            yield return null;yield return new WaitForEndOfFrame(); Capture("Teleport");
+            if(!remote.Teleport(targets[0])||sent.Count!=1||sent[0].Id!=49||new Reader(sent[0].Body).Int()!=12)
+                throw new InvalidOperationException("Map teleport target");
+            Go(Page.Playing);
+            painter.ZoomMap(world,1); if(painter.MapScale!=2) throw new InvalidOperationException("Map intermediate");
+            painter.ZoomMap(world,1); if(painter.MapScale!=4) throw new InvalidOperationException("Map reset");
+            Debug.Log("TIDE connected walls, map fit, edge markers, overlap and local teleport OK");
+            if(c.Catalog.Available&&(sounds.Key(0xa97,10)!="magicShoot"||sounds.Key(0xa00,10)!="bladeSwing"||sounds.Key(0xa22,0)!="use_potion"||sounds.Key(0x502,11)!=""||sounds.Key(0x500,11)!="loot_appears"))
+                throw new InvalidOperationException("Energy Staff sound mapping");
+            // Switch to a clear merchant plaza. Keep the composited garden captures separate.
+            var props=new List<int>();
+            foreach(Actor a in world.Actors.Values) if(a.Id>13) props.Add(a.Id);
+            foreach(int id in props) world.Actors.Remove(id);
+            for(int dy=-13;dy<=13;dy++) for(int dx=-13;dx<=13;dx++) {
+                int distance=dx*dx+dy*dy;
+                world.Tiles[World.Cell(51+dx,35+dy)]=distance<6?129:distance<17?116:distance<28?120:121;
+            }
+            me.Attack=0;me.Stat[35]=2000;
+            controls.Rotation=Mathf.PI*.25f;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Floor");
+            controls.Rotation=0;
+            Actor talk=world.Actors[11];talk.Stat[30]=18;talk.Stat[56]=1;talk.Name="Wildnub";talk.Place(48,33);
+            world.Actors[12].Place(54.6f,33);world.Actors[12].Stat[30]=41;
+            Actor boss=new Actor(13,3425,types.Get(3425));
+            boss.Place(15,23);world.Quest=boss.Id;world.Actors[boss.Id]=boss;
+            remote.Accept(new Writer().Text("Wildnub").Int(11).Int(18).Byte(6).Text("").Text("Thanks for the heal!").End(25));
+            world.Say("Connected!");
+            world.AddMessage("#Oryx the Mad God",-1,"","You are food for my minions!");
+            world.AddMessage("Wildnub",18,"","Train here");
+            for(int i=0;i<3;i++) {
+                Actor shop=new Actor(41+i,0x1ca,types.Get(0x1ca));
+                shop.Stat[34]=i==0?0xa22:i==1?0xa23:0xa97;
+                shop.Stat[36]=50;shop.Stat[42]=2;
+                shop.Stat[43]=i==0?2:10;shop.Stat[44]=i==1?10:0;
+                shop.Place(i==0?50.15f:i==1?54.2f:48.25f,i==0?35.5f:37.3f);world.Actors.Add(shop.Id,shop);
+            }
+            yield return null; yield return new WaitForEndOfFrame();Capture("Details");
+            world.Actors[41].Stat[45]=7;
+            world.Actors[41].Stat[34]=0xa50;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Rank");
+            world.Actors[41].Stat[45]=0;
+            world.Actors[41].Stat[34]=0xa22;
+            reviewPointer=new Vector2(109,142);
+            yield return null;yield return new WaitForEndOfFrame();Capture("Quest");
+            reviewPointer=Vector2.zero;
+            talk.Stat[38]=321;
+            remote.Accept(new Writer().Int(0).Short(1).Int(321).End(46));
+            remote.Accept(new Writer().Int(1).Short(0).End(46));
+            if(!remote.CanEdit(talk)||!remote.Locked(talk)||remote.Ignored(talk)) throw new InvalidOperationException("Player list sync");
+            person=talk;Go(Page.Player);
+            yield return null;yield return new WaitForEndOfFrame();Capture("Player");
+            Go(Page.Playing);
+            Interact();
+            if(page!=Page.Buy||sent.Count!=1) throw new InvalidOperationException("Offer requires confirmation");
+            yield return null;yield return new WaitForEndOfFrame();Capture("Offer");
+            world.Actors.Remove(41);
+            Actor npc=new Actor(41,0x1dc,types.Get(0x1dc));npc.Place(51.5f,36.5f);world.Actors.Add(41,npc);
+            Go(Page.Playing);Interact();
+            if(page!=Page.Notice||sent.Count!=1) throw new InvalidOperationException("Guest rename guard");
+            Go(Page.Playing);me.Stat[56]=1;password="fixture";Interact();password="";
+            if(page!=Page.Rename||offerPrice!=1000) throw new InvalidOperationException("Name changer");
+            yield return null;yield return new WaitForEndOfFrame();Capture("Rename");
+            Go(Page.Playing);controls.Centered=false;controls.Rotation=.39f;
+            yield return null;yield return new WaitForEndOfFrame();Capture("OffCenter");
+            controls.Centered=true;controls.Rotation=0;
+            deadline=Time.realtimeSinceStartup+10;
+            Go(Page.Waiting);
+            yield return null;yield return new WaitForEndOfFrame();Capture("Loading");
+            Go(Page.Playing);
+            Debug.Log("TIDE merchant, name dialog, sound mapping and loading OK");
+            world.Actors.Remove(41);world.Actors.Remove(42);world.Actors.Remove(43);
+            world.Quest=-1;world.Notice=0;talk.SpeechLeft=0;
+            remote.Accept(new Writer().Short(0).Short(1).Short(0x1c5).Int(1500).Real(55.5f).Real(35.5f).Short(0).Short(0).End(26));
+            var shot=new Tide.Net.Motion { Speed=12,Life=1 };
+            remote.Launch(me.Id,7,54.9f,35.45f,0,shot,false,true,0xa97);
+            remote.Launch(me.Id,8,52,35.5f,0,shot,false,true,0xa97);
+            remote.Step(.055f,0,0);
+            if(remote.Impacts.Count!=1||remote.Bolts.Count!=1) throw new InvalidOperationException("Impact preview");
+            me.Aim(0,.55f);
+            yield return null;yield return new WaitForEndOfFrame();Capture("Impact");
+            Debug.Log("TIDE wall contact, particles and surviving projectile OK");
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-tide-display")>=0) {
+                int width=Screen.width,height=Screen.height;
+                ToggleDisplay();
+                yield return new WaitForSeconds(1);
+                bool full=Screen.fullScreen;
+                Debug.Log("TIDE fullscreen "+full+" "+Screen.width+"x"+Screen.height);
+                yield return new WaitForEndOfFrame();Capture("Fullscreen");
+                if(full) ToggleDisplay();
+                yield return new WaitForSeconds(1);
+                if(!full||Screen.fullScreen||Screen.width!=width||Screen.height!=height)
+                    throw new InvalidOperationException("Fullscreen round trip");
+                Debug.Log("TIDE window restored "+Screen.width+"x"+Screen.height);
+                Screen.SetResolution(800,600,false);
+                yield return new WaitForSeconds(.6f);
+                Vector3 corner=cam.WorldToScreenPoint(new Vector3(80,360,0));
+                Vector3 slotCenter=cam.ScreenToWorldPoint(new Vector3(634,216,0));
+                bool fits=Screen.width==800 && Screen.height==600 && Mathf.Abs(corner.x)<.1f &&
+                    Mathf.Abs(corner.y-600)<.1f && Painter.PointSlot(new Vector2(slotCenter.x,360-slotCenter.y),false)==0;
+                yield return new WaitForEndOfFrame(); Capture("Native");
+                Screen.SetResolution(width,height,false);
+                yield return new WaitForSeconds(.6f);
+                if(!fits) throw new InvalidOperationException("Classic screen coordinates");
+                Debug.Log("TIDE native 800x600 and mouse alignment OK");
+            }
+            int before=sent.Count;
+            me.Stat[12]=0xa22;
+            Tap(me,4,0);
+            if(sent.Count!=before) throw new InvalidOperationException("Consumed on first click");
+            Tap(me,4,0);
+            if(sent.Count!=before+1||sent[before].Id!=30) throw new InvalidOperationException("Double-click use");
+            Actor loot=new Actor(897,0x0500,types.Get(0x0500));
+            loot.Stat[8]=0xa23;loot.Place(me.X,me.Y);world.Actors[loot.Id]=loot;
+            Tap(loot,0,0);
+            if(sent.Count!=before+1) throw new InvalidOperationException("Looted on first click");
+            Tap(loot,0,0);
+            if(sent.Count!=before+2||sent[before+1].Id!=65) throw new InvalidOperationException("Double-click loot");
+            Grab(loot,0,true);
+            if(sent.Count!=before+3||sent[before+2].Id!=30) throw new InvalidOperationException("Shift-click bag");
+            Grab(loot,0,false);Release(me,6);
+            if(sent.Count!=before+4||sent[before+3].Id!=65) throw new InvalidOperationException("Drag from bag");
+            Grab(loot,0,false);Release(me,0);
+            if(sent.Count!=before+4) throw new InvalidOperationException("Potion in weapon slot");
+            world.Actors.Remove(loot.Id);
+            Debug.Log("TIDE shift-click, drag from bag and equipment restrictions OK");
+            Go(Page.Pause);
+            if(page!=Page.Options || back!=Page.Playing) throw new InvalidOperationException("Keyboard session menu");
+            Go(Page.Playing);
+            world.Actors.Clear();world.Actors[1]=me; world.Bolts.Clear();world.Notice=0;
+            me.Attack=0; me.FaceX=0;me.FaceY=1;
+            int[] swatches={0x1007,0x1019,0x1071,0x1088,0x108a,0x1205,0x120e,0x1204,0x1304,0x1305};
+            for(int i=0;i<swatches.Length;i++) {
+                Actor merchant=new Actor(100+i,0x1ca,types.Get(0x1ca));
+                merchant.Place(47.5f+2*(i%5),32.5f+(i/5)*1.6f);
+                merchant.Stat[34]=swatches[i];merchant.Stat[42]=1;merchant.Stat[36]=200;
+                world.Actors[merchant.Id]=merchant;
+            }
+            for(int i=0;i<2;i++) {
+                Actor portal=new Actor(120+i,0x712,types.Get(0x712));portal.Stat[2]=80;
+                portal.Name=i==0?"Cyclops (39/72)":"Beholder (13/72)";
+                portal.Place(48.5f+i*6,37.5f);world.Actors[portal.Id]=portal;
+            }
+            yield return null; yield return new WaitForEndOfFrame();Capture("Swatches");
+            for(int i=0;i<10;i++) world.Actors.Remove(100+i);
+            for(int y=31;y<=33;y++) for(int x=50;x<=53;x++) world.Tiles[World.Cell(x,y)]=0x72;
+            Actor fountain=new Actor(123,0x1c7,types.Get(0x1c7));fountain.Place(51.5f,32.5f);world.Actors[123]=fountain;
+            Actor tree=new Actor(124,0x188,types.Get(0x188));tree.Place(51.15f,35.9f);world.Actors[124]=tree;
+            talk.Stat[59]=0;talk.Place(48,34.5f);world.Actors[11]=talk;
+            Actor target=new Actor(125,0x67e,types.Get(0x67e));target.Place(54.5f,34.5f);world.Actors[125]=target;
+            world.EnemyHit(target);world.Fade(.076f);
+            yield return null;yield return new WaitForEndOfFrame();Capture("Plaza");
+            me.Place(50.4f,32.6f);world.Actors.Remove(123);
+            yield return null;yield return new WaitForEndOfFrame();Capture("Water");
+            int count=0;
+            foreach(Definition def in c.Catalog.Definitions) if(def.ShowName) count++;
+            if(c.Catalog.Available&&count!=12) throw new InvalidOperationException("Gravestone definitions");
+            world.Actors.Clear();world.Actors[1]=me; world.Impacts.Clear();
+            me.Place(51.5f,35.5f);me.FaceY=1;me.FaceX=0;
+            for(int dy=-9;dy<=9;dy++) for(int dx=-9;dx<=9;dx++)
+                world.Tiles[World.Cell(51+dx,35+dy)]=dy>0?0x72:120;
+            Actor necro=new Actor(223,0x321,types.Get(0x321));necro.Place(48.25f,35.5f);world.Actors[223]=necro;
+            Actor grave=new Actor(224,0x729,types.Get(0x729)); grave.Name="Marlow";grave.Place(54.7f,35.5f);world.Actors[224]=grave;
+            Actor swimmer=new Actor(225,0x30e,types.Get(0x30e));swimmer.Place(51.5f,37.5f);world.Actors[225]=swimmer;
+            remote.Accept(new Writer().Text("Speaker").Int(1).Int(1).Byte(8).Text("").Text("trading 1 Fire Dagger for 1 spd").End(25));
+            remote.Accept(new Writer().Text("Player").Int(223).Int(1).Byte(8).Text("").Text("Snusdosa, good to see you again").End(25));
+            world.Notice=0;
+            OnApplicationFocus(false);
+            if(page!=Page.Playing) throw new InvalidOperationException("Losing focus changed page");
+            OnApplicationFocus(true);
+            yield return null;yield return new WaitForEndOfFrame();Capture("Speech");
+            world.Actors[125]=target; target.Place(51.5f,32.7f);
+            yield return null;
+            world.EnemyHit(target,new Bolt { Number=10,Angle=0,Pattern=shot });
+            world.Label(target,"-32",0xff0000);
+            world.Fade(.17f);
+            me.Stat[29]=(1<<2)|(1<<14)|(1<<18)|(1<<19);
+            swimmer.Stat[29]=1<<13;
+            options.Values[14]=true;
+            yield return null;yield return new WaitForEndOfFrame(); Capture("Debris");
+            if(c.Catalog.Available&&world.Impacts.Count>0) {
+                Impact burst=world.Impacts[0];
+                if(burst.Particles==null||burst.Particles.Length!=10) throw new InvalidOperationException("Damage burst");
+                foreach(Impact.Fragment part in burst.Particles)
+                    if(Array.IndexOf(target.Palette,part.Color)<0) throw new InvalidOperationException("Not a sprite color");
+            }
+            if(c.Catalog.Available && (string.IsNullOrEmpty(c.Catalog.Find(0xa97).Description)||
+                c.Catalog.Find(0xb05).ItemEffects.Length!=6)) throw new InvalidOperationException("Equipment details");
+            world.EnemyHit(target,null,true);
+            world.Actors.Remove(target.Id); world.Fade(.15f);
+            yield return null;yield return new WaitForEndOfFrame(); Capture("Explosion");
+            me.Stat[13]=0xa97;me.Stat[14]=0xa00;
+            reviewPointer=new Vector2(485,258);
+            yield return null;yield return new WaitForEndOfFrame(); Capture("Staff");
+            reviewPointer=Vector2.zero;
+            remote.Accept(new Writer().Byte(2).Int(1).Real(49.5f).Real(34).Real(0).Real(0).Int(-1).End(56));
+            remote.Accept(new Writer().Byte(1).Int(1).Real(0).Real(0).Real(0).Real(0).Int(0x22ff66).End(56));
+            remote.Accept(new Writer().Byte(4).Int(1).Real(55).Real(34).Real(0).Real(0).Int(0x9000ff).End(56));
+            world.Fade(.61f);
+            yield return null;yield return new WaitForEndOfFrame(); Capture("Effects");
+            options.Values[14]=false;
+            me.Stat[29]=swimmer.Stat[29]=0;
+            Debug.Log("TIDE focus, grave flags, weapon sounds, bubble and particle palette OK");
+            Debug.Log("TIDE double-click, keyboard options, dyes, portals, fountain and sink preview OK");
+            me.FaceX=1;me.FaceY=0;me.Stat[7]=2;me.Name="Guest8804";me.Stat[12]=0xa22;
+            controls.OverPanel=false;int prior=sent.Count;
+            controls.Pointer=new Vector2(44,122); Grab(me,4,false);Release(null,-1);
+            controls.Pointer=new Vector2(499,21); Grab(me,4,false);Release(null,-1);
+            if(sent.Count!=prior) throw new InvalidOperationException("Dropped on border or panel");
+            controls.Pointer=new Vector2(250,100); Grab(me,4,false);Release(null,-1);
+            if(sent.Count!=prior+1||sent[prior].Id!=35) throw new InvalidOperationException("Playfield drop");
+            world.Actors.Clear();world.Actors[1]=me;me.Place(51.5f,35.45f);
+            world.Fade(3);world.Notice=0;me.SpeechLeft=0;world.Bolts.Clear();
+            reviewPointer=new Vector2(460,258);
+            yield return null;yield return new WaitForEndOfFrame();Capture("Potion");
+            reviewPointer=new Vector2(413,175);
+            Actor vendorTest=new Actor(99,0x1ca,types.Get(0x1ca));
+            vendorTest.Place(me.X,me.Y);vendorTest.Stat[34]=0x1019;vendorTest.Stat[36]=200;vendorTest.Stat[42]=1;
+            world.Actors[99]=vendorTest;
+            if(c.Catalog.Available&&(world.Service()!=vendorTest||!c.Catalog.Find(0x1019).Dye||!c.Catalog.Find(0x1205).Dye)) throw new InvalidOperationException("Dye merchant");
+            yield return null;yield return new WaitForEndOfFrame();Capture("Dye");
+            vendorTest.Stat[34]=0x1205;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Cloth");
+            world.Actors.Remove(99);
+            Actor gate=new Actor(106,0x712,types.Get(0x712));gate.Name="Djinn (31/72)";gate.Place(me.X,me.Y-.65f);
+            world.Actors[106]=gate;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Portal");
+            world.Actors.Remove(106);
+            world.LevelUp(me);world.Fade(.72f);
+            yield return null;yield return new WaitForEndOfFrame();Capture("LevelUp");
+            showPerformance=true;
+            yield return new WaitForSeconds(.85f);yield return new WaitForEndOfFrame();Capture("Debug");
+            showPerformance=false;loadingFadeUntil=Time.unscaledTime+.28f;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Fade");
+            remote.Accept(new Writer().Int(42).Int(1).Text("Medusa").End(41));
+            BeginDeath();
+            ReceiveReport("<Fame><Char id='1'><Account><Name>Guest8804</Name></Account><ObjectType>782</ObjectType><Level>2</Level><Tex1>0</Tex1><Tex2>0</Tex2></Char>"+
+                "<CreatedOn>1798113600</CreatedOn><KilledBy>Medusa</KilledBy><TotalFame>0</TotalFame><Shots>194</Shots><ShotsThatDamage>63</ShotsThatDamage>"+
+                "<TilesUncovered>6844</TilesUncovered><MonsterKills>1</MonsterKills><BaseFame>0</BaseFame></Fame>");
+            deathStart=Time.unscaledTime-3.9f;tallyStart=Time.unscaledTime-2.3f;
+            yield return null;yield return new WaitForEndOfFrame();Capture("CountUp");
+            tallyStart=Time.unscaledTime-9;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Death");
+            Debug.Log("TIDE bindings, zoom limits, drag drop bounds, preview, level spiral, fade and death tally OK");
+            Title();
+        }
+    }
+}
+#endif

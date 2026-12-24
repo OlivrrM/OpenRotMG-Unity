@@ -1,0 +1,218 @@
+using UnityEngine;
+using Tide.Net;
+using C = Tide.Canvas2D;
+
+namespace Tide {
+    public sealed partial class Painter {
+        const float FocusX=260;
+        public const float FocusY=195;
+        float focusY=FocusY;
+        float sin,cos,rotation;
+        int left,right;
+        Actor player;
+        Vector2 Project(float x,float y) {
+            float a=(x-player.X)*size,b=(y-player.Y)*size;
+            return new Vector2(FocusX+a*cos-b*sin,focusY+(b*cos+a*sin)*PitchCos);
+        }
+        int previewClothing,previewTrim;
+        int ProjectedOrder(Actor a,Actor b) {
+            float dy=(a.X-b.X)*sin+(a.Y-b.Y)*cos;
+            if(dy==0) return a.Id.CompareTo(b.Id);
+            return dy>0?1:-1;
+        }
+        // The original stage is 800 x 600. At 60% scale, its 600-pixel square world is 360 wide.
+        void Playfield(World w,Options opt,Controls pad) {
+            enhanced=opt.Values[0]; size=opt.Scale;
+            focusY=pad.CenterY;c.Wide=opt.Values[1];
+            left=c.Wide?0:80; right=520-left;
+            player=w.Me;
+            rotation=pad.Rotation;
+            cos=Mathf.Cos(rotation); sin=Mathf.Sin(rotation);
+            lamp=new Vector4(FocusX,focusY-10,1/(size*5.2f),1.05f);
+            beacon=fire=Vector4.zero;
+            Axes(player.X,player.Y,FocusX,focusY);
+            c.Depth=1250;
+            c.BoxAt(0,0,640,360,0x0b0a0c);
+            int reach=(int)Mathf.Ceil(Mathf.Sqrt((right-FocusX)*(right-FocusX)+(focusY+20)*(focusY+20))/size)+1;
+            int mx=(int)player.X,my=(int)player.Y;
+            for(int y=my-reach;y<=my+reach;y++) for(int x=mx-reach;x<=mx+reach;x++) {
+                Vector2 p=Project(x+.5f,y+.5f);
+                if(p.x<left-size||p.x>right+size||p.y<-size||p.y>360+size) continue;
+                int tile=Terrain(w,x,y);
+                if(w.Ground(x,y)==253) { Composite(w,x,y,tile); continue; }
+                if(tile<0) continue;
+                Definition art=c.Catalog.Find(-1-tile);
+                if(art==null || art.Tiles.Length==0) {
+                    c.Sprite(types.Water[tile]?C.Water:types.Speed[tile]==0?C.Pave:C.Grass,p.x-size/2,p.y-size/2,size,1);
+                    continue;
+                }
+                Frame f=art.Select((x*73856093)^(y*19349663),0,Time.time);
+                Floor(x,y,f,types.Water[tile]?2:1,0,art);
+                Borders(w,x,y,tile,art);
+                if(art.Cap.W!=0) Floor(x,y,art.Cap,2,.01f,art,true);
+            }
+            visible.Clear();
+            linked.Clear();
+            foreach(Actor a in w.Actors.Values) {
+                Vector2 p=Project(a.X,a.Y);
+                Definition obj=c.Catalog.Find(a.Type);
+                if(obj!=null && obj.Connected!=0) linked[World.Cell((int)a.X,(int)a.Y)]=a.Type;
+                if(p.x>left-3*size && p.x<right+3*size && p.y>-2*size && p.y<360+4*size) visible.Add(a);
+            }
+            previewClothing=player.Stat[32];previewTrim=player.Stat[33];
+            Actor seller=w.Service();
+            Definition offer=seller!=null&&seller.Type==0x1ca?c.Catalog.Find(seller.Stat[34]):null;
+            if(offer!=null&&offer.Dye) {
+                if(offer.Accessory) previewTrim=offer.Fabric; else previewClothing=offer.Fabric;
+                // A full-size swatch obscures the wearer at the same screen position.
+                // The shop panel still shows the item, price and interaction.
+                if(player.Distance2(seller.X,seller.Y)<.64f) visible.Remove(seller);
+            }
+            visible.Sort(ProjectedOrder);
+            float nearest=1000;
+            foreach(Actor a in visible) {
+                Definition d=c.Catalog.Find(a.Type);
+                Vector2 p=Project(a.X,a.Y);
+                if(d!=null && (d.Ground || d.Cap.W>0 || d.Connected!=0)) continue;
+                if(a.Kind.Portal && a.Distance2(player.X,player.Y)<nearest) {
+                    nearest=a.Distance2(player.X,player.Y);
+                    beacon=new Vector4(p.x,p.y-9,1/(size*4),1.14f);
+                }
+                if(opt.Values[13] || d==null || d.Tiles.Length==0 || c.Models.ContainsKey(a.Type)) continue;
+                float k=Mathf.Clamp(a.Stat[2]*.01f,.4f,2.2f)*size;
+                int ground=w.Ground((int)a.X,(int)a.Y);
+                if(Submerged(ground)&&!a.Kind.Player) continue;
+                c.Depth=Point(a.X,a.Y).z;
+                float span=Mathf.Max(.60f*size,k*Mathf.Clamp(d.Tiles[0].W/8f,.6f,2));
+                c.Soft(p.x,p.y-.7f,1.34f*span,.62f*span,146,p.y);
+                c.Depth-=.04f;
+                c.Soft(p.x,p.y-.36f*span,1.32f*span,1.38f*span,57,p.y);
+                if(enhanced) {
+                    float dx=(p.x-FocusX)*.08f;
+                    for(int j=1;j<=3;j++) {
+                        c.Depth-=.04f;
+                        c.Soft(p.x+j*dx,p.y+k*.077f*j,k*(.62f-.066f*j),.17f*k,50-j*10,p.y);
+                    }
+                }
+            }
+            foreach(Actor a in visible) {
+                c.Depth=Point(a.X,a.Y).z-size*.35f;
+                DrawActor(w,a,opt);
+            }
+            c.Depth=0;
+            foreach(Bolt bolt in w.Bolts) {
+                Vector2 p=Project(bolt.X,bolt.Y);
+                if(p.x<left-30 || p.x>right+30 || p.y< -30 || p.y>390) continue;
+                Definition d=c.Catalog.Projectile(bolt.Source,bolt.Index);
+                if(bolt.Local) fire=new Vector4(p.x,p.y,1/(size*2.8f),.92f);
+                if(d==null||d.Tiles.Length==0) {
+                    c.BoxAt(p.x-2,p.y-2,5,5,bolt.Hostile?C.Coral:C.Gold);
+                    continue;
+                }
+                Frame f=d.Select(bolt.Number,0,Time.time);
+                float scale=Mathf.Clamp(d.Size/100f,.35f,2)*size/10;
+                float spin=d.Rotation==0?0:Time.time*1000/d.Rotation;
+                float angle=bolt.Angle+rotation+d.Correction*.7853982f+spin;
+                float bw=f.W*scale,bh=f.H*scale;
+                c.Draw(f,p.x-bw*.5f,p.y-bh*.5f,bw,bh,0,false,0xffffff,255,false,angle);
+            }
+            if(w.RingTime>0) {
+                Vector2 p=Project(w.RingX,w.RingY);
+                for(int i=0;i<64;i++) c.BoxAt(p.x+Mathf.Cos(i*.098175f)*w.Radius*size,
+                    p.y+Mathf.Sin(i*.098175f)*w.Radius*size*PitchCos,3,3,0xff6648,Mathf.Min(255,(int)(w.RingTime*600)));
+            }
+            foreach(EventLabel label in w.Labels) {
+                Actor subject=label.Target;
+                Vector2 p=subject==null?Project(label.X,label.Y):Project(subject.X,subject.Y);
+                Definition d=subject==null?null:c.Catalog.Find(subject.Type);
+                float height=d!=null&&d.Tiles.Length>0?d.Tiles[0].H*subject.Stat[2]*.001f:.8f;
+                float y=(p.y-height*size)/.6f-20-40*(1-label.Time);
+                c.Label(label.Text,(p.x-c.Origin)/.6f,y-14,24,label.Color,true,true,360);
+            }
+            Details(w,pad,opt);
+            if(w.Map=="Nexus") {
+                float rx=(right-c.Origin)/.6f-24,lx=(left-c.Origin)/.6f+6;
+                c.Bevel(lx,6,38,25,0,6,114);
+                c.Label(player.Stat[30].ToString(),lx+10,9,16,Gray,true,true,18);
+                c.RankStar(player.Stat[30],lx+18,9,17,false);
+                string credits=player.Stat[35].ToString(),fame=player.Stat[39].ToString();
+                float goldX=rx-c.Measure(credits,18,false)-6;
+                c.Label(credits,goldX,10,18,0xffffff,false); c.Coin(true,rx,10,16);
+                c.Label(fame,goldX-31-c.Measure(fame,18,false),10,18,0xffffff,false);
+                c.Coin(false,goldX-26,10,16);
+            }
+            if(w.Hurt>0 || player.Condition(8)) {
+                int alpha=player.Condition(8)?180:(int)(320*w.Hurt);
+                c.BoxAt(left,0,right-left,360,player.Condition(8)?0x000000:0xd31517,alpha);
+            }
+            if(MapHover && InventoryIndex<0 && (!pad.OverPanel||pad.Pad)) {
+                Vector2 p=new Vector2(FocusX,focusY)+new Vector2(pad.ScreenAim.x,pad.ScreenAim.y*PitchCos)*pad.Reach*size;
+                int arm=opt.Values[4]?6:3;
+                for(int j=-1;j<=1;j+=2) {
+                    float x=p.x+j*(arm+2)-arm/2f, y=p.y+j*(arm+2)-arm/2f;
+                    c.BoxAt(x-1,p.y-2,arm+2,4,0x111111); c.BoxAt(p.x-2,y-1,4,arm+2,0x111111);
+                    c.BoxAt(x,p.y-1,arm,2,0xffffff); c.BoxAt(p.x-1,y,2,arm,0xffffff);
+                }
+            }
+            if(w.Notice>0 && !opt.Values[9]) Messages(w);
+            if(left!=0) { c.BoxAt(0,0,left,360,0x080808); c.BoxAt(560,0,80,360,0x080808); }
+            Sidebar(w,pad);
+        }
+        void Caption(string text,float x,float y,int tint,int max) {
+            c.Text(text,x,y,1,tint,true,max);
+        }
+        bool Submerged(int ground) {
+            if(ground<0) return false;
+            Definition def=c.Catalog.Find(-1-ground);
+            return def!=null ? def.Sink : types.Water[ground];
+        }
+        void DrawActor(World w,Actor a,Options opt) {
+            Vector2 p=Project(a.X,a.Y);
+            Definition d=c.Catalog.Find(a.Type);
+            if(a.Type==0x1ca&&a.Stat[34]>0) d=c.Catalog.Find(a.Stat[34])??d;
+            if(d==null) {
+                int fallback=a==player?C.Fox:a.Kind.Player?C.Friend:a.Kind.Enemy?C.Bug:
+                    a.Kind.Portal?C.Gate:a.Kind.Bag?C.Box:a.Kind.Solid?C.Tree:C.Bloom;
+                c.Sprite(c.ArtFor(a.Type,fallback),p.x-size*.5f,p.y-size*.7f,size);
+                return;
+            }
+            Frame tile=d.Select(a.Id,a.Stat[61],Time.time);
+            Canvas2D.ModelVertex[] mesh;
+            if(c.Models.TryGetValue(a.Type,out mesh)) { Model(a.X,a.Y,tile,mesh,a.Stat[2]*.01f); return; }
+            if(tile.W<=0 || a.Stat[2]==0) return;
+            float scale=Mathf.Clamp(a.Stat[2]*.01f,.3f,4)*size*.1f;
+            if(d.Dye&&tile.W==40) scale*=.2f;
+            float fx=a.FaceX*cos-a.FaceY*sin,fy=a.FaceX*sin+a.FaceY*cos;
+            a.Orient(fx,fy);
+            bool flip;
+            Frame f=tile.Animate(a.Facing,a.FacesLeft,a.StepFrame,out flip);
+            if(a.Kind.Enemy||a.Kind.Player) a.Palette=c.Catalog.Colors(f,d);
+            float sw=f.W*scale,sh=f.H*scale,sx=p.x-sw*.5f;
+            if(f.W>tile.W) sx+=(flip?-1:1)*sw*.25f;
+            float foot=p.y;
+            int ground=w.Ground((int)a.X,(int)a.Y);
+            if(a.Kind.Player && f.H>2 && Submerged(ground)) {
+                // Atlas Y starts at the bottom of the sprite.
+                f.Y+=2; f.H-=2; sh=f.H*scale;
+            }
+            if(d.Connected!=0) { ConnectedWall(a,d,f); return; }
+            if(d.Cap.W!=0) { Wall(a.X,a.Y,f,d.Cap,Mathf.Max(.4f,a.Stat[2]*.01f)); return; }
+            if(d.Ground) { Floor(a.X-.5f,a.Y-.5f,f,1,.015f); return; }
+            int alpha=a.Condition(13)?94:255;
+            if(enhanced) {
+                int water=w.Ground((int)(a.X+.62f*sin),(int)(a.Y+.62f*cos));
+                if(water>=0 && types.Water[water]) c.Draw(f,sx,foot,sw,sh,3,flip,0x9dd4ff,112,true);
+            }
+            c.Outline(f,sx,foot-sh,sw,sh,flip,a.Flash>0?0xff5959:0xffffff,alpha,4,a.Kind.Player&&a.Stat[59]!=-1);
+            if(a.Kind.Player) {
+                c.Costume(f,sx,foot-sh,scale,flip,a==player?previewClothing:a.Stat[32],a==player?previewTrim:a.Stat[33],alpha);
+            }
+            c.Depth=0;
+            if(a.Stat[29]!=0) Conditions(a,p.x,foot-sh);
+            if(opt.Values[3] && a.Life>0 && a.Life<a.Stat[0]) {
+                c.BoxAt(p.x-10,foot+2,20,4,0x131313);
+                c.BoxAt(p.x-9,foot+3,18f*a.Life/a.Stat[0],2,a.Kind.Enemy?0xee3d3d:0x4ad54e);
+            }
+        }
+    }
+}

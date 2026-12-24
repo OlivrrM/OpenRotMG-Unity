@@ -1,0 +1,91 @@
+using UnityEngine;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine.SceneManagement;
+using System;
+using System.IO;
+
+namespace Tide {
+    public static class TideBuild {
+        const string StartScene = "Assets/Tide/Harbour.unity";
+        // Local development only. Replace this with the assigned ID for any production build.
+        const string LocalTitle = "4C54D7A9";
+
+        static void Axis(SerializedProperty axes, string name, int number, bool invert) {
+            for (int i = 0; i < axes.arraySize; i++)
+                if (axes.GetArrayElementAtIndex(i).FindPropertyRelative("m_Name").stringValue == name) return;
+            int n = axes.arraySize++;
+            SerializedProperty a = axes.GetArrayElementAtIndex(n);
+            foreach (string field in new string[] { "descriptiveName", "descriptiveNegativeName", "negativeButton",
+                    "positiveButton", "altNegativeButton", "altPositiveButton" })
+                a.FindPropertyRelative(field).stringValue = "";
+            a.FindPropertyRelative("m_Name").stringValue = name;
+            a.FindPropertyRelative("gravity").floatValue = 0;
+            a.FindPropertyRelative("dead").floatValue = 0;
+            a.FindPropertyRelative("sensitivity").floatValue = 1;
+            a.FindPropertyRelative("snap").boolValue = false;
+            a.FindPropertyRelative("invert").boolValue = invert;
+            a.FindPropertyRelative("type").intValue = 2;
+            a.FindPropertyRelative("axis").intValue = number - 1;
+            a.FindPropertyRelative("joyNum").intValue = 0;
+        }
+
+        [MenuItem("OpenRotMG-Unity/Prepare project")]
+        public static void Prepare() {
+            if (!Application.unityVersion.StartsWith("5.4.1f1"))
+                throw new InvalidOperationException("Open this project in Unity 5.4.1f1.");
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-batchmode") < 0 && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            EditorSettings.externalVersionControl = "Visible Meta Files";
+            var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/InputManager.asset")[0]);
+            var axes = settings.FindProperty("m_Axes");
+            Axis(axes,"TideLX",1,false); Axis(axes,"TideLY",2,false);
+            Axis(axes,"TideRX",4,false); Axis(axes,"TideRY",5,false);
+            Axis(axes,"TideDX",6,false); Axis(axes,"TideDY",7,true);
+            Axis(axes,"TideLT",9,false); Axis(axes,"TideRT",10,false);
+            settings.ApplyModifiedProperties();
+            PlayerSettings.companyName = Harbour.GameName;
+            PlayerSettings.productName = Harbour.GameName;
+            if (String.IsNullOrEmpty(PlayerSettings.xboxTitleId))
+                PlayerSettings.xboxTitleId = LocalTitle;
+            PlayerSettings.defaultScreenWidth = 1280;
+            PlayerSettings.defaultScreenHeight = 720;
+            PlayerSettings.defaultIsFullScreen = false;
+            PlayerSettings.resizableWindow = true;
+            PlayerSettings.displayResolutionDialog = ResolutionDialogSetting.Disabled;
+            PlayerSettings.apiCompatibilityLevel = ApiCompatibilityLevel.NET_2_0;
+            if (!File.Exists(StartScene)) {
+                var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+                GameObject root = new GameObject(Harbour.GameName);
+                root.AddComponent<Harbour>();
+                if (!EditorSceneManager.SaveScene(scene, StartScene)) throw new IOException("Cannot save launch scene.");
+            } else {
+                var scene=EditorSceneManager.OpenScene(StartScene,OpenSceneMode.Single);
+                foreach(GameObject root in scene.GetRootGameObjects()) {
+                    if(root.GetComponent<Harbour>()==null || root.name==Harbour.GameName) continue;
+                    root.name=Harbour.GameName;
+                    if(!EditorSceneManager.SaveScene(scene,StartScene)) throw new IOException("Cannot update launch scene.");
+                    break;
+                }
+            }
+            EditorBuildSettings.scenes = new EditorBuildSettingsScene[] { new EditorBuildSettingsScene(StartScene, true) };
+            AssetDatabase.SaveAssets();
+            Debug.Log("TIDE ready. Scene and controller axes saved.");
+        }
+
+        [MenuItem("OpenRotMG-Unity/Build Windows")]
+        public static void Windows() { Build(BuildTarget.StandaloneWindows, "Windows/"+Harbour.GameName+".exe"); }
+        [MenuItem("OpenRotMG-Unity/Build Xbox 360")]
+        public static void ConsoleBuild() { Build(BuildTarget.XBOX360, "Xbox360"); }
+
+        static void Build(BuildTarget target, string output) {
+            if (target==BuildTarget.XBOX360 && String.IsNullOrEmpty(PlayerSettings.xboxTitleId))
+                PlayerSettings.xboxTitleId=LocalTitle;
+            if (!File.Exists(StartScene)) throw new InvalidOperationException("Run OpenRotMG-Unity / Prepare project first.");
+            string path = Path.GetFullPath(Path.Combine("../Builds",output));
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            string errors = BuildPipeline.BuildPlayer(new string[] { StartScene },path,target,BuildOptions.None);
+            if (!String.IsNullOrEmpty(errors)) throw new Exception(errors);
+            Debug.Log("TIDE built " + path);
+        }
+    }
+}

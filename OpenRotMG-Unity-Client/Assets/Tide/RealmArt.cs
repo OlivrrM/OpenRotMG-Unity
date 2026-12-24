@@ -1,0 +1,261 @@
+using UnityEngine;
+using System.IO;
+using System.Collections.Generic;
+
+namespace Tide {
+    // References the source pixels in their original sheet. Top-left in Flash, bottom-left in Unity.
+    public struct Frame {
+        public int X,Y,W,H,Rows,Poses;
+        public Frame(BinaryReader r) {
+            X=r.ReadUInt16(); Y=r.ReadUInt16(); W=r.ReadByte(); H=r.ReadByte(); Rows=r.ReadByte();
+            Poses=Rows==0?0:r.ReadInt32();
+        }
+        public Frame Pose(int direction,int step) {
+            Frame f=this;
+            if(Rows==0) return f;
+            int row=Mathf.Min(Rows-1,direction);
+            int mask=(Poses>>(7*row))&127;
+            if(mask==0) { row=0; mask=Poses&127; }
+            if((mask&(1<<step))==0) step=0;
+            f.Y-=row*H;
+            f.X+=step*W;
+            if(step==5 && (mask&64)!=0) f.W*=2;
+            return f;
+        }
+        public Frame Animate(int direction,bool left,int step,out bool flip) {
+            flip=false;
+            if(Rows==0) return this;
+            int row=Mathf.Min(Rows-1,direction);
+            bool front=row!=0||(Poses&(1<<24))!=0;
+            flip=!front&&left;
+            int mask=(Poses>>(7*row))&127;
+            if(step>=4) {
+                if((mask&48)==0) step-=3;
+                else if((mask&(1<<step))==0) step=step==4?5:4;
+            }
+            if(step==2 && (mask&4)==0 && front) { step=1; flip=true; }
+            if(step==1 && (mask&2)==0 && (mask&4)!=0) step=2;
+            return Pose(direction,step);
+        }
+    }
+    public sealed class TileScroll {
+        public readonly int Kind;
+        public readonly float X,Y;
+        public TileScroll(BinaryReader r) {
+            Kind=r.ReadByte();
+            if(Kind!=0) { X=r.ReadSingle(); Y=r.ReadSingle(); }
+        }
+    }
+    public sealed class Sequence {
+        readonly float period,chance;
+        readonly bool sync;
+        readonly Frame[][] choices;
+        readonly float[] end;
+        public Sequence(BinaryReader r) {
+            period=r.ReadSingle();chance=r.ReadSingle();sync=r.ReadBoolean();
+            end=new float[r.ReadInt32()];choices=new Frame[end.Length][];
+            float total=0;
+            for(int i=0;i<end.Length;i++) {
+                total+=r.ReadSingle(); end[i]=total;
+                Frame[] row=choices[i]=new Frame[r.ReadInt32()];
+                for(int j=0;j<row.Length;j++) row[j]=new Frame(r);
+            }
+            if(period<=0) period=Mathf.Max(.02f,total);
+        }
+        static int Sample(int value) {
+            unchecked { value=(value^(value>>16))*0x45d9f3b; value=(value^(value>>16))*0x45d9f3b; }
+            return (value^(value>>16))&0x7fffffff;
+        }
+        public Frame At(int seed,float time) {
+            if(sync) seed=0;
+            float cycles=time/period+(sync?0:(Sample(seed)&65535)/65536f);
+            int cycle=Mathf.FloorToInt(cycles);
+            float age=(cycles-cycle)*period;
+            int pick=Sample(unchecked(seed+cycle*13337));
+            if(chance<1 && (pick&65535)>=65536*chance) return new Frame();
+            for(int i=0;i<end.Length;i++) if(age<end[i]) {
+                var row=choices[i];
+                if(row.Length!=0) return row[(pick>>8)%row.Length];
+                break;
+            }
+            return new Frame();
+        }
+    }
+    public sealed class Definition {
+        public string Name,Action,Sound,WeaponSound,HitSound,DeathSound;
+        public int SoundIndex,BloodColor;
+        public float BloodProbability;
+        public bool ShowName,Loot,Soulbound,Accessory;
+        public int Fabric;
+        public string Description;
+        public string[] ItemEffects;
+        public int[] Palette;
+        public int Size,Tier,Cost,Color=0x555555;
+        public float Correction,Rotation;
+        public bool Ground,Hidden,Dye,Sink;
+        public Frame Cap;
+        public Frame[] Tiles,Shapes;
+        public Sequence[] Clips;
+        public int Connected,Priority,Blend;
+        public float Height,BaseRadius,TopRadius,OffsetX,OffsetY;
+        public TileScroll Motion,Overlay;
+        public bool RandomOffset;
+        public Dictionary<int,Frame> Alternatives;
+        public int[] Prerequisites;
+        public Frame Select(int seed,int alt,float time) {
+            Frame t;
+            if(alt!=0 && Alternatives!=null && Alternatives.TryGetValue(alt,out t) && t.W!=0) return t;
+            if(Clips!=null) for(int i=0;i<Clips.Length;i++) {
+                t=Clips[i].At(unchecked(seed+7919*i),time);
+                if(t.W!=0) return t;
+            }
+            return Tiles.Length==0?new Frame():Tiles[(seed&0x7fffffff)%Tiles.Length];
+        }
+    }
+
+    public sealed class RealmArt {
+        readonly Dictionary<int,Definition> definitions=new Dictionary<int,Definition>();
+        readonly Dictionary<int,int> shots=new Dictionary<int,int>();
+        public readonly Vector2[] Masks=new Vector2[5];
+        public readonly Dictionary<int,Frame> Cloth=new Dictionary<int,Frame>();
+        public Color32[] PlayerMask;
+        public int PlayerX,PlayerY;
+        public bool Available { get { return definitions.Count!=0; } }
+        public IEnumerable<Definition> Definitions { get { return definitions.Values; } }
+        public Frame Interface(int index) {
+            return new Frame { X=uiX+16*(index%16),Y=uiY-16*(index/16),W=uiY==0?0:16,H=16 };
+        }
+        public Frame ObjectIcon(int index) {
+            return new Frame { X=objX+8*(index%16),Y=objTop-8*(1+index/16),W=objTop==0?0:8,H=8 };
+        }
+        public Frame SmallIcon(int index) {
+            return new Frame { X=smallX+8*(index%16),Y=smallY-8*(index/16),W=smallY==0?0:8,H=8 };
+        }
+        int uiX,uiY,objX,objTop,smallX,smallY;
+        public Definition Find(int id) { Definition d; return definitions.TryGetValue(id,out d)?d:null; }
+        public string Label(int id) {
+            Definition d=Find(id);
+            return d==null?"#"+id:d.Name;
+        }
+        public Definition Projectile(int source,int index) {
+            int n; return shots.TryGetValue(source*256+index,out n)&&n>=0?Find(n):null;
+        }
+        // Keep repeated colors. The original effect samples opaque pixels with replacement.
+        readonly Dictionary<long,int[]> pixels=new Dictionary<long,int[]>();
+        static long FrameKey(Frame f) { return (long)(ushort)f.X|((long)(ushort)f.Y<<16)|((long)f.W<<32)|((long)f.H<<40); }
+        int[] ReadColors(Texture2D atlas,Frame f) {
+            int[] data;
+            long key=FrameKey(f);
+            if(pixels.TryGetValue(key,out data)) return data;
+            var colors=new List<int>();
+            for(int x=0;x<f.W;x++) for(int y=0;y<f.H;y++) {
+                Color32 part=atlas.GetPixel(f.X+x,f.Y+y);
+                if(part.a!=0) colors.Add((part.r<<16)|(part.g<<8)|part.b);
+            }
+            return pixels[key]=colors.ToArray();
+        }
+        public int[] Colors(Frame frame,Definition def) {
+            int[] data;
+            return pixels.TryGetValue(FrameKey(frame),out data)?data:def.Palette;
+        }
+        public void Load(Texture2D atlas,TextAsset pack) {
+            if(pack==null) return;
+            using(var r=new BinaryReader(new MemoryStream(pack.bytes))) {
+                if(r.ReadInt32()!=0x5449444d) { Debug.LogWarning("Refresh the local pack with Tools/ImportArt.ps1."); return; }
+                int sheets=r.ReadInt32();
+                for(int i=0;i<sheets;i++) {
+                    int x=r.ReadInt32(),y=r.ReadInt32(),w=r.ReadInt32(),h=r.ReadInt32();
+                    if(x<0 || y<0 || w<=0 || h<=0 || w>atlas.width-x || h>atlas.height-y) throw new IOException("Bad sheet");
+                    byte[] data=r.ReadBytes(w*h*4);
+                    Color32[] pixels=new Color32[w*h];
+                    for(int j=0,k=0;j<pixels.Length;j++,k+=4)
+                        pixels[j]=new Color32(data[k],data[k+1],data[k+2],data[k+3]);
+                    atlas.SetPixels32(x,y,w,h,pixels,0);
+                }
+                int records=r.ReadInt32();
+                for(int i=0;i<records;i++) {
+                    int type=r.ReadInt32();
+                    var d=new Definition();
+                    definitions.Add(type,d);
+                    d.Name=r.ReadString();
+                    d.Tiles=new Frame[r.ReadInt32()];
+                    for(int k=0;k<d.Tiles.Length;k++) d.Tiles[k]=new Frame(r);
+                    for(int k=r.ReadInt32();k>0;k--) shots[type*256+r.ReadInt32()]=r.ReadInt32();
+                    d.Cap=new Frame(r);
+                    d.Size=r.ReadInt32(); d.Correction=r.ReadSingle(); d.Rotation=r.ReadSingle(); d.Tier=r.ReadInt32();
+                    d.Cost=r.ReadInt32(); d.Action=r.ReadString();
+                    d.Description=r.ReadString(); d.Soulbound=r.ReadBoolean();
+                    int effects=r.ReadInt32();
+                    if(effects>0) {
+                        d.ItemEffects=new string[effects];
+                        for(int j=0;j<effects;j++) d.ItemEffects[j]=r.ReadString();
+                    }
+                    d.Sound=r.ReadString(); d.WeaponSound=r.ReadString(); d.SoundIndex=r.ReadInt32();
+                    d.HitSound=r.ReadString(); d.DeathSound=r.ReadString();
+                    d.Loot=r.ReadBoolean(); d.ShowName=r.ReadBoolean();
+                    d.BloodProbability=r.ReadSingle(); d.BloodColor=r.ReadInt32();
+                    d.Dye=r.ReadBoolean();
+                    if(d.Dye) { d.Accessory=r.ReadBoolean();d.Fabric=r.ReadInt32(); }
+                    d.Ground=r.ReadBoolean(); d.Hidden=r.ReadBoolean();
+                    int n=r.ReadInt32();
+                    if(n>0) d.Alternatives=new Dictionary<int,Frame>();
+                    for(int j=0;j<n;j++) d.Alternatives[r.ReadInt32()]=new Frame(r);
+                    int clips=r.ReadInt32();
+                    if(clips>0) {
+                        d.Clips=new Sequence[clips];
+                        for(int j=0;j<clips;j++) d.Clips[j]=new Sequence(r);
+                    }
+                    d.Connected=r.ReadByte();
+                    if(d.Connected!=0) {
+                        d.Height=r.ReadSingle(); d.BaseRadius=r.ReadSingle(); d.TopRadius=r.ReadSingle();
+                        d.Shapes=new Frame[6];
+                        for(int j=0;j<6;j++) d.Shapes[j]=new Frame(r);
+                    }
+                    if(type<0) {
+                        d.Priority=r.ReadInt32(); d.Blend=r.ReadInt32(); d.Sink=r.ReadBoolean();
+                        d.Motion=new TileScroll(r); d.Overlay=new TileScroll(r);
+                        d.OffsetX=r.ReadSingle();d.OffsetY=r.ReadSingle();d.RandomOffset=r.ReadBoolean();
+                    }
+                    int prereqs=r.ReadInt32();
+                    if(prereqs>0) {
+                        d.Prerequisites=new int[prereqs*2];
+                        for(int j=0;j<prereqs*2;j++) d.Prerequisites[j]=r.ReadInt32();
+                    }
+                    if(d.Tiles.Length>0) {
+                        Frame tile=d.Tiles[0];
+                        if(type>=0&&!d.Dye) {
+                            d.Palette=ReadColors(atlas,tile.Pose(0,0));
+                            foreach(Frame sheet in d.Tiles) {
+                                if(sheet.Rows==0) ReadColors(atlas,sheet);
+                                else for(int row=0;row<sheet.Rows;row++) for(int pose=0;pose<=5;pose++)
+                                    if((sheet.Poses&(1<<(7*row+pose)))!=0) ReadColors(atlas,sheet.Pose(row,pose));
+                            }
+                        }
+                        Color col=Color.black;
+                        int samples=0;
+                        for(int u=0;u<tile.W;u++) {
+                            Color part=atlas.GetPixel(tile.X+u,tile.Y+(u*3)%tile.H);
+                            if(part.a>.1f) { col+=part;samples++; }
+                        }
+                        Color32 pixel=col*(1f/Mathf.Max(1,samples));
+                        d.Color=samples==0?0xbbbbbb:(pixel.r<<16)|(pixel.g<<8)|pixel.b;
+                    }
+                }
+                PlayerX=r.ReadInt32();PlayerY=r.ReadInt32();
+                int maskX=r.ReadInt32(),maskY=r.ReadInt32();
+                PlayerMask=new Color32[56*360];
+                for(int i=0;i<PlayerMask.Length;i++) PlayerMask[i]=atlas.GetPixel(maskX+i%56,maskY+i/56);
+                for(int i=r.ReadInt32();i>0;i--) {
+                    int code=r.ReadInt32();
+                    Cloth[code]=new Frame { X=r.ReadInt32(),Y=r.ReadInt32(),W=5,H=5 };
+                }
+                uiX=r.ReadInt32(); uiY=r.ReadInt32();
+                objX=r.ReadInt32(); objTop=r.ReadInt32();
+                smallX=r.ReadInt32(); smallY=r.ReadInt32();
+                for(int j=0;j<Masks.Length;j++) Masks[j]=new Vector2(r.ReadInt32(),r.ReadInt32());
+                if(r.BaseStream.Position!=r.BaseStream.Length) throw new IOException("Unexpected sprite data");
+                Debug.Log("TIDE art: "+sheets+" sheets, "+records+" definitions, "+shots.Count+" projectile references");
+            }
+        }
+    }
+}

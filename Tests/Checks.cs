@@ -1,0 +1,423 @@
+using System;
+using System.IO;
+using System.Collections.Generic;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading;
+using Tide.Net;
+
+class Checks {
+    static int passed;
+    static void Check(bool valid,string label) {
+        if(!valid) throw new Exception("Failed: "+label);
+        passed++;
+    }
+    static byte[] Hex(string s) {
+        byte[] b=new byte[s.Length/2];
+        for(int i=0;i<b.Length;i++) b[i]=Convert.ToByte(s.Substring(i*2,2),16);
+        return b;
+    }
+    static string Print(byte[] b) { return BitConverter.ToString(b).Replace("-","").ToLowerInvariant(); }
+    sealed class Partial : MemoryStream {
+        public Partial(byte[] data):base(data){}
+        public override int Read(byte[] buffer,int offset,int count) { return base.Read(buffer,offset,Math.Min(2,count)); }
+    }
+    static void Reject(byte[] b) {
+        try { new Wire(false).Read(new MemoryStream(b)); }
+        catch(EndOfStreamException) { passed++; return; }
+        catch(IOException) { passed++; return; }
+        throw new Exception("Malformed frame accepted");
+    }
+    static void MotionAndTeleport(Types types) {
+        var sent=new List<Packet>();
+        var game=new Session(types,1,sent.Add);
+        var me=new Actor(1,0x30e,types.Get(0x30e));
+        var other=new Actor(29,0x310,types.Get(0x310));
+        game.Self=1; game.Actors[1]=me; game.Actors[29]=other;
+        me.Place(4,4); other.Place(10,11);
+        me.Moved(.4f,0); Check(me.StepFrame==1,"walk begins with an actual step");
+        me.Moved(1.5f,0); Check(me.StepFrame==2,"alternate step");
+        me.Aim(0,.4f); game.Fade(.18f); me.Moved(0,1);
+        Check(me.StepFrame==4&&me.FaceX==1,"attack overrides walking");
+        game.Fade(.05f); Check(me.StepFrame==5,"release");
+        game.Fade(.18f); Check(me.StepFrame==0,"rest after firing");
+        me.Stat[28]=10; float slow=me.ShotPeriod(types.Get(0xa97));
+        me.Stat[28]=60; Check(me.ShotPeriod(types.Get(0xa97))<slow,"dexterity affects animation");
+        other.MoveTo(11,11,.2f); game.Fade(.1f);
+        Check(Math.Abs(other.X-10.5f)<.001f && other.StepFrame!=0,"remote interpolation");
+        other.MoveTo(21,20,.2f); Check(other.X==21 && other.StepFrame==0,"teleport clears walk");
+        Check(!game.Teleport(other),"disabled world");
+        game.CanTeleport=true;
+        Check(!game.Teleport(me) && !game.Teleport(null),"self and missing targets");
+        other.Stat[29]=1<<12; Check(!game.Teleport(other),"invisible target");
+        other.Stat[29]=1<<20; Check(!game.Teleport(other),"paused target");
+        other.Stat[29]=0; me.Stat[29]=1<<20; Check(!game.Teleport(other),"paused self");
+        me.Stat[29]=0;
+        Check(!game.Teleport(new Actor(29,0x310,other.Kind))&&sent.Count==0,"stale marker");
+        Check(game.Teleport(other)&&sent.Count==1&&sent[0].Id==49&&Print(sent[0].Body)=="0000001d","teleport packet");
+        Check(me.X==4&&me.Y==4,"await server position");
+        game.Clock=9999;Check(!game.Teleport(other)&&sent.Count==1,"teleport cooldown");
+        game.Clock=10000;Check(game.Teleport(other)&&sent.Count==2,"teleport re-enabled");
+    }
+    static void FieldChecks(Types types) {
+        var sent=new List<Packet>();
+        var game=new Session(types,1,sent.Add) { Self=1,Width=20,Height=20 };
+        Actor me=new Actor(1,0x30e,types.Get(0x30e));me.Place(4.2f,5.5f);game.Actors.Add(1,me);
+        for(int x=0;x<12;x++) for(int y=0;y<12;y++) game.Tiles[World.Cell(x,y)]=116;
+        game.Accept(new Writer().Short(0).Short(1).Short(0x1c5).Int(2).Real(5.5f).Real(5.5f).Short(0).Short(0).End(26));
+        for(int i=0;i<30;i++) game.Step(1f/60,1,0);
+        Check(me.X>=4.43f&&me.X<=4.511f,"player radius against Nexus wall");
+        game.Step(.02f,1,1);
+        Check(me.Y>5.5f&&me.X<=4.511f,"slide along wall");
+        game.Launch(1,1,4.3f,5.25f,0,new Motion { Speed=50 },false,true,0xa97);
+        game.Step(.06f,0,0);
+        Check(game.Bolts.Count==0&&game.Impacts.Count==1&&Math.Abs(game.Impacts[0].X-5)<.001f,"trace fast bullet to first wall");
+        game.Launch(1,2,4.3f,5.25f,0,new Motion { Speed=50,Flags=1 },false,true,0xa97);
+        game.Step(.06f,0,0);
+        Check(game.Bolts.Count==1&&game.Bolts[0].X>7,"passes cover");
+        game.Fade(.3f);Check(game.Impacts.Count==0,"particles expire");
+        game.Accept(new Writer().Short(0).Short(0).Short(1).Int(2).End(26));
+        Check(game.ClearOfWalls(5.5f,5.5f),"removed wall");
+        me.Orient(1,0);
+        bool stable=true;
+        for(int i=0;i<600;i++) { me.Orient(-.999f,1+(i%2==0?.002f:-.002f));stable&=me.Facing==0&&me.FacesLeft; }
+        Check(stable,"diagonal does not flap");
+        me.Orient(0,-1);Check(me.Facing==2,"vertical overrides diagonal");
+        Actor shop=new Actor(9,0x1ca,types.Get(0x1ca));shop.Place(4.5f,5.5f);game.Actors.Add(shop.Id,shop);
+        shop.Stat[34]=0xa22;shop.Stat[36]=20;shop.Stat[42]=2;me.Stat[35]=1100;sent.Clear();
+        shop.Stat[45]=7;
+        Check(!game.Buy(shop,0xa22,20,0)&&sent.Count==0,"star requirement enforced");
+        shop.Stat[45]=0;
+        Check(me.Stat[59]==-1,"no glow without server qualification");
+        var enemy=new Actor(42,0x67e,types.Get(0x67e));
+        game.Actors.Add(enemy.Id,enemy);
+        game.Impacts.Clear();
+        game.Accept(new Writer().Int(enemy.Id).Byte(0).Short(20).Byte(0).Byte(1).Int(1).End(47));
+        game.EnemyHit(enemy);
+        Check(game.Impacts.Count==1&&game.Impacts[0].Target==42,"damage with duplicate contact emits one particle burst");
+        game.Fade(.3f);
+        Check(game.Impacts.Count==0,"particle expiry");
+        game.Actors.Remove(42);
+        Check(!game.Buy(shop,0xa22,19,0)&&!game.Buy(shop,0xa23,20,0)&&sent.Count==0,"stale offer guard");
+        Check(game.Buy(shop,0xa22,20,0)&&sent.Count==1&&sent[0].Id==50&&new Reader(sent[0].Body).Int()==9,"buy packet");
+        Check(!game.Buy(shop,0xa22,20,0),"pending purchase");
+        game.Accept(new Writer().Int(1).Text("Sold out").End(27));
+        Check(!game.ActionPending&&game.Reply=="Sold out"&&me.Stat[35]==1100,"server authoritative purchase");
+        game.Actors.Remove(shop.Id);
+        Actor npc=new Actor(12,0x1dc,types.Get(0x1dc));npc.Place(4,5);game.Actors.Add(npc.Id,npc);
+        me.Stat[56]=1;
+        Check(!game.ChangeName(npc,"a9",1000)&&!game.ChangeName(npc,"Test",0),"name and price guard");
+        Check(game.ChangeName(npc,"Test",1000)&&sent[1].Id==33&&new Reader(sent[1].Body).Text()=="Test","rename packet");
+        game.Accept(new Writer().Byte(1).Text("").End(20));
+        Check(me.Name=="Test"&&!game.ActionPending,"rename ack");
+        game.Accept(new Writer().Text("#Guard").Int(npc.Id).Int(-1).Byte(5).Text("").Text("Welcome").End(25));
+        Check(npc.Speech=="Welcome"&&npc.SpeechLeft==5&&game.ChatLog[game.ChatLog.Count-1].Name=="#Guard","chat bubble");
+        game.Fade(5.1f);Check(npc.SpeechLeft<=0,"speech timeout");
+        int cues=0;game.Sound=delegate(int source,int kind) { if(source==0xa97&&kind==10) cues++; };
+        me.Stat[8]=0xa97;game.Clock=100;
+        Check(game.Shoot(0)&&!game.Shoot(0)&&cues==1,"one sound per successful volley");
+    }
+    static void CombatEffects(Types types) {
+        var game=new Session(types,1,delegate(Packet p){}) { Self=1,Width=24,Height=24 };
+        var hero=new Actor(1,0x30e,types.Get(0x30e));
+        var foe=new Actor(22,0x67e,types.Get(0x67e));
+        hero.Place(10,10);foe.Place(12,10);foe.Life=100;
+        game.Actors[hero.Id]=hero;game.Actors[foe.Id]=foe;
+        int last=0,events=0;
+        game.Sound=delegate(int source,int kind) { last=kind;events++; };
+        game.Accept(new Writer().Int(22).Byte(3).End(44));
+        Check(last==259,"indexed object sound");
+        game.Accept(new Writer().Byte(6).Int(22).Short(0xa97).Real(0).End(74));
+        Check(events==1,"remote shot does not play local weapon");
+        game.Accept(new Writer().Int(22).Byte(0).Short(20).Byte(0).Byte(6).Int(22).End(47));
+        game.Accept(new Writer().Int(1).Int(100).Short(1).Int(22).Real(12).Real(10).Short(1).Byte(1).Int(80).End(62));
+        Check(foe.Life==80 && game.Labels.Count==1&&game.Labels[0].Text=="-20"&&events==2,"one damage number and hit cue");
+        game.Fade(.31f);
+        int[] colors={0x0000ff,0x00ff00,0x0000ff};
+        foe.Palette=colors;foe.Stat[2]=125;
+        var bolt=new Bolt { Owner=1, Number=3, Angle=0, Pattern=new Motion { Speed=18,Flags=32 } };
+        game.EnemyHit(foe,bolt);
+        Impact hit=game.Impacts[0];
+        var rng=new Random(174);
+        hit.Emit(rng,hit.Palette,0,0xff0000);
+        Check(hit.Particles.Length==10&&hit.Size==125&&hit.Piercing,"hit count, size and piercing");
+        foreach(Impact.Fragment p in hit.Particles)
+            Check(Array.IndexOf(colors,p.Color)>=0&&p.Life>=.2f&&p.Life<.3f&&p.DX<=-.799f&&p.DX>=-4.001f&&Math.Abs(p.DY)<=1.601f,"sprite palette and opposite velocity");
+        game.Accept(new Writer().Short(0).Short(0).Short(1).Int(22).End(26));
+        hit=game.Impacts[0];hit.Emit(rng,hit.Palette,0,0xff0000);
+        Check(hit.Killed&&hit.Particles.Length==30&&last==2,"recent local hit and nearby removal produce death burst");
+        var wall=new Impact();wall.Contact(bolt);
+        wall.Emit(rng,colors,0,0xff0000);
+        Check(wall.Particles.Length==3,"wall fragments");
+        game.Fade(.31f); game.Actors[22]=foe;
+        foe.Place(21,21); game.EnemyHit(foe,bolt);
+        game.Accept(new Writer().Short(0).Short(0).Short(1).Int(22).End(26));
+        Check(!game.Impacts[0].Killed,"no kill inferred outside view");
+    }
+    static Packet Effect(int kind,int who,float x,float y) {
+        return new Writer().Byte(kind).Int(who).Real(x).Real(y).Real(0).Real(0).Int(unchecked((int)0xffaacaee)).End(56);
+    }
+    static void SpellChecks(Types types) {
+        var sent=new List<Packet>();
+        var game=new Session(types,1,sent.Add) { Self=1,Width=24,Height=24 };
+        Actor hero=new Actor(1,0x30e,types.Get(0x30e));hero.Place(10,12);game.Actors[1]=hero;
+        game.Accept(Effect(1,1,0,0));
+        Check(game.SpellPixels.Count==10&&game.SpellPixels[0].Anchor==hero&&game.SpellPixels[0].Color==0xaacaee,"potion follows actor");
+        game.Accept(Effect(2,1,4,9));
+        Check(game.SpellPixels.Count==30&&game.SpellPixels[10].Anchor==null&&game.SpellPixels[10].Color==255,"teleport color and particle count");
+        game.Fade(1.5f);Check(game.SpellPixels.Count==0,"effect expiry");
+        game.Accept(Effect(4,1,16,9));
+        SpellPixel p=game.SpellPixels[0];
+        Check(p.VX==4&&p.VY==-2&&p.Life==1.5f&&p.Arc==2,"thrown trap flight");
+        game.Fade(2);
+        game.Accept(Effect(5,1,4,0));
+        int count=0;
+        foreach(SpellPixel dot in game.SpellPixels) if(dot.Size==200) count++;
+        Check(count==12,"four tile nova");
+        game.Accept(Effect(7,1,6,7));game.Accept(Effect(11,1,8,9));
+        for(int i=0;i<36;i++) game.Accept(Effect(8,1,5,1));
+        Check(game.SpellPixels.Count<=768&&hero.X==10&&hero.Y==12&&sent.Count==0,"bounded, visual-only effects");
+        game.Fade(2);
+        Check(game.SpellPixels.Count==0,"delayed trail expiry");
+        Actor bag=new Actor(2,0x500,types.Get(0x500));bag.Place(10,12);game.Actors[2]=bag;
+        bag.Stat[8]=0xa22;bag.Stat[9]=0xa97;
+        Check(game.UseBag(bag,0)&&sent.Count==1&&sent[0].Id==30,"consume from nearby bag");
+        var r=new Reader(sent[0].Body);r.Int();
+        Check(r.Int()==2&&r.Byte()==0&&r.Short()==0xa22,"use packet references bag slot");
+        Check(!game.UseBag(bag,1),"weapon cannot be consumed");
+        game.Swap(bag,0,hero,0);Check(sent.Count==1,"no potion in weapon slot");
+        game.Swap(bag,1,hero,0);Check(sent.Count==2&&sent[1].Id==65,"equip valid weapon");
+        bag.Place(3,3);game.Swap(bag,1,hero,4);
+        Check(!game.UseBag(bag,0)&&sent.Count==2,"loot out of reach");
+    }
+    static void Contacts(Types types) {
+        var sent=new List<Packet>();
+        var game=new Session(types,1,sent.Add) { Self=1 };
+        var hero=new Actor(1,0x30e,types.Get(0x30e));hero.Stat[38]=101;game.Actors[1]=hero;
+        var other=new Actor(43,0x30e,types.Get(0x30e));other.Stat[38]=803;game.Actors[43]=other;
+        Check(!game.EditContact(other,false)&&sent.Count==0,"require account list snapshot");
+        game.Accept(new Writer().Int(0).Short(1).Int(803).End(46));
+        game.Accept(new Writer().Int(1).Short(0).End(46));
+        Check(game.Locked(other)&&!game.Ignored(other)&&!game.CanEdit(hero),"lock uses account ID, excludes self");
+        Check(game.EditContact(other,false)&&game.Locked(other),"lock remains until server sync");
+        Reader r=new Reader(sent[0].Body);
+        Check(sent[0].Id==53&&r.Int()==0&&r.Byte()==0&&r.Int()==43&&r.Left==0,"unlock uses object ID");
+        game.Accept(new Writer().Int(0).Short(0).End(46));
+        Check(!game.Locked(other)&&game.EditContact(other,true),"unlock confirmed and ignore requested");
+        r=new Reader(sent[1].Body);
+        Check(sent[1].Id==53&&r.Int()==1&&r.Byte()==1&&r.Int()==43,"ignore request");
+        var msg=new Writer().Text("Other").Int(43).Int(5).Byte(4).Text("").Text("Hello").End(25);
+        game.Accept(msg);game.Accept(new Writer().Int(1).Short(1).Int(803).End(46));game.Accept(msg);
+        Check(other.SpeechLeft<=0&&game.Messages.Count==1,"ignored chat and speech suppressed");
+        game.Accept(new Writer().Int(1).Short(0).End(46));game.Accept(msg);
+        Check(other.SpeechLeft>0&&game.Messages.Count==2,"unignore restores chat");
+        game.Actors.Remove(43);
+        Check(!game.EditContact(other,false)&&sent.Count==2,"no stale player edits");
+    }
+    static void FameChecks(Types types) {
+        List<Packet> sent=new List<Packet>();
+        Session game=new Session(types,58,sent.Add) { Self=1 };
+        Actor me=new Actor(1,0x30e,types.Get(0x30e)),other=new Actor(2,0x30e,types.Get(0x30e));
+        me.Place(2,2);game.Actors.Add(1,me);game.Actors.Add(2,other);
+        int calls=0;
+        game.Sound=delegate(int source,int kind){ calls++; };
+        other.Place(10,2);game.EnemyHit(other);
+        Check(calls==0,"distant damage is silent");
+        game.Impacts.Clear();other.Place(3,2);game.EnemyHit(other);
+        Check(calls==1,"nearby damage is audible");
+        game.LevelUp(me);game.Fade(.5f);
+        Check(me.LevelTime>1&&me.LevelTime<2&&calls==2,"local level-up spiral and cue");
+        game.Fade(2);Check(me.LevelTime<=0,"spiral lifetime");
+        me.Stat[8]=0xa97;me.Stat[12]=0xa22;
+        game.Drop(4,0xa23);game.Drop(-1,0xa97);game.Drop(12,0xa22);
+        Check(sent.Count==0,"ignore stale or invalid drop");
+        game.Drop(0,0xa97);Check(sent.Count==1&&sent[0].Id==35,"intentional equipped item drop");
+        game.Accept(new Writer().Int(89).Int(58).Text("Medusa").End(41));
+        Check(game.Ended&&game.DeathAccount==89&&game.DeathCharacter==58&&game.Killer=="Medusa","server death identity");
+        game.Drop(4,0xa22);Check(sent.Count==1,"no drop after death");
+        string xml="<Fame><Char id='58'><Account><Name>Test</Name></Account><ObjectType>782</ObjectType><Level>2</Level><Tex1>22</Tex1></Char>"+
+            "<CreatedOn>1798113600</CreatedOn><KilledBy>Medusa</KilledBy><TotalFame>32</TotalFame><Shots>194</Shots><ShotsThatDamage>63</ShotsThatDamage>"+
+            "<TilesUncovered>6844</TilesUncovered><MonsterKills>1</MonsterKills><BaseFame>2</BaseFame><PirateCavesCompleted>2</PirateCavesCompleted>"+
+            "<TombsCompleted>1</TombsCompleted><Bonus id='Ancestor' desc='First death'>30</Bonus></Fame>";
+        DeathRecord r=DeathRecord.Parse(xml,58);
+        Check(r.Type==0x30e&&r.Level==2&&r.Name=="Test"&&r.Tex1==22&&r.Total==32,"fame portrait and balance");
+        Check(r.Rows.Count==7&&r.Rows[1].Percent&&r.Rows[1].Amount==32&&r.Rows[4].Amount==3,"accuracy, dungeons, sparse statistics");
+        Check(r.Rows[5].Amount==2&&r.Rows[6].Amount==30&&r.Rows[6].Description=="First death","server bonus breakdown");
+        r=DeathRecord.Parse(xml.Replace("<Shots>194","<Shots>0").Replace("<BaseFame>2","<BaseFame>0"),58);
+        Check(r.Rows.Count==5&&r.Rows[3].Fame&&r.Rows[3].Amount==0,"zero shots and base fame");
+        foreach(string bad in new string[]{xml.Replace("id='58'","id='88'"),"<Error/>","<!DOCTYPE Fame>"+xml}) {
+            bool rejected=false;
+            try { DeathRecord.Parse(bad,58); } catch(Exception) { rejected=true; }
+            Check(rejected,"reject malformed or unrelated receipt");
+        }
+    }
+    static void Main() {
+        Types types=new Types(File.ReadAllBytes("OpenRotMG-Unity-Client/Assets/Tide/Resources/Types.bytes"));
+        FameChecks(types);
+        SoloChecks(types);
+        MotionAndTeleport(types);
+        FieldChecks(types);
+        CombatEffects(types);
+        SpellChecks(types);
+        Contacts(types);
+        Check(types.Get(0x30e).Player && types.Get(0xa97).Shots==2,"type mapping");
+        var sent=new List<Packet>();
+        var game=new Session(types,0,sent.Add);
+        game.Clock=1000;
+        Wire enc=null,dec=null;
+        int group=0,frames=0;
+        var observed=new List<Packet>();
+        foreach(string line in File.ReadAllLines("Tests/packets.txt")) {
+            if(line.Contains("_to_")) {
+                bool toServer=line.StartsWith("client");
+                dec=new Wire(toServer); enc=new Wire(!toServer); group++; continue;
+            }
+            string[] f=line.Split(' ');
+            Packet p=dec.Read(new Partial(Hex(f[2])));
+            Check(Print(enc.Encode(p))==f[2],f[0]+" encoding");
+            Check(Print(p.Body)==f[1].Substring(10) && p.Id==Hex(f[1])[4],f[0]+" decoding");
+            if(group==2) { game.Accept(p); observed.Add(p); }
+            if(f[0]=="TEXT") { game.Accept(p); Check(game.Message.Contains("caf\u00e9"),"UTF-8"); }
+            frames++;
+        }
+        Check(game.Me!=null && game.Me.Life==100 && game.Me.Name=="Player" && game.Me.X==8.5f,"self");
+        Check(game.Ticks==1 && game.Ground(8,196)==202,"map and tick");
+        Check(sent.Count==4 && sent[0].Id==36 && sent[1].Id==11 && sent[2].Id==7 && sent[3].Id==16,"replies");
+        Check(game.Shoot(0) && !game.Shoot(0) && sent.Count==6,"shot cadence and spread");
+        Check(sent[4].Body[4]==1 && sent[5].Body[4]==2,"first two native bullet IDs");
+        var wrap=new Session(types,0,delegate(Packet p) {});
+        foreach(Packet packet in observed) wrap.Accept(packet);
+        for(int i=0;i<65;i++) { wrap.Clock+=1000; wrap.Shoot(0); }
+        Check(wrap.Bolts[126].Number==127 && wrap.Bolts[127].Number==0 && wrap.Bolts[128].Number==1,"bullet wrap");
+        game.Accept(new Writer().Int(1).Real(7).Real(8).End(52));
+        Check(game.Me.X==7 && sent[6].Id==14,"position correction");
+        game.Accept(new Writer().Byte(1).Int(2).Byte(0).Real(7).Real(8).Real(0).Short(10).End(19));
+        Check(sent[7].Id==22,"incoming projectile");
+        game.Accept(new Writer().Text("transfer").Text("").Int(2050).Int(9).Int(4).Short(16).Bytes(new byte[16]).End(39));
+        Check(game.Destination==9 && game.Transfer.Length==16,"portal ticket");
+        Reject(Hex("0000000400")); Reject(Hex("0000000600")); Reject(Hex("7fffffff00"));
+        string xml="<Chars maxNumChars='1'><Char id='1'><ObjectType>782</ObjectType><Level>1</Level></Char>"+
+            "<Account><Name>Example</Name></Account><Servers><Server><DNS>game.openrotmg.org</DNS></Server></Servers></Chars>";
+        Check(Account.Parse(xml).Characters[0].Type==782,"roster");
+        string offline=xml.Replace("game.openrotmg.org","127.0.0.1");
+        Check(Account.Parse(offline,true).Host=="127.0.0.1","local roster");
+        try { Account.Parse(xml,true); throw new Exception("online server accepted for solo"); }
+        catch(IOException) { passed++; }
+        try { Account.Parse(offline); throw new Exception("local server accepted for online"); }
+        catch(IOException) { passed++; }
+        Account details=Account.Parse(xml.Replace("</Char>","<CurrentFame>28</CurrentFame></Char>")
+            .Replace("</Account>","<Stats><Fame>120</Fame></Stats><Credits>5</Credits></Account><News><Item><Title>Test</Title></Item></News>"));
+        Check(details.Characters[0].Fame==28 && details.Fame==120 && details.Credits==5,"character and account fame");
+        Check(details.News.Count==1 && details.News[0]=="Test","character list news");
+        Account roster=Account.Parse(xml.Replace("</Account>","<Stats><ClassStats objectType='782'><BestLevel>20</BestLevel><BestFame>400</BestFame></ClassStats></Stats><NextCharSlotPrice>600</NextCharSlotPrice></Account><News><Item><Title>Update</Title><TagLine>Tag</TagLine><Icon>fame</Icon><Date>1234</Date></Item></News>"));
+        Check(roster.SlotPrice==600&&roster.Stars==3&&roster.BestFame[782]==400,"slot quote and class stars");
+        Check(roster.Icons[0]=="fame"&&roster.Tags[0]=="Tag"&&roster.Dates[0]==1234,"news details");
+        Check(Account.Parse(xml.Replace("</Account>","<Stats><ClassStats objectType='782'><BestLevel>5</BestLevel></ClassStats></Stats></Account>")).Best(782)==5,"class records");
+        Check(types.Get(0x30e).Slots[0]==17&&types.Get(0xa2e).Cost==30,"wizard slot and mana");
+        SocialChecks(game,sent);
+        try { Account.Parse(xml.Replace("game.openrotmg.org","example.org")); throw new Exception("host accepted"); }
+        catch(IOException) { passed++; }
+        try { Account.Parse("<!DOCTYPE Chars>"+xml); throw new Exception("DTD accepted"); }
+        catch(System.Xml.XmlException) { passed++; }
+        Packet hello=Account.Hello("local-example","",-2,0,new byte[0]);
+        var h=new Reader(hello.Body);
+        Check(h.Text()=="123.5.1" && h.Int()==-2 && Convert.FromBase64String(h.Text()).Length==256 && h.Text()=="","HELLO");
+        var server=new TcpListener(IPAddress.Loopback,0);
+        server.Start();
+        using(var link=new Connection("127.0.0.1",((IPEndPoint)server.LocalEndpoint).Port,hello))
+        using(var peer=server.AcceptTcpClient()) {
+            peer.ReceiveTimeout=3000;
+            NetworkStream s=peer.GetStream(); var codec=new Wire(true);
+            Check(codec.Read(s).Id==17,"TCP hello");
+            var session=new Session(types,0,link.Send);
+            foreach(Packet p in observed) { byte[] b=codec.Encode(p); s.Write(b,0,b.Length); }
+            for(int i=0;i<500 && session.Ticks==0;i++) {
+                Packet packet;
+                while((packet=link.Poll())!=null) session.Accept(packet);
+                Thread.Sleep(2);
+            }
+            Check(session.Ticks==1 && session.Me.Life==100,"TCP world");
+            Check(codec.Read(s).Id==36 && codec.Read(s).Id==11 && codec.Read(s).Id==7,"TCP replies");
+        }
+        server.Stop();
+        Console.WriteLine("PASS: "+passed+" checks, "+frames+" upstream packet fixtures, loopback TCP");
+    }
+    static Writer TradeSlots(Writer w) {
+        w.Short(12);
+        for(int i=0;i<12;i++) w.Int(i==4?0xa22:-1).Int(0).Byte(i==4?1:0).Byte(0);
+        return w;
+    }
+    static void SocialChecks(Session game,List<Packet> sent) {
+        int before=sent.Count;
+        game.Accept(new Writer().Text("Example").End(61));
+        Check(sent.Count==before&&game.Invitation=="Example","incoming trade requires manual reply");
+        game.Accept(TradeSlots(TradeSlots(new Writer()).Text("Example")).End(67));
+        game.OfferItem(0);
+        Check(sent.Count==before,"locked trade slots");
+        game.OfferItem(4); game.AcceptTrade();
+        Check(sent.Count==before+1&&sent[before].Id==37&&!game.Deal.Agreed,"trade settle");
+        game.Clock+=4000;
+        Check(game.Deal.Ready(game.Clock),"offer ready");
+        game.Accept(game.Deal.Mine.Write(new Writer()).End(23));
+        Check(!game.Deal.Ready(game.Clock)&&game.Deal.Theirs.Given[4],"changes require renewed consent");
+        game.Clock+=4000; game.AcceptTrade(); game.AcceptTrade();
+        Check(sent.Count==before+2&&sent[before+1].Id==57&&sent[before+1].Body.Length==28,"accept exact slots once");
+        game.Accept(new Writer().Int(0).Text("Done").End(12));
+        Check(game.Deal==null&&game.Message=="Done","end trade");
+        game.Drop(4,-1);
+        Check(sent.Count==before+2,"stale drop ignored");
+    }
+    static void SoloChecks(Types types) {
+        Island solo=new Island(types,"",3107);
+        Check(solo.Actors.Count>20 && solo.Me.Life==100 && solo.Me.Type==0x30e && solo.Ground(0,0)==0xb1,"island spawn");
+        Check(solo.Shoot(0) && !solo.Shoot(0) && solo.Bolts.Count==2,"staff doubles");
+        solo.Use(1,20,30); solo.Use(1,20,30);
+        Check(solo.Bolts.Count==22 && solo.Me.Mana==70 && solo.Bolts[3].X==20,"spell cost and cooldown");
+        for(int i=0;i<4500&&!solo.Ended;i++) solo.Step(1f/60,0,0);
+        Check(solo.Ended && solo.Me.Life==0 && solo.Save().Length==0,"permadeath");
+        solo=new Island(types,"",3107);
+        for(int i=0;i<200;i++) solo.Step(1f/60,0,1);
+        Check(solo.Me.Y<46 && solo.Me.Y>42,"shoreline");
+        solo.Home(); Check(solo.Map=="Nexus" && solo.Bolts.Count==0,"escape to nexus");
+        solo.Enter(); Check(solo.Map=="Saltwind","enter realm");
+        // Play through the centre of both zones. No warp, damage or enemy stat overrides.
+        for(int phase=0;phase<2;phase++) {
+            for(int i=0;i<5000&&!solo.Ended;i++) {
+                Actor q=solo.Actors[solo.Quest];
+                if(q.Kind.Portal) break;
+                Actor target=q; float nearest=999;
+                foreach(Actor e in solo.Actors.Values) if(e.Kind.Enemy) {
+                    float d=e.Distance2(solo.Me.X,solo.Me.Y);
+                    if(d<nearest) { target=e; nearest=d; }
+                }
+                if(nearest<50) solo.Shoot((float)Math.Atan2(target.Y-solo.Me.Y,target.X-solo.Me.X));
+                if(q.Distance2(solo.Me.X,solo.Me.Y)<32) solo.Use(1,q.X,q.Y);
+                if(solo.Me.Life<40) solo.Use(4,0,0);
+                solo.Step(1f/60,0,nearest>16?-1:0);
+            }
+            Check(!solo.Ended && solo.Actors[solo.Quest].Kind.Portal,"quest completed "+phase);
+            Actor portal=solo.Actors[solo.Quest],drop=null;
+            foreach(Actor a in solo.Actors.Values) if(a.Kind.Bag&&a.Stat[11]>0) drop=a;
+            Check(drop!=null && solo.Me.Stat[7]>1,"level and rewards");
+            WalkTo(solo,drop);
+            Check(solo.Near(false)==drop,"loot reachable");
+            int robe=solo.Me.Stat[10],staff=drop.Stat[9];
+            solo.Swap(drop,1,solo.Me,2);
+            Check(solo.Me.Stat[10]==robe && drop.Stat[9]==staff,"invalid equipment rejected");
+            solo.Swap(drop,1,solo.Me,0); solo.Swap(drop,2,solo.Me,2);
+            Check(solo.Me.Stat[8]==0xa99+phase && solo.Me.Stat[21]==3+phase,"equipment bonuses");
+            WalkTo(solo,portal); solo.Enter();
+            Check(solo.Map==(phase==0?"Pirate Cave":"Nexus"),"portal transition "+phase);
+        }
+        var load=new Island(types,solo.Save());
+        Check(load.Won && load.Kills==solo.Kills && load.Me.Stat[8]==0xa9a && load.Me.Stat[21]==4,"offline save round trip");
+        Check(new Island(types,"bad").Me.Stat[7]==1,"bad save");
+    }
+    static void WalkTo(Island solo,Actor target) {
+        for(int i=0;i<300&&!solo.Ended;i++) {
+            float d=(float)Math.Sqrt(target.Distance2(solo.Me.X,solo.Me.Y));
+            if(d<.1f) return;
+            solo.Step(1f/60,(target.X-solo.Me.X)/d,(target.Y-solo.Me.Y)/d);
+        }
+    }
+}

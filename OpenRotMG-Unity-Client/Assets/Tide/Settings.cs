@@ -1,0 +1,103 @@
+using UnityEngine;
+namespace Tide {
+    public sealed partial class Harbour {
+        static readonly string[] tabs={"Controls","Hot Keys","Chat","Graphics","Sound"};
+        // Positive entries are rebindable keys. Negative entries refer to the option array.
+        static readonly int[][] rows={
+            new int[]{0,1,2,3,-9,4,5,6,7,8,9,26,27,24,33},
+#if UNITY_XBOX360 && !UNITY_EDITOR
+            new int[]{12,13,14,15,16,17,18,19,21,22,10,11},
+#else
+            new int[]{12,13,14,15,16,17,18,19,21,22,34,35,10,11,25,23},
+#endif
+            new int[]{20,-10,28,29,30,31,32,-15},
+#if UNITY_XBOX360 && !UNITY_EDITOR
+            new int[]{-1,-2,-4,-5,-14,-16},
+#else
+            new int[]{-98,-1,-2,-4,-5,-14,-16},
+#endif
+            new int[]{-12,-8,-11}
+        };
+        static readonly string[] gamepad={"Left stick","Right stick","RT","","LB","RB","RS click","LT","X","A","Y","LS click",
+            "Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Back","D-pad right","D-pad left","Keyboard","RB + RS","","Settings","Start"};
+        static readonly int[][] padRows={
+            new int[]{0,1,2,7,4,5,6,-9,8,9,10,11,27,24,-6,-7},
+            new int[]{12,13,14,15,16,17,18,19,21,22,-97,-96},
+            new int[]{20,-10,-15}
+        };
+        int optionsTab,editing=-1;
+        internal static string KeyName(KeyCode key) {
+            if(key==KeyCode.None) return "Not Set";
+            string name=key.ToString();
+            return name.StartsWith("Alpha")?name.Substring(5):name;
+        }
+        void Settings() {
+            if(controls.Pad) editing=-1;
+            if(world!=null) {
+                c.BoxAt(0,0,640,360,0x2b2b2b,210);
+                if(!c.Graphic(4,0,504)) c.RectAt(0,520,800,52,0x545454);
+            }
+            c.Label("Options",400,18,36,0xffffff,true,true);
+            bool capture=editing>=0;
+            if(Ready&&capture) {
+                if(controls.Cancel||controls.Click) editing=-1;
+                else if(Input.anyKeyDown) foreach(KeyCode key in System.Enum.GetValues(typeof(KeyCode))) {
+                    if(key==KeyCode.None||(int)key>=(int)KeyCode.Mouse0||key==KeyCode.P||!Input.GetKeyDown(key)) continue;
+                    controls.Bind(editing,key==KeyCode.Delete?KeyCode.None:key); editing=-1; break;
+                }
+            }
+            if(Ready&&!capture) {
+                int step=Input.GetKeyDown(KeyCode.JoystickButton4)?-1:Input.GetKeyDown(KeyCode.JoystickButton5)?1:
+                    Input.GetKeyDown(KeyCode.Tab)?1:controls.Side;
+                if(step!=0) { optionsTab=(optionsTab+step+5)%5; selected=0; keyboardFocus=true; }
+            }
+            for(int n=0;n<5;n++) {
+                int x=80+n*160;
+                bool hover=Hover(x-70,65,140,40);
+                if(Ready&&!capture&&controls.Click&&hover) { optionsTab=n; selected=0; }
+                c.Label(controls.Pad&&n==0?"Controller":tabs[n],x,71,22,n==optionsTab?0xffffff:hover?Amber:Silver,true,true);
+                if(n==optionsTab) c.RectAt(x-56,99,112,2,0xffffff);
+            }
+            int[] entries=controls.Pad&&optionsTab<3?padRows[optionsTab]:rows[optionsTab];int count=entries.Length;
+            if(selected>=count+3) selected=0;
+            if(!capture) Move(count+3);
+            string tip="";
+            for(int i=0;i<count;i++) {
+                int x=i%2==0?20:415,y=122+i/2*44,key=entries[i],index=-key-1;
+                bool pressed=!capture && Select(i,Hover(x,y,365,38));
+                bool help=key==-97||key==-96,display=key==-98,isKey=key>=0,on=selected==i;
+                string name=help?(key==-97?"Players":"Teleport"):display?"Fullscreen Mode":isKey?controls.KeyNames[key]:options.Names[index];
+                string val=help?(key==-97?"D-pad up":"D-pad down"):display?(Screen.fullScreen?"On":"Off"):isKey?(controls.Pad?gamepad[key]:KeyName(controls.Keys[key])):
+                    ((options.Values[index]^(index>=7))?"On":"Off");
+                if(controls.Pad&&key>=0&&key<3) {
+                    name=key==0?"Move":key==1?"Aim":"Fire";
+                    if(key<2&&options.Values[6]) val=gamepad[1-key];
+                }
+                if(key>=0&&editing==key) val="Press key";
+                c.Bevel(x,y,124,32,on?0x999999:0x666666,4);
+                c.Bevel(x+2,y+2,120,28,0x262626,3);
+                c.Label(val,x+62,y+5,20,on?Amber:0xffffff,true,true,110);
+                c.Label(name,x+137,y+6,18,on?0xffffff:Silver,true,false,230);
+                if(on) tip=help?"Controller shortcuts":display?"Switch between a window and the full display":isKey?(capture?"Press a key, Delete to clear or Escape to cancel":
+                    controls.Pad?"LB / RB to change tabs":"Select the binding to change it"):options.Help[index];
+                if(on&&controls.Pad&&key==1) tip="Tilt the stick to set ability range";
+                if(on&&controls.Pad&&key>=12&&key<20) tip="Open the inventory with Y, select a slot, then press X";
+                if(pressed) {
+                    if(help) return;
+                    if(display) { ToggleDisplay(); return; }
+                    if(isKey) { if(!controls.Pad) editing=key; }
+                    else options.Toggle(index);
+                }
+            }
+            c.Label(tip,400,479,16,Silver,false,true,735);
+            if(capture) return;
+            if(Link(count,"continue",400,36,520)||Back) { Go(back); return; }
+            if(Link(count+1,"reset to defaults",111)) {
+                controls.Bind(-1,KeyCode.None);
+                controls.Centered=true;options.ZoomSteps=0;
+                for(int i=0;i<options.Values.Length;i++) if(options.Values[i]!=(i==8&&!controls.Pad)) options.Toggle(i);
+            }
+            if(Link(count+2,"back to home",690)) Title();
+        }
+    }
+}
