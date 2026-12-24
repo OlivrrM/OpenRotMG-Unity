@@ -43,6 +43,7 @@ namespace Tide {
             Axis(axes,"TideDX",6,false); Axis(axes,"TideDY",7,true);
             Axis(axes,"TideLT",9,false); Axis(axes,"TideRT",10,false);
             settings.ApplyModifiedProperties();
+            WindowsIcon();
             PlayerSettings.companyName = Harbour.GameName;
             PlayerSettings.productName = Harbour.GameName;
             if (String.IsNullOrEmpty(PlayerSettings.xboxTitleId))
@@ -72,6 +73,20 @@ namespace Tide {
             Debug.Log("TIDE ready. Scene and controller axes saved.");
         }
 
+        static void WindowsIcon() {
+            const string path="Assets/Tide/Editor/WindowsIcon.png";
+            var icon=AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+            if(icon==null) throw new IOException("Missing Windows icon at "+path);
+            // Unity 5 generates the embedded multi-resolution icon from these slots.
+            PlayerSettings.SetIconsForTargetGroup(BuildTargetGroup.Unknown,new Texture2D[]{icon});
+            int[] sizes=PlayerSettings.GetIconSizesForTargetGroup(BuildTargetGroup.Standalone);
+            if(sizes.Length>0) {
+                Texture2D[] images=new Texture2D[sizes.Length];
+                for(int i=0;i<sizes.Length;i++) images[i]=icon;
+                PlayerSettings.SetIconsForTargetGroup(BuildTargetGroup.Standalone,images);
+            }
+            Debug.Log("TIDE Windows icon "+icon.width+" x "+icon.height+" slots "+sizes.Length);
+        }
         [MenuItem("OpenRotMG-Unity/Build Windows")]
         public static void Windows() { Build(BuildTarget.StandaloneWindows, "Windows/"+Harbour.GameName+".exe"); }
         [MenuItem("OpenRotMG-Unity/Build Xbox 360")]
@@ -81,6 +96,7 @@ namespace Tide {
             if (target==BuildTarget.XBOX360 && String.IsNullOrEmpty(PlayerSettings.xboxTitleId))
                 PlayerSettings.xboxTitleId=LocalTitle;
             if (!File.Exists(StartScene)) throw new InvalidOperationException("Run OpenRotMG-Unity / Prepare project first.");
+            if(target==BuildTarget.StandaloneWindows) WindowsIcon();
             string path = Path.GetFullPath(Path.Combine("../Builds",output));
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string errors = BuildPipeline.BuildPlayer(new string[] { StartScene },path,target,BuildOptions.None);

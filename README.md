@@ -1,8 +1,16 @@
 # OpenRotMG-Unity
 
-An independent Unity 5.4.1f1 client for [OpenRotMG](https://openrotmg.org/). [Download the Windows and Xbox 360 preview](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.2.0-preview). Online character death is permanent. Use a guest for initial tests and leave valuable characters in the regular client until the multiplayer paths have been checked on your hardware.
+An independent Unity 5.4.1f1 client for [OpenRotMG](https://openrotmg.org/). [Download the Windows and Xbox 360 preview](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.2.1-preview). Online character death is permanent. Use a guest for initial tests and leave valuable characters in the regular client until the multiplayer paths have been checked on your hardware.
 
-## Version 0.2.0 preview
+## Version 0.2.1 preview
+
+Click a player's name in chat to open their action menu beside the message. Choose **Teleport** to travel. The target must still be in your world. The menu displays the current cooldown or restriction when teleporting is unavailable. WASD movement stays active while you choose an action.
+
+Realm labels stay under the portal and pass behind players. Camera rotation determines whether a dye or cloth appears in front of your character during previews. Quest shadows are softer, and animated lava and ground decorations are drawn separately from character shadows. Windows uses the new transparent game icon.
+
+Approach the Nexus gold coin to see **Open RotMG Gold**. **Get Gold** opens the official website during online play on Windows. On console it displays the address. Website purchases do not apply to singleplayer.
+
+### Other recent changes
 
 This build adds a death and fame report with a character portrait, rising totals, bonus descriptions and a scrollable list. The server supplies the statistics. A failed report request can be retried from the death screen. Press Enter or A to finish the count, then continue to refresh the roster. The death review uses a simulated death and a sample report.
 
@@ -10,7 +18,7 @@ The scrolling title map now blends adjacent terrain and draws trees in depth ord
 
 | Singleplayer Nexus | Animated death report with sample stats |
 | --- | --- |
-| ![Wizard at a Nexus portal](https://raw.githubusercontent.com/OlivrrM/OpenRotMG-Unity/v0.2.0-preview/Docs/Nexus.png) | ![Death screen after the tally](https://raw.githubusercontent.com/OlivrrM/OpenRotMG-Unity/v0.2.0-preview/Docs/Death.png) |
+| ![Wizard at a Nexus portal](https://raw.githubusercontent.com/OlivrrM/OpenRotMG-Unity/v0.2.1-preview/Docs/Nexus.png) | ![Death screen after the tally](https://raw.githubusercontent.com/OlivrrM/OpenRotMG-Unity/v0.2.1-preview/Docs/Death.png) |
 
 ## Start playing
 
@@ -145,4 +153,4 @@ An earlier Windows build verified guest sign-in, the live Nexus map stream and t
 
 The numerical type tables and packet tests use [OpenRotMG's server](https://github.com/OpenRotMG/Open-RotMG-Server/tree/8a4b73e) at revision `8a4b73e`. `Tests/packets.txt` is derived from `src/packets.json`. To regenerate `Types.bytes`, run `python Tools/ProtocolData.py PATH_TO_SERVER_DATA` with the directory containing `objects.xml` and `grounds.xml`. The upstream project's license is in `Notices/OpenRotMG-Server-LICENSE.txt`.
 
-The source tree contains the server, gameplay data, build scripts and Unity client. It excludes the raw Flash file, imported art, music, sound clips, SDKs, credentials and saves. The Windows and Xbox 360 downloads contain the compiled client and integrated game media. The Windows package also includes the local OpenRotMG server. Its source and license are under `ServerSource`, with desktop adaptations in `Tools/BuildSolo.py`. Third-party assets and code remain subject to their respective terms. No license has been selected for the new client code.
+The source tree contains the server, gameplay data, build scripts, Windows application icon and Unity client. It excludes the raw Flash file, imported art, music, sound clips, SDKs, credentials and saves. The Windows and Xbox 360 downloads contain the compiled client and integrated game media. The Windows package also includes the local OpenRotMG server. Its source and license are under `ServerSource`, with desktop adaptations in `Tools/BuildSolo.py`. Third-party assets and code remain subject to their respective terms. No license has been selected for the new client code.

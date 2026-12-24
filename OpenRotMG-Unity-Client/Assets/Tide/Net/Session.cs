@@ -173,9 +173,16 @@ namespace Tide.Net {
                     string text=r.Text();
                     Actor talker;
                     Actors.TryGetValue(speaker,out talker);
+                    // Guild and tell messages can omit the object ID. Resolve those only
+                    // against a unique player already in the current world.
+                    if(speaker<=0&&stars>=0&&name!="") foreach(Actor candidate in Actors.Values) {
+                        if(!candidate.Kind.Player||candidate.Name!=name) continue;
+                        if(talker!=null) { talker=null;break; }
+                        talker=candidate;
+                    }
                     if(Ignored(talker)) return;
-                    AddMessage(name,stars,to,text);
-                    if(duration>0&&talker!=null) {
+                    AddMessage(name,stars,to,text,talker);
+                    if(duration>0&&speaker>0&&talker!=null) {
                         talker.Speech=text; talker.SpeechLeft=Math.Min(12,duration);
                         bool guild=to=="*Guild*",tell=to!=""&&!guild;
                         talker.SpeechFill=talker.Kind.Enemy?0x561f1c:guild?0x3e8a00:tell?0x260ab6:0xe1dfdc;

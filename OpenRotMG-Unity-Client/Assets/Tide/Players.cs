@@ -7,6 +7,26 @@ namespace Tide {
     public sealed partial class Harbour {
         readonly List<Actor> people=new List<Actor>();
         Actor person;
+        bool fromChat;
+        Vector2 chatClick;
+        bool OpenChatPlayer(Vector2 click) {
+            if(options.Values[9]||remote==null||page!=Page.Playing) return false;
+            Actor target=painter.ChatTarget(remote,click);
+            if(target==null) return false;
+            person=target;Go(Page.Player);
+            fromChat=true;chatClick=click;
+            return true;
+        }
+        // The same action menu is shared with sidebar portraits. Use an anchor
+        // fixed at mouse-down for chat, leaving the cursor free to move to a row.
+        void PlayerMenuBounds(int height,out float edge,out int top) {
+            edge=options.Values[1]?520:440;
+            top=594-height;
+            if(!fromChat) return;
+            float left=options.Values[1]?0:80;
+            edge=Mathf.Clamp(chatClick.x+225*.6f-6,left+225*.6f+2,edge);
+            top=Mathf.Clamp(Mathf.FloorToInt(chatClick.y/.6f)-height-9,4,596-height);
+        }
         int dropSlot,dropItem;
         void OpenPlayers() {
             people.Clear();
@@ -26,13 +46,15 @@ namespace Tide {
             bool invite=!single&&remote.Invitation!=""&&remote.Clock<remote.Expires;
             bool contacts=single&&remote.CanEdit(person);
             int n=single?(contacts?5:3):people.Count+(invite?1:0);
-            int rows=Mathf.Clamp(n,1,7),height=52+rows*34,top=594-height;
-            float edge=options.Values[1]?520:440;
+            int rows=Mathf.Clamp(n,1,7),height=52+rows*34,top;
+            float edge;
+            PlayerMenuBounds(height,out edge,out top);
             float x=(controls.Pointer.x-edge)/.6f,y=controls.Pointer.y/.6f;
-            if(Back||Ready&&controls.Click&&(x< -225||x> -3||y<top||y>=594||x> -34&&y<top+34)) {
+            if(Back||Ready&&controls.Click&&(x< -225||x> -3||y<top||y>=top+height||x> -34&&y<top+34)) {
                 Go(Page.Playing);return;
             }
             c.Origin=edge;
+            if(fromChat) c.PanelShadow(-225,top,222,height,150);
             c.Bevel(-225,top,222,height,0x999999);
             c.Bevel(-224,top+1,220,height-2,Slate);
             c.Label("x",-18,top+6,20,Silver,true,true);
@@ -43,7 +65,7 @@ namespace Tide {
             } else c.Label("Players",-213,top+9,18);
             if(n==0) c.Label("No other players nearby",-213,top+45,16,Silver,false);
             else {
-                Move(n);
+                if(!fromChat||Input.GetKeyDown(KeyCode.UpArrow)||Input.GetKeyDown(KeyCode.DownArrow)) Move(n);
                 if(Ready&&Input.mouseScrollDelta.y!=0) selected=Mathf.Clamp(selected-(int)Input.mouseScrollDelta.y,0,n-1);
                 int first=Mathf.Clamp(selected-rows+1,0,n-rows);
                 for(int j=0;j<rows;j++) {

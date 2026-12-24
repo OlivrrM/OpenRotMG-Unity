@@ -4,6 +4,7 @@ using System.Collections.Generic;
 namespace Tide.Net {
     public sealed class ChatLine {
         public string Name,To,Body;
+        public Actor Speaker;
         public int Stars;
     }
     public sealed class Impact {
@@ -69,10 +70,10 @@ namespace Tide.Net {
         public Action<int,int> Sound;
         public void Cue(int source,int kind) { if(Sound!=null) Sound(source,kind); }
         protected readonly HashSet<int> walls=new HashSet<int>();
-        public void AddMessage(string name,int stars,string recipient,string text) {
+        public void AddMessage(string name,int stars,string recipient,string text,Actor speaker=null) {
             if(text.Length>512) text=text.Substring(0,512);
             if(ChatLog.Count>=100) { ChatLog.RemoveAt(0);Messages.RemoveAt(0); }
-            ChatLog.Add(new ChatLine { Name=name,Stars=stars,To=recipient,Body=text });
+            ChatLog.Add(new ChatLine { Name=name,Stars=stars,To=recipient,Body=text,Speaker=speaker });
             Messages.Add(name==""?text:name+"  "+text);
             Message=Messages[Messages.Count-1];
             Notice=12; Scroll=0;
@@ -111,7 +112,7 @@ namespace Tide.Net {
             if(Me==null) return null;
             Actor best=null;float range=2.25f;
             foreach(Actor a in Actors.Values) {
-                if(a.Type!=0x1dc && a.Type!=0x1cc && a.Type!=0x1ca) continue;
+                if(a.Type!=0x1dc && a.Type!=0x1cc && a.Type!=0x1cb && a.Type!=0x1ca) continue;
                 float d=Me.Distance2(a.X,a.Y);
                 if(d<range) { best=a;range=d; }
             }

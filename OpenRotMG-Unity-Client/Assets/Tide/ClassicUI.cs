@@ -144,14 +144,21 @@ namespace Tide {
                 origins[i+k]=at; spans[i+k]=span;
             }
         }
+        // Conform text and translucent overlays to the same projected plane as the floor.
+        public void GroundDepth(int start,float foot,float depth) {
+            // Separate successive translucent quads to prevent the shadow under
+            // each glyph (or a nearby actor) from rejecting parts of the next quad.
+            float step=Mathf.Min(.01f,3f/Mathf.Max(1,QuadCount-start));
+            for(int i=start*4;i<count;i++) vertices[i].z=depth+.5f*(vertices[i].y-(360-foot))-(i/4-start)*step;
+        }
         public void FadeFrom(int start,float opacity) {
             for(int i=start*4;i<count;i++) colors[i].a=(byte)(colors[i].a*Mathf.Clamp01(opacity));
         }
-        public void PanelShadow(float x,float y,float w,float h) { BalloonShadow(x,y,w,h,false); }
-        public void BalloonShadow(float x,float y,float w,float h,bool pointer=true) {
+        public void PanelShadow(float x,float y,float w,float h,int opacity=255) { BalloonShadow(x,y,w,h,false,opacity); }
+        public void BalloonShadow(float x,float y,float w,float h,bool pointer=true,int opacity=255) {
             int i=count;
             float pad=14;
-            RectAt(x-pad,y-pad,w+pad*2,h+pad*2,0);
+            RectAt(x-pad,y-pad,w+pad*2,h+pad*2,0,opacity);
             if(count==i) return;
             Vector2 halfSize=new Vector2(w*.5f,h*.5f);
             for(int k=0;k<4;k++) {

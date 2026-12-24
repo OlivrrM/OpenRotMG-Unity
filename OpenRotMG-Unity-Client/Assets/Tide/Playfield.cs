@@ -64,11 +64,17 @@ namespace Tide {
             Definition offer=seller!=null&&seller.Type==0x1ca?c.Catalog.Find(seller.Stat[34]):null;
             if(offer!=null&&offer.Dye) {
                 if(offer.Accessory) previewTrim=offer.Fabric; else previewClothing=offer.Fabric;
-                // A full-size swatch obscures the wearer at the same screen position.
-                // The shop panel still shows the item, price and interaction.
-                if(player.Distance2(seller.X,seller.Y)<.64f) visible.Remove(seller);
+                // The preview changes only the costume. The seller still participates in depth sorting.
             }
             visible.Sort(ProjectedOrder);
+            // Ground props must be composited before any depth-writing shadow.
+            // Otherwise a translucent footprint can cut a hard circle out of the prop.
+            foreach(Actor a in visible) {
+                Definition d=c.Catalog.Find(a.Type);
+                if(d!=null&&d.Ground&&a.Stat[2]>0)
+                    Floor(a.X-.5f,a.Y-.5f,d.Select(a.Id,a.Stat[61],Time.time),1,.015f);
+            }
+            int groundOverlays=c.QuadCount;
             float nearest=1000;
             foreach(Actor a in visible) {
                 Definition d=c.Catalog.Find(a.Type);
@@ -82,19 +88,21 @@ namespace Tide {
                 float k=Mathf.Clamp(a.Stat[2]*.01f,.4f,2.2f)*size;
                 int ground=w.Ground((int)a.X,(int)a.Y);
                 if(Submerged(ground)&&!a.Kind.Player) continue;
-                c.Depth=Point(a.X,a.Y).z;
                 float span=Mathf.Max(.60f*size,k*Mathf.Clamp(d.Tiles[0].W/8f,.6f,2));
-                c.Soft(p.x,p.y-.7f,1.34f*span,.62f*span,146,p.y);
-                c.Depth-=.04f;
-                c.Soft(p.x,p.y-.36f*span,1.32f*span,1.38f*span,57,p.y);
+                c.Soft(p.x,p.y-.7f,1.34f*span,.62f*span,146);
+                c.Soft(p.x,p.y-.36f*span,1.32f*span,1.38f*span,57);
                 if(enhanced) {
                     float dx=(p.x-FocusX)*.08f;
                     for(int j=1;j<=3;j++) {
-                        c.Depth-=.04f;
-                        c.Soft(p.x+j*dx,p.y+k*.077f*j,k*(.62f-.066f*j),.17f*k,50-j*10,p.y);
+                        c.Soft(p.x+j*dx,p.y+k*.077f*j,k*(.62f-.066f*j),.17f*k,50-j*10);
                     }
                 }
             }
+            foreach(Actor gate in visible) if(gate.Type==0x712&&gate.Name.Length!=0) {
+                Vector2 p=Project(gate.X,gate.Y);
+                c.Label(gate.Name,(p.x-c.Origin)/.6f,(p.y+3)/.6f,16,0xffffff,true,true,210);
+            }
+            c.GroundDepth(groundOverlays,focusY,pivot.z-.9f);
             foreach(Actor a in visible) {
                 c.Depth=Point(a.X,a.Y).z-size*.35f;
                 DrawActor(w,a,opt);
@@ -145,7 +153,9 @@ namespace Tide {
                 int alpha=player.Condition(8)?180:(int)(320*w.Hurt);
                 c.BoxAt(left,0,right-left,360,player.Condition(8)?0x000000:0xd31517,alpha);
             }
-            if(MapHover && InventoryIndex<0 && (!pad.OverPanel||pad.Pad)) {
+            chatCount=0;
+            if(w.Notice>0 && !opt.Values[9]) Messages(w,pad);
+            if(MapHover && InventoryIndex<0 && (pad.Pad||!pad.OverPanel&&ChatTarget(w as Session,pad.Pointer)==null)) {
                 Vector2 p=new Vector2(FocusX,focusY)+new Vector2(pad.ScreenAim.x,pad.ScreenAim.y*PitchCos)*pad.Reach*size;
                 int arm=opt.Values[4]?6:3;
                 for(int j=-1;j<=1;j+=2) {
@@ -154,7 +164,6 @@ namespace Tide {
                     c.BoxAt(x,p.y-1,arm,2,0xffffff); c.BoxAt(p.x-1,y,2,arm,0xffffff);
                 }
             }
-            if(w.Notice>0 && !opt.Values[9]) Messages(w);
             if(left!=0) { c.BoxAt(0,0,left,360,0x080808); c.BoxAt(560,0,80,360,0x080808); }
             Sidebar(w,pad);
         }
@@ -176,6 +185,7 @@ namespace Tide {
                 c.Sprite(c.ArtFor(a.Type,fallback),p.x-size*.5f,p.y-size*.7f,size);
                 return;
             }
+            if(d.Ground) return;
             Frame tile=d.Select(a.Id,a.Stat[61],Time.time);
             Canvas2D.ModelVertex[] mesh;
             if(c.Models.TryGetValue(a.Type,out mesh)) { Model(a.X,a.Y,tile,mesh,a.Stat[2]*.01f); return; }
@@ -197,7 +207,6 @@ namespace Tide {
             }
             if(d.Connected!=0) { ConnectedWall(a,d,f); return; }
             if(d.Cap.W!=0) { Wall(a.X,a.Y,f,d.Cap,Mathf.Max(.4f,a.Stat[2]*.01f)); return; }
-            if(d.Ground) { Floor(a.X-.5f,a.Y-.5f,f,1,.015f); return; }
             int alpha=a.Condition(13)?94:255;
             if(enhanced) {
                 int water=w.Ground((int)(a.X+.62f*sin),(int)(a.Y+.62f*cos));

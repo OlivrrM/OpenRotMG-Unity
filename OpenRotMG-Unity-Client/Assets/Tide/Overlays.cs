@@ -3,14 +3,10 @@ using Tide.Net;
 
 namespace Tide {
     public sealed partial class Canvas2D {
-        public void Soft(float cx,float cy,float w,float h,int alpha,float foot=-10000,int color=0) {
+        public void Soft(float cx,float cy,float w,float h,int alpha,int color=0) {
             int i=count;
             BoxAt(cx-w*.5f,cy-h*.5f,w,h,color,alpha,5);
             if(i==count) return;
-            // Match every corner to the ground plane, just above its tile masks.
-            // Flat depth here used to punch circular holes through sprites and wall faces.
-            if(foot!=-10000) for(int k=i;k<i+4;k++)
-                vertices[k].z=Depth+.5f*(vertices[k].y-(360-foot))-.55f;
             uv[i]=Vector2.zero;uv[i+1]=Vector2.right;uv[i+2]=Vector2.one;uv[i+3]=Vector2.up;
         }
         public void Pointer(Vector2 tip,Vector2 root,float halfWidth,int color) {
@@ -131,7 +127,7 @@ namespace Tide {
             }
             foreach(Actor a in visible) {
                 Definition def=c.Catalog.Find(a.Type);
-                if(a.Name.Length>0 && (a.Type==0x712||def!=null&&def.ShowName)) {
+                if(a.Name.Length>0 && a.Type!=0x712&&def!=null&&def.ShowName) {
                     Vector2 gate=Project(a.X,a.Y);
                     float labelWidth=Mathf.Min(c.Measure(a.Name,16),210)*.6f;
                     float tag=gate.y+3;
@@ -222,7 +218,7 @@ namespace Tide {
             Vector2 mid=new Vector2(c.Origin+(x+width/2)*.6f,(y+height/2)*.6f);
             float extent=Mathf.Min(width/Mathf.Max(.001f,Mathf.Abs(dir.x)),height/Mathf.Max(.001f,Mathf.Abs(dir.y)))*.3f;
             Vector2 root=mid+dir*extent;
-            c.PanelShadow(x,y,width,height);
+            c.PanelShadow(x,y,width,height,128);
             c.Pointer(root+dir*10,root-dir*2,7,0xff9944);
             c.Pointer(root+dir*8.6f,root-dir*2,6,0xab260e);
             c.Bevel(x,y,width,height,0xff963d,5);
@@ -233,7 +229,21 @@ namespace Tide {
                 c.Label(a.Name==""?c.Catalog.Label(a.Type):a.Name,x+36,y+48,14,Gray,true,false,80);
             }
         }
-        void Messages(World w) {
+        // Keep the hit rectangles of the last displayed frame. A message arriving
+        // between display and mouse-down must not change which player was clicked.
+        readonly Rect[] chatRects=new Rect[7];
+        readonly Actor[] chatPeople=new Actor[7];
+        int chatCount;
+        public Actor ChatTarget(Session session,Vector2 point) {
+            if(session==null||session.Notice<=0) return null;
+            for(int i=0;i<chatCount;i++) if(chatRects[i].Contains(point)) {
+                Actor person=chatPeople[i],current;
+                if(session.Actors.TryGetValue(person.Id,out current)&&current==person&&!session.Ignored(person))
+                    return person;
+            }
+            return null;
+        }
+        void Messages(World w,Controls pad) {
             int end=w.ChatLog.Count-w.Scroll;
             float start=(left-c.Origin)/.6f+5;
             int row=0;
@@ -257,7 +267,17 @@ namespace Tide {
                 }
                 float y=568-row*20;
                 if(x>start) c.RankStar(m.Stars,start,y);
-                if(!sys) c.Label(prefix,x,y,14,npc?0xffa500:tell?0x66ffff:0x00ff00,true,false,175);
+                if(!sys) {
+                    bool hover=false;
+                    Actor speaker=m.Speaker;
+                    if(!npc&&speaker!=null&&speaker!=w.Me&&speaker.Kind.Player&&speaker.Name==m.Name) {
+                        Rect bounds=new Rect(c.Origin+x*.6f,(y-2)*.6f,(offset-c.Advance(' ',14,true))*.6f,18*.6f);
+                        chatRects[chatCount]=bounds;chatPeople[chatCount++]=speaker;
+                        hover=!pad.Pad&&MapHover&&bounds.Contains(pad.Pointer);
+                        if(hover) c.RectAt(x,y+15,bounds.width/.6f,1,0xffffff);
+                    }
+                    c.Label(prefix,x,y,14,hover?0xffffff:npc?0xffa500:tell?0x66ffff:0x00ff00,true,false,175);
+                }
                 c.Label(cut==m.Body.Length?m.Body:m.Body.Substring(0,cut),x+offset,y,14,color,true,false,490-offset);
                 row++;
             }

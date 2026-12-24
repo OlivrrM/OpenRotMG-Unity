@@ -4,6 +4,13 @@ using Tide.Net;
 namespace Tide {
     public sealed partial class Painter {
         void ServicePanel(Actor npc,Controls pad) {
+            if(npc.Type==0x1cb) {
+                c.Label("Open RotMG Gold",100,521,18,0xffffff,true,true,184);
+                int width=pad.Pad?114:80;
+                c.Bevel(100-width/2,561,width,28,0xffffff,4);
+                c.Label(pad.Pad?"Get Gold [A]":"Get Gold",100,566,16,0x292929,true,true,width-5,false);
+                return;
+            }
             bool merchant=npc.Type==0x1ca,rename=npc.Type==0x1dc;
             int type=merchant?npc.Stat[34]:npc.Type;
             string title=merchant?c.Catalog.Label(type):rename?"Change Name":"Change Character";
@@ -75,6 +82,15 @@ namespace Tide {
             vendor=remote==null?null:world.Service();
             if(vendor==null||world.Near(true)!=null) { world.Enter();return; }
             if(remote.ActionPending) { Notify("Waiting for the last request to finish.");return; }
+            if(vendor.Type==0x1cb) {
+                if(localGame) { Notify("Gold from the website is for online accounts only.");return; }
+#if UNITY_XBOX360 && !UNITY_EDITOR
+                Notify("Visit https://openrotmg.org/gold/ on your computer.");
+#else
+                if(!review) Application.OpenURL("https://openrotmg.org/gold/");
+#endif
+                return;
+            }
             if(vendor.Type==0x1cc) { Disconnect();SignIn(false);return; }
             if(vendor.Type==0x1dc) {
                 if(password.Length==0) { Notify("Register an account before choosing a name.");return; }

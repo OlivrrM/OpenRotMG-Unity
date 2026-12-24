@@ -14,9 +14,12 @@ namespace Tide {
             Color32 shade=ColorOf(color,255);
             for(int i=start;i<start+4;i++) { modes[i]=new Vector2(mode,0); colors[i]=shade; }
         }
-        public void ScrollTile(Vector2 offset,bool water) {
+        public void ScrollTile(Frame tile,Vector2 offset,bool water) {
             Vector2 m=new Vector2((water?10:8)+Mathf.Repeat(offset.x,1),Mathf.Repeat(offset.y,1));
-            for(int i=count-4;i<count;i++) modes[i]=m;
+            // Packed sheets may start on a four-pixel boundary. Scroll within
+            // this tile's own frame even when its atlas origin is not a multiple of eight.
+            Vector2 origin=new Vector2(tile.X,tile.Y);
+            for(int i=count-4;i<count;i++) { modes[i]=m;origins[i]=origin; }
         }
         public void MaskTile(Vector2 mask,int quarterTurns) {
             for(int k=0;k<4;k++) {
@@ -67,7 +70,7 @@ namespace Tide {
                 if(motion.Kind==1) delta+=new Vector2(-motion.X*t,motion.Y*t);
                 else delta+=new Vector2(-Mathf.Sin(motion.X*t),Mathf.Sin(motion.Y*t));
             }
-            if(delta!=Vector2.zero) c.ScrollTile(delta,mode==2);
+            if(delta!=Vector2.zero) c.ScrollTile(tile,delta,mode==2);
         }
         readonly int[] neighborTiles=new int[9];
         void Borders(World w,int x,int y,int id,Definition ground) {

@@ -110,6 +110,7 @@ namespace Tide {
             }
         }
         void PointerActions() {
+            if(controls.Click&&drag<0&&OpenChatPlayer(controls.Pointer)) return;
             int here=Painter.PointSlot(controls.Pointer,options.Values[1]);
             float x=(controls.Pointer.x-(options.Values[1]?520:440))/.6f,y=controls.Pointer.y/.6f;
             if(x>=4&&x<196&&y>=4&&y<196) {

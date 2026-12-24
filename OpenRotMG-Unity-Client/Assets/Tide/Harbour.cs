@@ -89,6 +89,7 @@ namespace Tide {
 #endif
         }
         void Go(Page destination) {
+            fromChat=false;
             if(destination==Page.Pause&&!controls.Pad) { back=Page.Playing; destination=Page.Options; }
             editing=-1; tapOwner=null;
             drag=-1; dragOwner=null; holder=null; page=destination; selected=destination==Page.Classes?2:0; blocked=true; slot=-1; changed=Time.frameCount;
@@ -276,7 +277,7 @@ namespace Tide {
                 if(world==null) return;
             }
             bool active=page==Page.Playing && accepting;
-            Cursor.visible=!controls.Pad && (!active || controls.OverPanel);
+            Cursor.visible=!controls.Pad && (!active || controls.OverPanel || !options.Values[9]&&painter.ChatTarget(remote,controls.Pointer)!=null);
             if(accepting && remote!=null && page!=Page.Playing && page!=Page.Waiting && page!=Page.Chat && page!=Page.Rename &&
                 page!=Page.Finish && editing<0 && controls.Home) {
                 if(remote.Deal!=null) remote.CancelTrade();
@@ -284,7 +285,7 @@ namespace Tide {
             }
             if(active && !controls.Shoot && !controls.Ok && !controls.Interact) blocked=false;
             if(world!=null && world.Me!=null && !world.Ended && (active||remote!=null||review)) {
-                Vector2 v=active?controls.Move:page==Page.MapPlayers&&accepting?controls.KeyboardMove:Vector2.zero;
+                Vector2 v=active?controls.Move:(page==Page.MapPlayers||page==Page.Player&&fromChat)&&accepting?controls.KeyboardMove:Vector2.zero;
 #if UNITY_STANDALONE_WIN
                 if(soloReview&&localGame&&page==Page.Playing) v=testMotion;
 #endif

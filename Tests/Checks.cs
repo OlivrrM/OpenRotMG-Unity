@@ -214,6 +214,35 @@ class Checks {
         game.Actors.Remove(43);
         Check(!game.EditContact(other,false)&&sent.Count==2,"no stale player edits");
     }
+    static void ChatAndGold(Types types) {
+        var sent=new List<Packet>();
+        var game=new Session(types,7,sent.Add) { Self=1,CanTeleport=true };
+        var me=new Actor(1,0x30e,types.Get(0x30e)) { Name="Alice" };
+        var other=new Actor(5,0x30e,types.Get(0x30e)) { Name="Bob" };
+        var bank=new Actor(11,0x1cb,types.Get(0x1cb));
+        me.Place(10,10);other.Place(30,30);other.Stat[38]=77;bank.Place(10,11);
+        game.Actors[1]=me;game.Actors[5]=other;game.Actors[11]=bank;
+        Check(game.Service()==bank,"Gold panel within reach");
+        Check(!game.Buy(bank,0xa22,10,0)&&sent.Count==0,"money changer cannot issue store purchase");
+        bank.Place(12,10);Check(game.Service()==null,"Gold panel dismissed at distance");
+        game.Accept(new Writer().Text("Bob").Int(5).Int(8).Byte(5).Text("").Text("Meet here").End(25));
+        Check(game.ChatLog[0].Speaker==other&&sent.Count==0,"chat speaker identified without action");
+        game.Accept(new Writer().Text("Bob").Int(-1).Int(8).Byte(0).Text("*Guild*").Text("Guild").End(25));
+        Check(game.ChatLog[1].Speaker==other,"guild message without ID resolved locally");
+        game.Accept(new Writer().Text("Bob").Int(-1).Int(0).Byte(0).Text("Alice").Text("Tell").End(25));
+        Check(game.ChatLog[2].Speaker==other&&other.Speech=="Meet here","tell preserves public bubble");
+        game.Accept(new Writer().Text("Bob").Int(777).Int(0).Byte(0).Text("").Text("Left").End(25));
+        Check(game.ChatLog[3].Speaker==null,"unknown sender ID cannot select a namesake");
+        game.Actors[8]=new Actor(8,0x30e,types.Get(0x30e)) { Name="Bob" };
+        game.Accept(new Writer().Text("Bob").Int(-1).Int(8).Byte(0).Text("*Guild*").Text("Ambiguous").End(25));
+        Check(game.ChatLog[4].Speaker==null,"ambiguous speaker has no target");
+        game.Actors.Remove(8);
+        game.Accept(new Writer().Int(1).Short(1).Int(77).End(46));
+        game.Accept(new Writer().Text("Bob").Int(-1).Int(8).Byte(0).Text("*Guild*").Text("Ignored").End(25));
+        Check(game.ChatLog.Count==5,"ignored player cannot add a clickable message");
+        game.Actors[5]=new Actor(5,0x30e,types.Get(0x30e)) { Name="Bob" };
+        Check(!game.Teleport(game.ChatLog[0].Speaker)&&sent.Count==0,"reused speaker ID cannot redirect teleport");
+    }
     static void FameChecks(Types types) {
         List<Packet> sent=new List<Packet>();
         Session game=new Session(types,58,sent.Add) { Self=1 };
@@ -253,6 +282,7 @@ class Checks {
     }
     static void Main() {
         Types types=new Types(File.ReadAllBytes("OpenRotMG-Unity-Client/Assets/Tide/Resources/Types.bytes"));
+        ChatAndGold(types);
         FameChecks(types);
         SoloChecks(types);
         MotionAndTeleport(types);

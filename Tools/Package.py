@@ -37,7 +37,7 @@ sources = common + [root / n for n in ['Tools/ClassicData.py','Tools/ClassicFont
     'Tools/ProtocolData.py','Tools/ImportArt.cs','Tools/ImportArt.ps1','Tools/Package.py','Tools/BuildSolo.py','Tools/ImportSfx.ps1',
     'Tools/Test.ps1','Tools/Review.ps1','Tools/Build.ps1','Tests/Checks.cs','Tests/packets.txt',
     'Play.cmd','.gitignore','.gitattributes']]
-sources += [project/'Assets/Tide.meta',project/'ProjectSettings/ProjectVersion.txt']
+sources += [project/'Assets/Tide/Editor/WindowsIcon.png',project/'Assets/Tide.meta',project/'ProjectSettings/ProjectVersion.txt']
 sources += [p for p in (project/'Assets/Tide').rglob('*') if p.is_file() and
             p.suffix in {'.cs','.shader','.meta','.unity','.bytes'} and not any(x.startswith('Supplied') for x in p.parts)]
 server=root/'ServerSource'

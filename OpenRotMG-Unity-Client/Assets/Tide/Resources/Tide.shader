@@ -126,8 +126,9 @@ Shader "Tide/Coast" {
      i.tint.a*=tex2Dlod(_MainTex,float4(mask,0,0)).a;
      mode=1;
     } else if(mode>7.5) {
-     float2 tile=uv*_MainTex_TexelSize.zw/8;
-     uv=(floor(tile)+frac(tile+float2(mode-8,i.screen.w)))*8*_MainTex_TexelSize.xy;
+     float2 local=(uv*_MainTex_TexelSize.zw-i.frame.xy)/8;
+     float2 samplePixel=floor(frac(local+float2(mode-8,i.screen.w))*8);
+     uv=(i.frame.xy+samplePixel+.5)*_MainTex_TexelSize.xy;
      mode=mode>9.5 ? 2 : 1;
     }
     float wave=sin(p.y*.71+_Time.y*2.1+sin(.073*p.x));
