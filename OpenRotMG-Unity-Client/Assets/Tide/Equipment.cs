@@ -70,10 +70,15 @@ namespace Tide {
             world.Say("No empty slot");
         }
         Actor tapOwner,dragOwner;
-        void Grab(Actor owner,int index,bool shift) {
+        void Grab(Actor owner,int index,bool shift,bool ctrl=false) {
             drag=-1; dragOwner=null;
             if(owner==null||index<0||owner.Stat[8+index]<0) { tapOwner=null;return; }
             int item=owner.Stat[8+index];
+            if(ctrl&&owner!=world.Me) {
+                tapOwner=null; slot=-1; holder=null;
+                if(owner==world.Near(false)) Quick(owner,index);
+                return;
+            }
             if(shift&&types.Get(item).Consumable) {
                 tapOwner=null;
                 if(owner==world.Me) Quick(owner,index);
@@ -109,6 +114,9 @@ namespace Tide {
                 tapOwner=item>=0?owner:null; tapSlot=index; tapItem=item; tapButton=button; tapTime=time;
             }
         }
+        static bool CtrlHeld() {
+            return Input.GetKey(KeyCode.LeftControl)||Input.GetKey(KeyCode.RightControl);
+        }
         void PointerActions() {
             if(controls.Click&&drag<0&&OpenChatPlayer(controls.Pointer)) return;
             int here=Painter.PointSlot(controls.Pointer,options.Values[1]);
@@ -133,7 +141,7 @@ namespace Tide {
                     return;
                 }
                 if(y>=505&&y<=599) {
-                    if(loot>=0) Grab(bag,loot,shift);
+                    if(loot>=0) Grab(bag,loot,shift,CtrlHeld());
                     else if(remote!=null&&bag==null&&world.Service()!=null) { if(y>=548) Interact(); }
                     else if(bag==null&&world.Near(true)!=null) world.Enter();
                     else if(remote!=null&&bag==null) {
@@ -172,6 +180,7 @@ namespace Tide {
                     dropItem=id; dropSlot=s; Go(Page.Drop); return;
                 }
             }
+            if(clicked&&current==bag&&CtrlHeld()) { Grab(bag,s,false,true);return; }
             if(quick||clicked) { Tap(current,s,quick?1:0); return; }
             if(Input.GetKeyDown(KeyCode.JoystickButton2)||Input.GetKeyDown(KeyCode.Space)) {
                 Quick(current,s); slot=-1; holder=null; return;

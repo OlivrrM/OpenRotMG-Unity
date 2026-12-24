@@ -12,9 +12,9 @@ namespace Tide {
 #endif
             new int[]{20,-10,28,29,30,31,32,-15},
 #if (UNITY_XBOX360 || UNITY_ANDROID) && !UNITY_EDITOR
-            new int[]{-1,-14,-16,-23,-24,-25},
+            new int[]{-1,-14,-16,-24,-25},
 #else
-            new int[]{-98,-1,-14,-16,-23,-24,-25},
+            new int[]{-98,-1,-14,-16,-24,-25},
 #endif
             new int[]{-12,-8,-11},
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -95,7 +95,7 @@ namespace Tide {
                     name=key==0?"Move":key==1?"Aim":"Fire";
                     if(key<2&&options.Values[6]) val=gamepad[1-key];
                 }
-                bool limited=c.Compact&&(index==0||index>=22) || index==22&&!c.CanDouble ||
+                bool limited=c.Compact&&(index==0||index>=23) ||
                     (index==23||index==24)&&!post.Available;
                 if(limited) val=index==0?"Classic":"N/A";
                 if(key>=0&&editing==key) val="Press key";

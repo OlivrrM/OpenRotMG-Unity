@@ -2,7 +2,7 @@
 
 Play [OpenRotMG](https://openrotmg.org/) with friends on the original servers or explore offline. Keep the classic pixel art or turn on enhanced lighting.
 
-**Download the preview** &nbsp; [Windows](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.2-preview/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.2-preview/OpenRotMG-Unity.apk) · [Xbox 360 development kit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.2-preview/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
+**Download the preview** &nbsp; [Windows](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.3-preview/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.3-preview/OpenRotMG-Unity.apk) · [Xbox 360 development kit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.3-preview/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
 
 <table>
 <tr>
@@ -10,7 +10,7 @@ Play [OpenRotMG](https://openrotmg.org/) with friends on the original servers or
 <td width="50%" valign="top"><img src="Docs/SoloRealm.png" alt="A wizard on the beach beside an unlit Firewatch brazier"><br><b>Singleplayer</b><br>Run a private Realm on Windows or play offline Practice on Android and Xbox 360.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="Docs/Beach.png" alt="Sunlight on pixelated water along a sandy beach"><br><b>Enhanced graphics</b><br>Watch waves roll onto sand. Try 2× surface detail, soft bloom and color grading.</td>
+<td width="50%" valign="top"><img src="Docs/Beach.png" alt="Sunlight on pixelated water along a sandy beach"><br><b>Enhanced graphics</b><br>See spell trails, water reflections and softer shadows. Try bloom and color grading.</td>
 <td width="50%" valign="top"><img src="Docs/Compact.png" alt="Dual touch sticks and a guide from the wizard to the crosshair"><br><b>Touch controls</b><br>Move and fire with two sticks. Drag Ability to aim and release to cast.</td>
 </tr>
 <tr>

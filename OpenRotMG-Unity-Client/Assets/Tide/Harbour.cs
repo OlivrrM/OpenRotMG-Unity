@@ -316,7 +316,7 @@ namespace Tide {
                 remote.Home(); Go(Page.Playing);
             }
             if(active && !controls.Shoot && !controls.Ok && !controls.Interact) blocked=false;
-            if(world!=null && world.Me!=null && !world.Ended && (active||remote!=null||review)) {
+            if(world!=null && world.Me!=null && !world.Ended && (active||remote!=null||review&&!freezeScene)) {
                 Vector2 v=active?controls.Move:(page==Page.MapPlayers||page==Page.Player&&fromChat)&&accepting?controls.KeyboardMove:Vector2.zero;
 #if UNITY_STANDALONE_WIN
                 if(soloReview&&localGame&&page==Page.Playing) v=testMotion;
@@ -345,6 +345,9 @@ namespace Tide {
             if(page==Page.Bag&&world!=null&&world.Me!=null) Inventory();
             painter.InventoryIndex=page==Page.Bag?selected:-1;
             painter.MapHover=page==Page.Playing;
+#if UNITY_STANDALONE_WIN
+            if(painter.LiquidProbe) painter.MapHover=false;
+#endif
             painter.HeldIndex=page==Page.Bag&&slot>=0?slot+(holder==world.Me?0:12):-1;
             painter.OfflineWorld=localGame||island!=null&&!island.Survival;
             if(page==Page.Finish) DeathBackdrop();
@@ -360,10 +363,18 @@ namespace Tide {
             if(page==Page.Title && profile.Temporary) c.Text("TEMPORARY SESSION  /  SAVES UNAVAILABLE",280,339,1,C.Gold);
             post.Select(cam,page==Page.Playing&&world!=null&&world.Me!=null&&options.Values[0],
                 c.Wide,options.Values[23],options.Values[24]);
+#if UNITY_STANDALONE_WIN
+            if(review&&compareTitle!=null) {
+                c.BoxAt(154,44,212,24,0x16191e);
+                c.Label(compareTitle,300,83,18,0xffffff,true,true);
+                c.BoxAt(155,45,1,270,0x16191e);
+                c.BoxAt(364,45,1,270,0x16191e);
+            }
+#endif
             painter.Finish();
             oldPointer=controls.Pointer;
         }
-        bool previewDeck;
+        bool previewDeck,freezeScene=false;
         bool focused=true;
         void OnApplicationFocus(bool focus) {
             focused=focus;
@@ -580,7 +591,9 @@ namespace Tide {
                 tree.Place(x+.5f,44.8f);island.Actors[tree.Id]=tree;
             }
             controls.Rotation=0;
+            painter.LiquidProbe=true;
             yield return null;yield return new WaitForEndOfFrame();Capture("Lagoon");
+            painter.LiquidProbe=false;
             controls.Rotation=.61f; reviewPad=reviewAim=true;
             yield return null;yield return new WaitForEndOfFrame();Capture("Rotated");
             reviewPad=reviewAim=false;
@@ -614,18 +627,21 @@ namespace Tide {
             for(int y=39;y<=43;y++) for(int x=34;x<55;x++) island.Tiles[World.Cell(x,y)]=0x81;
             yield return null;yield return new WaitForEndOfFrame();Capture("Wall");
             for(int y=39;y<=43;y++) for(int x=34;x<55;x++) island.Tiles[World.Cell(x,y)]=0xbd;
-            options.Values[22]=options.Values[23]=options.Values[24]=true;
+            options.Values[23]=options.Values[24]=true;
             yield return null;yield return new WaitForEndOfFrame(); Capture("Shore");
-            if(c.CanDouble&&!c.FineActive||post.Available&&!post.enabled) throw new InvalidOperationException("Enhanced options");
+            controls.Rotation=-.38f;
+            yield return null;yield return new WaitForEndOfFrame(); Capture("SoftShadow");
+            controls.Rotation=0;
+            if(post.Available&&!post.enabled) throw new InvalidOperationException("Enhanced options");
             island.Me.Stat[29]|=1<<10;
             yield return null;yield return new WaitForEndOfFrame();Capture("Confused");
             island.Me.Stat[29]&=~(1<<10);
             Go(Page.Options);optionsTab=3;
             yield return null;yield return new WaitForEndOfFrame();Capture("Graphics");
-            Go(Page.Playing);options.Values[22]=options.Values[23]=options.Values[24]=false;
+            Go(Page.Playing);options.Values[23]=options.Values[24]=false;
             yield return null;yield return new WaitForEndOfFrame();
-            if(c.FineActive||post.enabled) throw new InvalidOperationException("Enhanced reset");
-            Debug.Log("TIDE material resolution, post processing and wall fixture OK");
+            if(post.enabled) throw new InvalidOperationException("Enhanced reset");
+            Debug.Log("TIDE post processing and wall fixture OK");
             // A broad pool and a thin channel exercise opposite banks and inner corners.
             island.Actors.Clear();island.Actors.Add(1,playerFixture);
             for(int y=32;y<=56;y++) for(int x=32;x<=56;x++) {
@@ -634,8 +650,10 @@ namespace Tide {
                 island.Tiles[World.Cell(x,y)]=pool?0x70:0x01;
             }
             controls.Rotation=0;
+            painter.LiquidProbe=true;
             yield return null;yield return new WaitForEndOfFrame();Capture("Caldera");
-            options.Values[22]=options.Values[23]=options.Values[24]=true;
+            painter.LiquidProbe=false;
+            options.Values[23]=options.Values[24]=true;
             island.Me.Place(47.5f,45.5f);
             yield return new WaitForSeconds(.25f); yield return new WaitForEndOfFrame(); Capture("Spatter");
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-tide-film")>=0) {
@@ -648,8 +666,70 @@ namespace Tide {
                 }
                 Time.captureFramerate=0;
             }
+            if(post.Available&&Screen.width==1280&&Screen.height==720)
+                yield return StartCoroutine(CompareEffects());
             Title();
             Debug.Log("TIDE review complete"); Application.Quit();
+        }
+        string compareTitle;
+        IEnumerator CompareEffects() {
+            // Three actual camera captures at identical simulation and shader time.
+            // No scaled images or amplified differences in the comparison.
+            island.Me.Place(44.5f,44.5f);
+            island.Map="Coast";
+            island.Bolts.Clear();
+            controls.Rotation=.24f;
+            options.Values[17]=false;
+            island.Notice=0;island.Labels.Clear();
+            for(int y=32;y<=56;y++) for(int x=32;x<=56;x++) {
+                int tile=y>=47?0xb2:y==46?0xb3:y==45?0xbd:0x48;
+                if(y<44&&x<47) tile=(x-42)*(x-42)+(y-40)*(y-40)<10?0x70:0x01;
+                island.Tiles[World.Cell(x,y)]=tile;
+            }
+            foreach(int x in new int[]{42,47}) {
+                var palm=new Actor(29000+x,0x18e,types.Get(0x18e));
+                palm.Place(x+.5f,x==42?45.2f:43.5f); island.Actors.Add(palm.Id,palm);
+            }
+            yield return null;
+            island.Notice=0;options.Values[9]=true;
+            freezeScene=true;Time.timeScale=0;
+            for(int j=0;j<6;j++) {
+                int item=j<2?0xa04:j<4?0xa97:0xb08;
+                var motion=types.Shot(item,0);
+                island.Launch(1,j,44.5f,44.5f,-2.51f+j*.48f,motion,false,true,item);
+                island.Bolts[j].Advance((1.62f+.55f*(j%2))/Mathf.Max(1,motion.Speed));
+            }
+            options.Values[23]=options.Values[24]=false;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Shots");
+            string[] labels={"Both off","Soft Bloom only","Color Grading only"};
+            Texture2D strip=new Texture2D(1260,540,TextureFormat.RGB24,false);
+            for(int k=0;k<3;k++) {
+                options.Values[23]=k==1; options.Values[24]=k==2;
+                compareTitle=labels[k];
+                yield return null;yield return new WaitForEndOfFrame();
+                Rect area=new Rect(310,90,420,540);
+                strip.ReadPixels(area,420*k,0,false);
+                Texture2D frame=new Texture2D(420,540,TextureFormat.RGB24,false);
+                frame.ReadPixels(area,0,0,false);frame.Apply();
+                System.IO.File.WriteAllBytes(Application.dataPath+"/../../../Logs/ReviewSwitch"+(k==2?3:k)+".png",frame.EncodeToPNG());
+                Destroy(frame);
+            }
+            strip.Apply();
+            Color32[] colors=strip.GetPixels32();
+            for(int k=1;k<3;k++) {
+                int peak=0,changed=0;
+                for(int y=1;y<488;y++) for(int x=3;x<417;x++) {
+                    Color32 a=colors[y*1260+x], b=colors[y*1260+x+k*420];
+                    int diff=Math.Max(Math.Abs(a.r-b.r),Math.Max(Math.Abs(a.g-b.g),Math.Abs(a.b-b.b)));
+                    if(diff>=4) changed++;
+                    peak=Math.Max(peak,diff);
+                }
+                Debug.Log("TIDE "+labels[k]+" changed "+changed+" pixels by 4 or more, maximum "+peak);
+                if(changed<50) throw new InvalidOperationException("No visible change from "+labels[k]);
+            }
+            System.IO.File.WriteAllBytes(Application.dataPath+"/../../../Logs/ReviewCompare.png",strip.EncodeToPNG());
+            Destroy(strip);
+            compareTitle=null;freezeScene=false;Time.timeScale=1;options.Values[9]=false;
         }
         // Sample inside several adjacent art pixels away from shadows and the HUD.
         // A flat fallback texture and smooth screen-space noise must both fail.

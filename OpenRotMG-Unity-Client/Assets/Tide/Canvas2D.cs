@@ -56,7 +56,6 @@ namespace Tide {
                 groundPass.SetTexture("_Surface",materialAtlas);
                 groundPass.SetFloat("_MaterialScale",atlas.height/(float)materialAtlas.height);
                 groundPass.SetTexture("_Bank",bankMap);
-                groundPass.SetTexture("_Shore",shoreMask);
                 groundPass.SetTexture("_Terrain",waterMask);castPass.SetTexture("_Terrain",waterMask);
                 groundPass.SetTexture("_Ripples",ripples);castPass.SetTexture("_Ripples",ripples);
             }
@@ -119,8 +118,7 @@ namespace Tide {
         public void Dispose() {
             Object.Destroy(groundPass);Object.Destroy(castPass);
             if(wakes!=null) Object.Destroy(wakes);
-            if(fineAtlas!=null) Object.Destroy(fineAtlas);
-            Object.Destroy(shoreMask); Object.Destroy(materialAtlas); Object.Destroy(waterMask); Object.Destroy(bankMap); Object.Destroy(ripples);
+            Object.Destroy(materialAtlas); Object.Destroy(waterMask); Object.Destroy(bankMap); Object.Destroy(ripples);
             if(radar!=null) Object.Destroy(radar);
             Object.Destroy(mesh); Object.Destroy(mat); Object.Destroy(atlas);
         }

@@ -217,7 +217,7 @@ namespace Tide {
 
     public sealed class Options {
         public readonly string[] Names={"Enhanced Graphics","Wide View","","Health Bars","Large Reticle","Stick Fires","Swap Sticks","Play Sound Effects","Allow Camera Rotation","Show Chat","Play Weapon Sounds","Play Music","","Draw Shadows","Text Bubbles","Show Quest Portraits",
-            "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts","2x PBR Maps","Soft Bloom","Color Grading"};
+            "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts","","Soft Bloom","Color Grading"};
         public readonly string[] Help={
             "Dynamic light, shadows and water reflections",
             "See more of the surrounding terrain",
@@ -234,7 +234,7 @@ namespace Tide {
             "Mark equipment icons with their tier or UT", "Show mana beneath your character",
             "Preview known contents of nearby loot bags","Flash red briefly when you take damage",
             "Strengthen the controller guide or show it with a mouse","Show health and mana potions remaining in your backpack",
-            "Enhanced Graphics  /  Double the detail of surface lighting while keeping original pixels",
+            "",
             "Enhanced Graphics  /  Add a soft halo to bright highlights in the world",
             "Enhanced Graphics  /  Cool the shadows and warm sunlit colors"
         };
@@ -249,7 +249,7 @@ namespace Tide {
         readonly Profile profile;
         public Options(Profile p) { profile=p; Reload(); }
         public void Reload() {
-            for(int i=0;i<Values.Length;i++) Values[i]=i!=2&&i!=12&&(profile.Flags&(1<<i))!=0;
+            for(int i=0;i<Values.Length;i++) Values[i]=i!=2&&i!=12&&i!=22&&(profile.Flags&(1<<i))!=0;
             ZoomSteps=0;
         }
         public void Toggle(int i) {

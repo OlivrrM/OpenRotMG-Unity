@@ -16,8 +16,8 @@ Shader "Tide/Coast" {
    #include "UnityCG.cginc"
    sampler2D _MainTex;
    sampler2D _MiniMap;
-   sampler2D _Surface,_Terrain,_Bank,_Ripples,_Wake,_Shore;
-   float _MaterialScale,_Fine,_Wet,_Nexus;
+   sampler2D _Surface,_Terrain,_Bank,_Ripples,_Wake;
+   float _MaterialScale;
    float4 _Basis,_Center,_Sun;
    float4 _MainTex_TexelSize;
    float4 _Lamp, _Beacon, _Fire;
@@ -99,11 +99,19 @@ Shader "Tide/Coast" {
     half shade=ink.a*valid;
     if(!mirror) {
      if(i.frame.z>.5) {
-      // Fade in the wider silhouette only when the projected sprite turns edge-on.
-      float2 d=float2(.38+.69*height,0);
-      half soft=softCover(i.uv+d,i.frame)+softCover(i.uv-d,i.frame)
-               +softCover(i.uv+d.yx,i.frame)+softCover(i.uv-d.yx,i.frame);
-      shade=lerp(shade,soft*i.tint.a*.25,saturate(i.screen.z+6)*saturate(.45+height*.85));
+      // Filter the silhouette's alpha itself. At grazing angles no sharp
+      // duplicate remains under the penumbra, even near the feet.
+      half mixAmount=saturate(i.screen.z+6);
+      if(mixAmount>.001) {
+       float2 d=float2(.57+.72*saturate(height),0);
+       float2 a=d+d.yx,b=d-d.yx;
+       half core=softCover(i.uv,i.frame);
+       half crossTaps=softCover(i.uv+d,i.frame)+softCover(i.uv-d,i.frame)
+                     +softCover(i.uv+d.yx,i.frame)+softCover(i.uv-d.yx,i.frame);
+       half corners=softCover(i.uv+a,i.frame)+softCover(i.uv-a,i.frame)
+                   +softCover(i.uv+b,i.frame)+softCover(i.uv-b,i.frame);
+       shade=lerp(shade,(4*core+2*crossTaps+corners)*i.tint.a*.0625,mixAmount);
+      }
      }
      // Solid wall sides must not inherit the atlas padding along each seam.
      if(i.frame.z<-.5) shade=i.tint.a;
@@ -123,7 +131,6 @@ Shader "Tide/Coast" {
     float2 p=floor(i.screen.xy);
     float mode=i.screen.z;
     float2 uv=i.uv;
-    float2 detail=uv;
     #if defined(TIDE_CAST)
     return projected(i);
     #else
@@ -181,10 +188,9 @@ Shader "Tide/Coast" {
      half shade=saturate((f.w*.5-uv.y)/(f.w*.5+12*radius))*(40.0/255.0);
      body.rgb=max(0,body.rgb-shade);
      if(mode> -2.5 || _Lit<.5) return body*i.tint;
-     detail=(f.xy+uv)*_MainTex_TexelSize.xy;
      #if defined(SHADER_API_XBOX360)
      // Returning here avoids merging the outline coverage branches with the scrolling-tile path.
-     half4 material=tex2Dlod(_Surface,float4(lerp(tex,detail,_Fine)*float2(1,_MaterialScale),0,0));
+     half4 material=tex2Dlod(_Surface,float4(tex*float2(1,_MaterialScale),0,0));
      half rimLight=dot(material.xy*2-1,half2(-_Sun.x,_Sun.y));
      body.rgb*=1+rimLight*.36+illuminate(p,_Lamp)*half3(1,.76,.36)
                +illuminate(p,_Beacon)*half3(.25,.8,1)+illuminate(p,_Fire)*half3(1,.46,.13);
@@ -217,7 +223,6 @@ Shader "Tide/Coast" {
      if(max(terrain.r,terrain.g)>.5) local=frac(float2(w.x,-w.y));
      #endif
      float2 rawPixel=frac(local+float2(mode-8,i.screen.w))*8;
-     detail=(i.frame.xy+rawPixel)*_MainTex_TexelSize.xy;
      float2 samplePixel=floor(rawPixel);
      uv=(i.frame.xy+samplePixel+.5)*_MainTex_TexelSize.xy;
      mode=mode>9.5 ? 2 : 1;
@@ -231,7 +236,7 @@ Shader "Tide/Coast" {
     half key=illuminate(p,_Lamp);
     half fill=illuminate(p,_Beacon);
     half spark=illuminate(p,_Fire);
-    half4 mat=tex2Dlod(_Surface,float4(lerp(uv,detail,_Fine)*float2(1,_MaterialScale),0,0));
+    half4 mat=tex2Dlod(_Surface,float4(uv*float2(1,_MaterialScale),0,0));
     half2 slope=mat.rg*2-1;
     half gloss=1-mat.b;
     half ridge=dot(slope,mode>3.5?half2(-_Sun.x,_Sun.y):half2(-.69,.46));
@@ -278,23 +283,9 @@ Shader "Tide/Coast" {
      water+=half3(.13,.21,.24)*crest+clamp(wake.z*1.7,-.14,.12);
      c.rgb=lerp(water,sand,bank.a*1.15)+foam*half3(.16,.20,.19);
     } else {
-     // Low, irregular swash rolls across dry sand. The separate wet mask still
-     // confines reflections to real water. Hard paving receives only a short lip.
-     if(_Wet>.5) {
-      float2 coast=tex2Dlod(_Shore,float4(w/64,0,0)).rg;
-      half distance=coast.r*3.1875-.5;
-      half beach=tex2Dlod(_Shore,float4((floor(w)+.5)/64,0,0)).g;
-      half washNoise=swell(w*.32).a;
-      float phase=_Time.y*1.34+dot(w,float2(.49,.34))+.78*sin(.41*_Time.y+w.x*.84-w.y*.62);
-      half cycle=.5+.5*sin(phase);
-      half extent=lerp(lerp(.58,.28,_Nexus),1.78,beach);
-      half front=extent*(.10+.90*cycle)*(.48+.62*washNoise);
-      half cover=smoothstep(-.05,.21,front-distance);
-      half fringe=1-smoothstep(.035,.17,abs(front-distance));
-      half tide=saturate(cover*(.52+.18*washNoise)+.52*bed.r);
-      c.rgb=lerp(c.rgb,half3(.25,.63,.72),tide);
-      c.rgb+=fringe*half3(.19,.23,.22)*(.45+.55*cycle);
-     }
+     // Restrict the tint to the original bilinear shoreline. No water on dry tiles.
+     half wash=sin(12*(1-bed.r)-1.34*_Time.y+1.2);
+     c.rgb=lerp(c.rgb,half3(.21,.57,.69),bed.r*(.76+.19*wash));
      c.rgb+=half3(.18,.059,.008)*bed.g;
      c.rgb=lerp(c.rgb*half3(1,1-.44*bed.g,1-.63*bed.g),half3(.82,.22,.052),bed.g*.75);
     }

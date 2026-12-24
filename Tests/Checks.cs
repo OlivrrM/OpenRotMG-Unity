@@ -411,6 +411,16 @@ class Checks {
         fx.Accept(new Writer().Real(7).Real(8).Real(3).End(68));
         Check(fx.SpellPixels.Count==10&&fx.SpellPixels[0].VX==15,"radial AOE particle speed and count");
         fx.Fade(.21f);Check(fx.SpellPixels.Count==0,"AOE lifetime");
+        foreach(byte pattern in new byte[]{0,4,8,16,20}) {
+            var testBolt=new Bolt { Number=3,StartX=14,StartY=16,Angle=.85f,
+                Pattern=new Motion { Life=1,Speed=12,Flags=pattern,Amplitude=.13f,Frequency=2 } };
+            testBolt.Advance(.5f);float sx=testBolt.X,sy=testBolt.Y;
+            testBolt.Advance(.125f);float tx=testBolt.X,ty=testBolt.Y;
+            float px,py;
+            testBolt.Sample(.5f,out px,out py);
+            Check(px==sx&&py==sy,"trail matches projectile path");
+            Check(testBolt.X==tx&&testBolt.Y==ty&&testBolt.Age==.625f,"trail never moves live projectile");
+        }
         var sea=new WaveField();
         for(int y=0;y<12;y++) for(int x=0;x<12;x++) sea.Tile(x,y,x==6?0:x<9?1:2);
         sea.Push(4.2f,5.5f,-.45f);

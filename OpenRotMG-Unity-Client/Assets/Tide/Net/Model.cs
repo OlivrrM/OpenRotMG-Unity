@@ -125,16 +125,20 @@ namespace Tide.Net {
         public List<int> Hits;
         public void Advance(float dt) {
             Age+=dt;
-            float fraction=Age/Math.Max(.001f,Pattern.Life), sign=(Number&1)==0?1:-1;
-            float travel=Age*Pattern.Speed, lateral=0, direction=Angle;
-            if((Pattern.Flags&4)!=0 && fraction>.5f) travel=Pattern.Speed*(Pattern.Life-Age);
-            if((Pattern.Flags&8)!=0) direction+=sign*.19635f*(float)Math.Sin(Age*18.85f);
+            Sample(Age,out X,out Y);
+        }
+        // Sample the same trajectory for rendering without advancing the simulation.
+        public void Sample(float time,out float x,out float y) {
+            float fraction=time/Math.Max(.001f,Pattern.Life), sign=(Number&1)==0?1:-1;
+            float travel=time*Pattern.Speed, lateral=0, direction=Angle;
+            if((Pattern.Flags&4)!=0 && fraction>.5f) travel=Pattern.Speed*(Pattern.Life-time);
+            if((Pattern.Flags&8)!=0) direction+=sign*.19635f*(float)Math.Sin(time*18.85f);
             if((Pattern.Flags&16)!=0) {
                 travel=sign*Pattern.Magnitude*(float)Math.Sin(fraction*6.283185f);
                 lateral=Pattern.Magnitude*(float)Math.Sin(fraction*12.56637f)*((Number&2)==0?1:-1);
             } else if(Pattern.Amplitude!=0) lateral=sign*Pattern.Amplitude*(float)Math.Sin(fraction*Pattern.Frequency*6.283185f);
             float c=(float)Math.Cos(direction),s=(float)Math.Sin(direction);
-            X=StartX+travel*c-lateral*s; Y=StartY+travel*s+lateral*c;
+            x=StartX+travel*c-lateral*s; y=StartY+travel*s+lateral*c;
         }
     }
 

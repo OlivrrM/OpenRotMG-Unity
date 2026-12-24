@@ -15,6 +15,9 @@ namespace Tide {
             return new Vector2(FocusX+a*cos-b*sin,focusY+(b*cos+a*sin)*PitchCos);
         }
         int previewClothing,previewTrim;
+#if UNITY_STANDALONE_WIN
+        public bool LiquidProbe;
+#endif
         int ProjectedOrder(Actor a,Actor b) {
             float dy=(a.X-b.X)*sin+(a.Y-b.Y)*cos;
             if(dy==0) return a.Id.CompareTo(b.Id);
@@ -23,7 +26,6 @@ namespace Tide {
         // The original stage is 800 x 600. At 60% scale, its 600-pixel square world is 360 wide.
         void Playfield(World w,Options opt,Controls pad) {
             enhanced=opt.Values[0]&&!c.Compact; size=opt.Scale;
-            if(!c.Compact) c.SurfaceDetail(enhanced&&opt.Values[22]);
             focusY=pad.CenterY;c.Wide=opt.Values[1];
             left=c.Wide?0:80; right=520-left;
             player=w.Me;
@@ -94,14 +96,15 @@ namespace Tide {
                 if(enhanced) {
                     c.Soft(p.x,p.y-.7f,1.18f*span,.55f*span,113);
                     c.Soft(p.x,p.y-.3f,span*.73f,span*.30f,89);
-                    float thin=Mathf.InverseLerp(.28f,.05f,Mathf.Abs(shadowSun.y));
+                    float thin=Mathf.InverseLerp(.32f,.07f,Mathf.Abs(shadowSun.y));
                     if(thin>0) c.Soft(p.x+shadowSun.x*.43f*span,p.y+shadowSun.y*.35f*span,
-                        span*1.43f,span*.39f,(int)(115*thin),0x0c1523);
+                        span*1.43f,span*.39f,(int)(85*thin),0x0c1523);
                     continue;
                 }
                 c.Soft(p.x,p.y-.7f,1.34f*span,.62f*span,146);
                 c.Soft(p.x,p.y-.36f*span,1.32f*span,1.38f*span,57);
             }
+            if(enhanced) ShotLight(w,true);
             foreach(Actor gate in visible) if(gate.Type==0x712&&gate.Name.Length!=0) {
                 Vector2 p=Project(gate.X,gate.Y);
                 c.Label(gate.Name,(p.x-c.Origin)/.6f,(p.y+3)/.6f,16,0xffffff,true,true,210);
@@ -113,7 +116,15 @@ namespace Tide {
                 DrawActor(w,a,opt);
             }
             c.Depth=0;
-            if(enhanced) Spray();
+            if(enhanced) {
+#if UNITY_STANDALONE_WIN
+                // Inspect the liquid surface without transient airborne particles.
+                // The next camera capture includes the full spray.
+                if(!LiquidProbe)
+#endif
+                    Spray();
+                ShotLight(w,false);
+            }
             foreach(Bolt bolt in w.Bolts) {
                 Vector2 p=Project(bolt.X,bolt.Y);
                 if(p.x<left-30 || p.x>right+30 || p.y< -30 || p.y>390) continue;
@@ -128,7 +139,7 @@ namespace Tide {
                 float spin=d.Rotation==0?0:Time.time*1000/d.Rotation;
                 float angle=bolt.Angle+rotation+d.Correction*.7853982f+spin;
                 float bw=f.W*scale,bh=f.H*scale;
-                c.Draw(f,p.x-bw*.5f,p.y-bh*.5f,bw,bh,0,false,0xffffff,255,false,angle);
+                c.Draw(f,p.x-bw*.5f,p.y-bh*.5f,bw,bh,enhanced?4:0,false,0xffffff,255,false,angle);
             }
             foreach(EventLabel label in w.Labels) {
                 Actor subject=label.Target;
@@ -194,6 +205,44 @@ namespace Tide {
             Island coast=w as Island;
             if(coast!=null&&coast.Survival) TravelGuide(coast);
             if(w.Map=="Tutorial") Lesson(w,pad);
+        }
+        // Draw the pool of light on the ground, then trails behind every bolt.
+        // Leave room for the original projectiles, actors and HUD in crowded fights.
+        void ShotLight(World w,bool ground) {
+            int limit=Mathf.Min(192,Mathf.Max(0,(8800-c.QuadCount-w.Bolts.Count)/7));
+            if(limit==0) return;
+            float density=Mathf.Clamp(45f/Mathf.Max(1,w.Bolts.Count),.34f,1);
+            foreach(Bolt b in w.Bolts) {
+                Vector2 tip=Project(b.X,b.Y);
+                if(tip.x<left-22||tip.x>right+22||tip.y< -22||tip.y>382) continue;
+                Definition art=c.Catalog.Projectile(b.Source,b.Index);
+                int ink=art==null?(b.Hostile?C.Coral:C.Gold):art.ShotColor;
+                int high=Mathf.Max(ink>>16,Mathf.Max((ink>>8)&255,ink&255));
+                float intensity=Mathf.Clamp01(high/230f)*density*(b.Hostile?.79f:b.Local?1:.64f);
+                float scale=size*Mathf.Clamp(art==null?.62f:art.Size*.01f,.38f,1.35f);
+                if(ground) {
+                    c.Soft(tip.x,tip.y+scale*.12f,scale*1.9f,scale*1.23f,(int)(60*intensity),ink);
+                } else {
+                    c.Soft(tip.x,tip.y,scale*1.1f,scale*1.1f,(int)(86*intensity),ink);
+                    float duration=Mathf.Min(b.Age,Mathf.Min(.086f,.9f/Mathf.Max(1,b.Pattern.Speed)));
+                    Vector2 last=tip;
+                    for(int j=1;j<=3&&duration>.005f;j++) {
+                        float x,y;
+                        b.Sample(b.Age-duration*j/3,out x,out y);
+                        Vector2 next=Project(x,y);
+                        if((next-tip).sqrMagnitude>size*size) break;
+                        if((next-last).sqrMagnitude<.25f) continue;
+                        float width=Mathf.Max(1,scale*(.22f-.052f*j));
+                        c.Stroke(last,next,width,ink,(int)(intensity*(105-27*j)));
+                        if(j==2&&intensity>.45f) {
+                            float tail=Mathf.Max(1,scale*.07f);
+                            c.BoxAt(next.x-tail*.5f,next.y-tail*.5f,tail,tail,ink,(int)(intensity*159));
+                        }
+                        last=next;
+                    }
+                }
+                if(--limit==0) break;
+            }
         }
         void Marker(Vector2 p,float r,int color) {
             c.BoxAt(p.x-r-1,p.y-r-1,2*r+2,2*r+2,0x111111);

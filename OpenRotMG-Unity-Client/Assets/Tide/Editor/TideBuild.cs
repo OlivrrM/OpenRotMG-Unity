@@ -125,8 +125,8 @@ namespace Tide {
         [MenuItem("OpenRotMG-Unity/Build Android")]
         public static void Android() {
             PlayerSettings.bundleIdentifier="org.openrotmg.unityclient";
-            PlayerSettings.bundleVersion="0.4.2";
-            PlayerSettings.Android.bundleVersionCode=402;
+            PlayerSettings.bundleVersion="0.4.3";
+            PlayerSettings.Android.bundleVersionCode=403;
             PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel9;
             PlayerSettings.Android.targetDevice=AndroidTargetDevice.ARMv7;
             PlayerSettings.Android.forceInternetPermission=true;

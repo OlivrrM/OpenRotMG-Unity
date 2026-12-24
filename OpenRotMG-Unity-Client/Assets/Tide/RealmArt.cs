@@ -90,6 +90,23 @@ namespace Tide {
         public string Description;
         public string[] ItemEffects;
         public int[] Palette;
+        int accent=-1;
+        // Favor the colored core over a white tip or black border. Reuse the
+        // result across a volley without reading the atlas on the render thread.
+        public int ShotColor {
+            get {
+                if(accent>=0) return accent;
+                accent=Color; int best=-1;
+                if(Palette!=null) foreach(int p in Palette) {
+                    int r=(p>>16)&255,g=(p>>8)&255,b=p&255;
+                    int high=Mathf.Max(r,Mathf.Max(g,b)),low=Mathf.Min(r,Mathf.Min(g,b));
+                    int score=high*3-low*2;
+                    if(score<=best) continue;
+                    best=score; accent=p;
+                }
+                return accent;
+            }
+        }
         public int Size,Tier,Cost,Color=0x555555;
         public float Correction,Rotation;
         public bool Ground,Hidden,Dye,Sink;

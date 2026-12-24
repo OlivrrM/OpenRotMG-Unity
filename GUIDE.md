@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the preview](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.4.2-preview)
+[Download the preview](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.4.3-preview)
 
 ## Start playing
 
@@ -48,7 +48,7 @@ Choose **Sign in and remember me** on a private system. On Windows and Xbox 360 
 | Mana potion | Use X on the item in inventory | Assign Mana Potion in Hot Keys or use the backpack number |
 | Inventory and nearby loot | Y | Point to an item or assign an inventory key in Hot Keys |
 | Move item | A then A | Drag between HUD slots |
-| Use, equip or take | X in inventory | Double-click the item, Shift-click a consumable to use it, or press 1–8 for backpack slots |
+| Use, equip or take | X in inventory | Double-click an item or Ctrl-click to take it from a bag. Shift-click uses a consumable. Press 1–8 for backpack slots. |
 | Drop an item | RB on a backpack item in inventory, then confirm | Drag a carried item onto the playfield to drop it immediately, or press Delete over a backpack slot and confirm |
 | Nexus | X during play | Insert |
 | Toggle autofire | Optional Stick Fires setting | I |
@@ -86,9 +86,9 @@ Press Esc or Start to open Options. The six tabs are Controls, Hot Keys, Chat, G
 
 Damage Flash defaults to on. Other QoL options default to off. Saved preferences carry over. Item Tiers adds T0 and higher or UT to equipment. Mana Bar shows MP at your feet. Bag Previews uses only known item slots within five tiles. Potion Counts shows backpack totals on the HP and MP bars.
 
-In **Options → Graphics**, enable Enhanced Graphics for sharper water reflections, gentler ripples and waves that reach farther across sandy beaches than Nexus paving. The wash on land is visual only. Ambient occlusion adds contact shading around solid objects and along the foot of block walls. Sprite shadows soften as they turn edge-on. The original player skin palette gets a gentler response than metal and cloth.
+In **Options → Graphics**, enable Enhanced Graphics for sharp water reflections, gentle ripples and short, color-matched projectile trails. Water stays along the original shoreline. Ambient occlusion adds contact shading around solid objects and along the foot of block walls. Sprite shadows soften as they turn edge-on. The original player skin palette gets a gentler response than metal and cloth.
 
-Three experiments start off. **2x PBR Maps** doubles the resolution of normals, roughness and metallic maps on supported hardware. It keeps the original color pixels and adds a 4096 × 2048 texture when using the supplied atlas. **Soft Bloom** spreads light from bright colors. **Color Grading** adds slightly cooler shadows and warmer highlights. Turn the effects off individually to compare them. The lightweight renderer skips these options.
+Two optional effects start off. **Soft Bloom** spreads light from bright colors. **Color Grading** adds slightly cooler shadows and warmer highlights. Turn the effects off individually to compare them. The lightweight renderer skips these options.
 
 During Confused, a purple notice above your character stays visible while movement directions are scrambled.
 

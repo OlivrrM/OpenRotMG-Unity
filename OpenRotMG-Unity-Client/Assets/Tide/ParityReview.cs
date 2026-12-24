@@ -257,8 +257,14 @@ namespace Tide {
             if(sent.Count!=before+4||sent[before+3].Id!=65) throw new InvalidOperationException("Drag from bag");
             Grab(loot,0,false);Release(me,0);
             if(sent.Count!=before+4) throw new InvalidOperationException("Potion in weapon slot");
+            Tap(loot,0,0);
+            Grab(loot,0,false,true); Release(loot,0);
+            if(sent.Count!=before+5||sent[before+4].Id!=65||drag>=0||tapOwner!=null)
+                throw new InvalidOperationException("Ctrl-click loot must send exactly one swap");
             world.Actors.Remove(loot.Id);
-            Debug.Log("TIDE shift-click, drag from bag and equipment restrictions OK");
+            Grab(loot,0,false,true);
+            if(sent.Count!=before+5) throw new InvalidOperationException("Ctrl-click stale bag");
+            Debug.Log("TIDE Ctrl-click, shift-click, drag from bag and equipment restrictions OK");
             Go(Page.Pause);
             if(page!=Page.Options || back!=Page.Playing) throw new InvalidOperationException("Keyboard session menu");
             Go(Page.Playing);
