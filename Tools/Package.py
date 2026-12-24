@@ -52,12 +52,13 @@ game_data=[p for p in (server/'data').rglob('*') if p.is_file() and
            p.relative_to(server/'data').parts[0] not in ('sfx','reference')]
 server_source=[(p,Path('ServerSource')/p.relative_to(server)) for p in server_files+game_data]
 package('Source', entries(sources)+server_source)
-for target, executable in [('Xbox360','Xbox360.xex'),('Windows','OpenRotMG-Unity.exe')]:
+for target, executable in [('Xbox360','default.xex'),('Windows','OpenRotMG-Unity.exe')]:
     base=root/'Builds'/target
     media=base/('Media' if target=='Xbox360' else 'OpenRotMG-Unity_Data')
     # Debug symbols and linker input files carry build-machine paths. Ship the runtime only.
-    excluded={'.pdb','.mdb','.xdb','.def','.log','.tmp'}
-    binaries=[base/executable]+[p for p in media.rglob('*') if p.is_file() and p.suffix.lower() not in excluded]
+    excluded={'.pdb','.mdb','.xdb','.def','.log','.tmp','.localkey','.db','.sav','.guest','.dpapi','.jks','.key','.keystore','.p12'}
+    binaries=[base/executable]+[p for p in media.rglob('*') if p.is_file() and p.suffix.lower() not in excluded
+        and p.name.lower() not in ('output_log.txt','player.log','player-prev.log')]
     if len(binaries)<5 or not (media/'resources.assets').is_file():
         raise ValueError('Build incomplete: '+target)
     if target=='Xbox360':

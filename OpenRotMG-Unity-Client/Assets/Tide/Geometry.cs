@@ -19,6 +19,13 @@ namespace Tide {
             Color32 shade=ColorOf(color,255);
             for(int i=start;i<start+4;i++) { modes[i]=new Vector2(mode,0); colors[i]=shade; }
         }
+        // Less ambient light reaches the junction between vertical faces and ground.
+        public void WallContact(int first) {
+            for(int i=first*4;i<count;i++) if((i&3)>=2) {
+                Color32 col=colors[i];
+                colors[i]=new Color32((byte)(col.r*9/10),(byte)(col.g*9/10),(byte)(col.b*92/100),col.a);
+            }
+        }
         public void ScrollTile(Frame tile,Vector2 offset,bool water) {
             Vector2 m=new Vector2((water?10:8)+Mathf.Repeat(offset.x,1),Mathf.Repeat(offset.y,1));
             // Packed sheets may start on a four-pixel boundary. Scroll within
@@ -153,13 +160,15 @@ namespace Tide {
                 c.Surface(f,Point(u,v),Point(u+.5f,v),Point(u+.5f,v+.5f),Point(u,v+.5f),0xffffff,1);
             }
         }
-        void Wall(float x,float y,Frame side,Frame cap,float height) {
+        void Wall(float x,float y,Frame side,Frame cap,float height,int hidden=0,bool occlusion=false) {
             Vector3 a=Point(x-.5f,y-.5f),b=Point(x+.5f,y-.5f),d=Point(x-.5f,y+.5f),e=Point(x+.5f,y+.5f);
             Vector3 h=cameraUp*height;
-            c.Surface(side,a+h,b+h,b,a,0xc9c9c9,1);
-            c.Surface(side,b+h,e+h,e,b,0xababab,1);
-            c.Surface(side,e+h,d+h,d,e,0xdddddd,1);
-            c.Surface(side,d+h,a+h,a,d,0xbababa,1);
+            int start=c.QuadCount;
+            if((hidden&8)==0) c.Surface(side,a+h,b+h,b,a,0xc9c9c9,1);
+            if((hidden&4)==0) c.Surface(side,b+h,e+h,e,b,0xababab,1);
+            if((hidden&2)==0) c.Surface(side,e+h,d+h,d,e,0xdddddd,1);
+            if((hidden&1)==0) c.Surface(side,d+h,a+h,a,d,0xbababa,1);
+            if(occlusion) c.WallContact(start);
             c.Surface(cap,a+h,b+h,e+h,d+h,0xffffff,1);
         }
         readonly System.Collections.Generic.Dictionary<int,int> linked=new System.Collections.Generic.Dictionary<int,int>();

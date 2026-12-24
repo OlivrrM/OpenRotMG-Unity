@@ -16,8 +16,8 @@ Shader "Tide/Coast" {
    #include "UnityCG.cginc"
    sampler2D _MainTex;
    sampler2D _MiniMap;
-   sampler2D _Surface,_Terrain,_Bank,_Ripples,_Wake;
-   float _MaterialScale;
+   sampler2D _Surface,_Terrain,_Bank,_Ripples,_Wake,_Shore;
+   float _MaterialScale,_Fine,_Wet,_Nexus;
    float4 _Basis,_Center,_Sun;
    float4 _MainTex_TexelSize;
    float4 _Lamp, _Beacon, _Fire;
@@ -60,7 +60,7 @@ Shader "Tide/Coast" {
     return (floor(w*8)+.5)*.125;
    }
    half4 swell(float2 w) {
-    float t=_Time.y;
+    float t=_Time.y*.48;
     half4 a=tex2Dlod(_Ripples,float4(w*.117+float2(.012,-.018)*t,0,0));
     half4 b=tex2Dlod(_Ripples,float4(w.yx*float2(.25,.39)+float2(-.021,.009)*t,0,0));
     return a*.66+b*.34;
@@ -70,8 +70,8 @@ Shader "Tide/Coast" {
    }
    half4 ripplesAt(float2 w,half3 wake) {
     half4 waves=swell(w*float2(.82,1.26));
-    waves.xy+=wake.xy*1.42;
-    waves.z+=wake.z*.64;
+    waves.xy+=wake.xy*.86;
+    waves.z+=wake.z*.48;
     return waves;
    }
    fixed4 projected(Output i) {
@@ -86,26 +86,28 @@ Shader "Tide/Coast" {
     float2 tex=i.uv;
     half valid=1;
     if(i.frame.z>.5) {
-     if(mirror) tex+=warp*(1.02+height*.44);
-     float2 within=saturate(min(tex,i.frame.zw-tex)*2);
-     valid=within.x*within.y;
-     tex=(i.frame.xy+clamp(tex,.5,i.frame.zw-.5))*_MainTex_TexelSize.xy;
+     if(mirror) tex+=warp*(.63+height*.33);
+     float2 q=floor(tex);
+     valid=step(0,min(min(q.x,q.y),min(i.frame.z-1-q.x,i.frame.w-1-q.y)));
+     tex=(i.frame.xy+q+.5)*_MainTex_TexelSize.xy;
     } else if(mirror) {
      float2 q=tex*_MainTex_TexelSize.zw+warp*(1+height*.62);
      if(i.frame.z<-.5) q=clamp(q,i.frame.xy+.5,i.frame.xy-i.frame.zw-.5);
-     tex=q*_MainTex_TexelSize.xy;
+     tex=(floor(q)+.5)*_MainTex_TexelSize.xy;
     }
     half4 ink=tex2Dlod(_MainTex,float4(tex,0,0))*i.tint;
     half shade=ink.a*valid;
     if(!mirror) {
      if(i.frame.z>.5) {
-      // A small contact shadow widens into a penumbra with caster height.
-      float2 d=float2(.44+.97*height,0);
+      // Fade in the wider silhouette only when the projected sprite turns edge-on.
+      float2 d=float2(.38+.69*height,0);
       half soft=softCover(i.uv+d,i.frame)+softCover(i.uv-d,i.frame)
                +softCover(i.uv+d.yx,i.frame)+softCover(i.uv-d.yx,i.frame);
-      shade=lerp(shade,soft*i.tint.a*.25,saturate(.54+height*.76));
+      shade=lerp(shade,soft*i.tint.a*.25,saturate(i.screen.z+6)*saturate(.45+height*.85));
      }
-     shade*=saturate(1-.58*height)*(1-.54*terrain.r);
+     // Solid wall sides must not inherit the atlas padding along each seam.
+     if(i.frame.z<-.5) shade=i.tint.a;
+     shade*=saturate(1-.34*height)*(1-.54*terrain.r);
      clip(shade-.003);
      return fixed4(.045,.073,.13,shade);
     }
@@ -121,6 +123,7 @@ Shader "Tide/Coast" {
     float2 p=floor(i.screen.xy);
     float mode=i.screen.z;
     float2 uv=i.uv;
+    float2 detail=uv;
     #if defined(TIDE_CAST)
     return projected(i);
     #else
@@ -178,9 +181,10 @@ Shader "Tide/Coast" {
      half shade=saturate((f.w*.5-uv.y)/(f.w*.5+12*radius))*(40.0/255.0);
      body.rgb=max(0,body.rgb-shade);
      if(mode> -2.5 || _Lit<.5) return body*i.tint;
+     detail=(f.xy+uv)*_MainTex_TexelSize.xy;
      #if defined(SHADER_API_XBOX360)
      // Returning here avoids merging the outline coverage branches with the scrolling-tile path.
-     half4 material=tex2Dlod(_Surface,float4(tex.x,tex.y*_MaterialScale,0,0));
+     half4 material=tex2Dlod(_Surface,float4(lerp(tex,detail,_Fine)*float2(1,_MaterialScale),0,0));
      half rimLight=dot(material.xy*2-1,half2(-_Sun.x,_Sun.y));
      body.rgb*=1+rimLight*.36+illuminate(p,_Lamp)*half3(1,.76,.36)
                +illuminate(p,_Beacon)*half3(.25,.8,1)+illuminate(p,_Fire)*half3(1,.46,.13);
@@ -212,7 +216,9 @@ Shader "Tide/Coast" {
      #if defined(TIDE_FLOOR)
      if(max(terrain.r,terrain.g)>.5) local=frac(float2(w.x,-w.y));
      #endif
-     float2 samplePixel=floor(frac(local+float2(mode-8,i.screen.w))*8);
+     float2 rawPixel=frac(local+float2(mode-8,i.screen.w))*8;
+     detail=(i.frame.xy+rawPixel)*_MainTex_TexelSize.xy;
+     float2 samplePixel=floor(rawPixel);
      uv=(i.frame.xy+samplePixel+.5)*_MainTex_TexelSize.xy;
      mode=mode>9.5 ? 2 : 1;
     }
@@ -225,7 +231,7 @@ Shader "Tide/Coast" {
     half key=illuminate(p,_Lamp);
     half fill=illuminate(p,_Beacon);
     half spark=illuminate(p,_Fire);
-    half4 mat=tex2Dlod(_Surface,float4(uv.x,uv.y*_MaterialScale,0,0));
+    half4 mat=tex2Dlod(_Surface,float4(lerp(uv,detail,_Fine)*float2(1,_MaterialScale),0,0));
     half2 slope=mat.rg*2-1;
     half gloss=1-mat.b;
     half ridge=dot(slope,mode>3.5?half2(-_Sun.x,_Sun.y):half2(-.69,.46));
@@ -264,17 +270,31 @@ Shader "Tide/Coast" {
      half caustic=1-smoothstep(.008,.08,abs(waves.w+waves.z*.35-.69));
      half3 water=lerp(half3(.13,.65,.63),half3(.055,.245,.47),depth);
      water=lerp(c.rgb,water,.48)*(.88+.18*waves.z);
-     water+=sky*sky*half3(.075,.11,.14)+sun*half3(.24,.23,.17)+caustic*(1-depth)*.105;
-     half runup=sin(12*bank.a-3.3*_Time.y+waves.g*2.4+.9*sin(dot(w,float2(1.15,.86))+_Time.y));
+     water+=sky*sky*half3(.075,.11,.14)+sun*half3(.18,.17,.12)+caustic*(1-depth)*.105;
+     half runup=sin(8*bank.a-1.34*_Time.y+waves.g*1.45+.65*sin(dot(w,float2(1.15,.86))+.52*_Time.y));
      half foam=smoothstep(.59,.99,runup)*smoothstep(.025,.34,bank.a);
      water+=half3(.27,.22,.125)*ray*ray*(.13+.87*sun);
      half crest=smoothstep(.016,.18,length(wake.xy)+abs(wake.z)*.44);
-     water+=half3(.19,.31,.34)*crest+clamp(wake.z*1.7,-.14,.12);
-     c.rgb=lerp(water,sand,bank.a*1.15)+foam*half3(.22,.29,.28);
+     water+=half3(.13,.21,.24)*crest+clamp(wake.z*1.7,-.14,.12);
+     c.rgb=lerp(water,sand,bank.a*1.15)+foam*half3(.16,.20,.19);
     } else {
-     // Tint the last few dry pixels too, without extending the reflection mask.
-     half wash=sin(12*(1-bed.r)-3.3*_Time.y+1.2);
-     c.rgb=lerp(c.rgb,half3(.21,.57,.69),bed.r*(.76+.19*wash));
+     // Low, irregular swash rolls across dry sand. The separate wet mask still
+     // confines reflections to real water. Hard paving receives only a short lip.
+     if(_Wet>.5) {
+      float2 coast=tex2Dlod(_Shore,float4(w/64,0,0)).rg;
+      half distance=coast.r*3.1875-.5;
+      half beach=tex2Dlod(_Shore,float4((floor(w)+.5)/64,0,0)).g;
+      half washNoise=swell(w*.32).a;
+      float phase=_Time.y*1.34+dot(w,float2(.49,.34))+.78*sin(.41*_Time.y+w.x*.84-w.y*.62);
+      half cycle=.5+.5*sin(phase);
+      half extent=lerp(lerp(.58,.28,_Nexus),1.78,beach);
+      half front=extent*(.10+.90*cycle)*(.48+.62*washNoise);
+      half cover=smoothstep(-.05,.21,front-distance);
+      half fringe=1-smoothstep(.035,.17,abs(front-distance));
+      half tide=saturate(cover*(.52+.18*washNoise)+.52*bed.r);
+      c.rgb=lerp(c.rgb,half3(.25,.63,.72),tide);
+      c.rgb+=fringe*half3(.19,.23,.22)*(.45+.55*cycle);
+     }
      c.rgb+=half3(.18,.059,.008)*bed.g;
      c.rgb=lerp(c.rgb*half3(1,1-.44*bed.g,1-.63*bed.g),half3(.82,.22,.052),bed.g*.75);
     }

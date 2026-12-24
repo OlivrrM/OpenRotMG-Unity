@@ -217,7 +217,7 @@ namespace Tide {
 
     public sealed class Options {
         public readonly string[] Names={"Enhanced Graphics","Wide View","","Health Bars","Large Reticle","Stick Fires","Swap Sticks","Play Sound Effects","Allow Camera Rotation","Show Chat","Play Weapon Sounds","Play Music","","Draw Shadows","Text Bubbles","Show Quest Portraits",
-            "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts"};
+            "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts","2x PBR Maps","Soft Bloom","Color Grading"};
         public readonly string[] Help={
             "Dynamic light, shadows and water reflections",
             "See more of the surrounding terrain",
@@ -233,9 +233,12 @@ namespace Tide {
             "Draw shadows beneath objects and characters","Show speech above characters","Show the quest target at the edge of the screen",
             "Mark equipment icons with their tier or UT", "Show mana beneath your character",
             "Preview known contents of nearby loot bags","Flash red briefly when you take damage",
-            "Strengthen the controller guide or show it with a mouse","Show health and mana potions remaining in your backpack"
+            "Strengthen the controller guide or show it with a mouse","Show health and mana potions remaining in your backpack",
+            "Enhanced Graphics  /  Double the detail of surface lighting while keeping original pixels",
+            "Enhanced Graphics  /  Add a soft halo to bright highlights in the world",
+            "Enhanced Graphics  /  Cool the shadows and warm sunlit colors"
         };
-        public const int Count=22;
+        public const int Count=25;
         public bool Enabled(int i) { return Values[i]^(i>=7&&i<=15||i==19); }
         public readonly bool[] Values=new bool[Count];
         public int ZoomSteps;

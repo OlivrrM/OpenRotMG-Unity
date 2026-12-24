@@ -12,9 +12,9 @@ namespace Tide {
 #endif
             new int[]{20,-10,28,29,30,31,32,-15},
 #if (UNITY_XBOX360 || UNITY_ANDROID) && !UNITY_EDITOR
-            new int[]{-1,-14,-16},
+            new int[]{-1,-14,-16,-23,-24,-25},
 #else
-            new int[]{-98,-1,-14,-16},
+            new int[]{-98,-1,-14,-16,-23,-24,-25},
 #endif
             new int[]{-12,-8,-11},
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -95,7 +95,9 @@ namespace Tide {
                     name=key==0?"Move":key==1?"Aim":"Fire";
                     if(key<2&&options.Values[6]) val=gamepad[1-key];
                 }
-                if(c.Compact&&index==0) val="Classic";
+                bool limited=c.Compact&&(index==0||index>=22) || index==22&&!c.CanDouble ||
+                    (index==23||index==24)&&!post.Available;
+                if(limited) val=index==0?"Classic":"N/A";
                 if(key>=0&&editing==key) val="Press key";
                 c.Bevel(x,y,124,32,on?0x999999:0x666666,4);
                 c.Bevel(x+2,y+2,120,28,0x262626,3);
@@ -105,8 +107,8 @@ namespace Tide {
                     controls.Pad?"LB / RB to change tabs":"Select the binding to change it"):options.Help[index];
                 if(on&&controls.Pad&&(key==1||key==7)) tip="Hold LT and nudge the right stick for precise aim. Release LT to cast, B cancels.";
                 if(on&&controls.Pad&&key>=12&&key<20) tip="Open the inventory with Y, select a slot, then press X";
-                if(c.Compact&&index==0) {
-                    if(on) tip="This graphics chip uses the lightweight classic renderer.";
+                if(limited) {
+                    if(on) tip=c.Compact?"This graphics chip uses the lightweight classic renderer.":"This effect is unavailable on this graphics chip.";
                     continue;
                 }
                 if(pressed) {

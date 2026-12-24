@@ -1,6 +1,6 @@
 param([string]$GameFolder=$PSScriptRoot)
 $ErrorActionPreference='Stop'
-if (-not (Test-Path -LiteralPath (Join-Path $GameFolder 'Xbox360.xex') -PathType Leaf)) { throw 'Select the extracted game directory containing Xbox360.xex.' }
+if (-not (Test-Path -LiteralPath (Join-Path $GameFolder 'default.xex') -PathType Leaf)) { throw 'Select the extracted game directory containing default.xex.' }
 $destination=Join-Path $GameFolder 'OpenRotMG.localkey'
 if (Test-Path -LiteralPath $destination) {
     if ((Get-Item -LiteralPath $destination).Length -ne 64) { throw 'Invalid key file. Restore your original key.' }

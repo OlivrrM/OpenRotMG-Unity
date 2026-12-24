@@ -23,6 +23,7 @@ namespace Tide {
         // The original stage is 800 x 600. At 60% scale, its 600-pixel square world is 360 wide.
         void Playfield(World w,Options opt,Controls pad) {
             enhanced=opt.Values[0]&&!c.Compact; size=opt.Scale;
+            if(!c.Compact) c.SurfaceDetail(enhanced&&opt.Values[22]);
             focusY=pad.CenterY;c.Wide=opt.Values[1];
             left=c.Wide?0:80; right=520-left;
             player=w.Me;
@@ -56,7 +57,7 @@ namespace Tide {
             foreach(Actor a in w.Actors.Values) {
                 Vector2 p=Project(a.X,a.Y);
                 Definition obj=c.Catalog.Find(a.Type);
-                if(obj!=null && obj.Connected!=0) linked[World.Cell((int)a.X,(int)a.Y)]=a.Type;
+                if(obj!=null && (obj.Connected!=0||obj.Cap.W!=0)) linked[World.Cell((int)a.X,(int)a.Y)]=a.Type;
                 if(p.x>left-3*size && p.x<right+3*size && p.y>-2*size && p.y<360+4*size) visible.Add(a);
             }
             previewClothing=player.Stat[32];previewTrim=player.Stat[33];
@@ -92,7 +93,11 @@ namespace Tide {
                 float span=Mathf.Max(.60f*size,k*Mathf.Clamp(d.Tiles[0].W/8f,.6f,2));
                 if(enhanced) {
                     c.Soft(p.x,p.y-.7f,1.18f*span,.55f*span,113);
-                    c.Soft(p.x,p.y-.3f,span*.73f,span*.30f,89);continue;
+                    c.Soft(p.x,p.y-.3f,span*.73f,span*.30f,89);
+                    float thin=Mathf.InverseLerp(.28f,.05f,Mathf.Abs(shadowSun.y));
+                    if(thin>0) c.Soft(p.x+shadowSun.x*.43f*span,p.y+shadowSun.y*.35f*span,
+                        span*1.43f,span*.39f,(int)(115*thin),0x0c1523);
+                    continue;
                 }
                 c.Soft(p.x,p.y-.7f,1.34f*span,.62f*span,146);
                 c.Soft(p.x,p.y-.36f*span,1.32f*span,1.38f*span,57);
@@ -151,6 +156,7 @@ namespace Tide {
             }
             chatCount=0;
             if(w.Notice>0 && !opt.Values[9]) Messages(w,pad);
+            if(player.Condition(11)) Confusion();
             if(MapHover && InventoryIndex<0 && (pad.Pad||pad.TouchAim||!pad.OverPanel&&ChatTarget(w as Session,pad.Pointer)==null)) {
                 Vector2 p=new Vector2(FocusX,focusY)+new Vector2(pad.ScreenAim.x,pad.ScreenAim.y*PitchCos)*pad.Reach*size;
                 Vector2 origin=new Vector2(FocusX,focusY);
@@ -249,7 +255,7 @@ namespace Tide {
                 f.Y+=2; f.H-=2; sh=f.H*scale;
             }
             if(d.Connected!=0) { ConnectedWall(a,d,f); return; }
-            if(d.Cap.W!=0) { Wall(a.X,a.Y,f,d.Cap,Mathf.Max(.4f,a.Stat[2]*.01f)); return; }
+            if(d.Cap.W!=0) { Wall(a.X,a.Y,f,d.Cap,Mathf.Max(.4f,a.Stat[2]*.01f),projecting?Connections(a):0,enhanced&&!projecting&&!opt.Values[13]); return; }
             int alpha=a.Condition(13)?94:255;
             c.Outline(f,sx,foot-sh,sw,sh,flip,a.Flash>0?0xff5959:0xffffff,alpha,4,a.Kind.Player&&a.Stat[59]!=-1);
             if(a.Kind.Player) {

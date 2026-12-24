@@ -28,6 +28,7 @@ namespace Tide {
         Controls controls;
         Sounds sounds;
         Camera cam;
+        FinishPass post;
         C c;
         Painter painter;
         Types types;
@@ -87,6 +88,7 @@ namespace Tide {
             c=new C(new GameObject("Coast"));
             sounds=new Sounds(gameObject,c.Catalog);
             painter=new Painter(c,types);
+            post=gameObject.AddComponent<FinishPass>();post.Setup(c.Compact);
             best=profile.Best;
 #if UNITY_STANDALONE_WIN
             review=Array.IndexOf(Environment.GetCommandLineArgs(),"-tide-review")>=0;
@@ -356,6 +358,8 @@ namespace Tide {
             if(page==Page.Playing && (TouchDeck.Mobile&&!controls.Pad||previewDeck)) touch.Draw(c);
             if(profile.Saving) c.Text("SAVING",5,5,1,C.Gold);
             if(page==Page.Title && profile.Temporary) c.Text("TEMPORARY SESSION  /  SAVES UNAVAILABLE",280,339,1,C.Gold);
+            post.Select(cam,page==Page.Playing&&world!=null&&world.Me!=null&&options.Values[0],
+                c.Wide,options.Values[23],options.Values[24]);
             painter.Finish();
             oldPointer=controls.Pointer;
         }
@@ -602,6 +606,26 @@ namespace Tide {
             yield return new WaitForSeconds(.16f);
             yield return new WaitForEndOfFrame(); Capture("Wake");
             island.Me.Place(44.5f,44.5f);
+            for(int x=34;x<55;x++) for(int y=34;y<=44;y++) island.Tiles[World.Cell(x,y)]=0xbd;
+            for(int x=39;x<=49;x++) {
+                Actor wall=new Actor(21000+x,0x120,types.Get(0x120));
+                wall.Place(x+.5f,42.5f);island.Actors.Add(wall.Id,wall);
+            }
+            for(int y=39;y<=43;y++) for(int x=34;x<55;x++) island.Tiles[World.Cell(x,y)]=0x81;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Wall");
+            for(int y=39;y<=43;y++) for(int x=34;x<55;x++) island.Tiles[World.Cell(x,y)]=0xbd;
+            options.Values[22]=options.Values[23]=options.Values[24]=true;
+            yield return null;yield return new WaitForEndOfFrame(); Capture("Shore");
+            if(c.CanDouble&&!c.FineActive||post.Available&&!post.enabled) throw new InvalidOperationException("Enhanced options");
+            island.Me.Stat[29]|=1<<10;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Confused");
+            island.Me.Stat[29]&=~(1<<10);
+            Go(Page.Options);optionsTab=3;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Graphics");
+            Go(Page.Playing);options.Values[22]=options.Values[23]=options.Values[24]=false;
+            yield return null;yield return new WaitForEndOfFrame();
+            if(c.FineActive||post.enabled) throw new InvalidOperationException("Enhanced reset");
+            Debug.Log("TIDE material resolution, post processing and wall fixture OK");
             // A broad pool and a thin channel exercise opposite banks and inner corners.
             island.Actors.Clear();island.Actors.Add(1,playerFixture);
             for(int y=32;y<=56;y++) for(int x=32;x<=56;x++) {
@@ -611,8 +635,19 @@ namespace Tide {
             }
             controls.Rotation=0;
             yield return null;yield return new WaitForEndOfFrame();Capture("Caldera");
+            options.Values[22]=options.Values[23]=options.Values[24]=true;
             island.Me.Place(47.5f,45.5f);
             yield return new WaitForSeconds(.25f); yield return new WaitForEndOfFrame(); Capture("Spatter");
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-tide-film")>=0) {
+                Time.captureFramerate=24;
+                controls.Rotation=.31f;
+                for(int n=0;n<96;n++) {
+                    float t=n/24f;
+                    island.Me.Place(46.2f+1.85f*Mathf.Sin(t*1.57f),45.7f+1.37f*Mathf.Sin(t*1.57f));
+                    yield return null;yield return new WaitForEndOfFrame();Capture("Flow"+n.ToString("000"));
+                }
+                Time.captureFramerate=0;
+            }
             Title();
             Debug.Log("TIDE review complete"); Application.Quit();
         }

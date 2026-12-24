@@ -39,7 +39,7 @@ namespace Tide.Net {
                 float laplace=Sample(At(x-1,y),b,h)+Sample(At(x+1,y),b,h)
                     +Sample(At(x,y-1),b,h)+Sample(At(x,y+1),b,h)-4*h;
                 // Courant number stays below 1/sqrt(2) for both materials.
-                velocity[k]=(velocity[k]+laplace*(b==1?.32f:.115f)-.015f*h)*(b==1?.952f:.84f);
+                velocity[k]=(velocity[k]+laplace*(b==1?.14f:.115f)-.015f*h)*(b==1?.936f:.84f);
             }
             for(int i=0;i<Height.Length;i++) Height[i]+=velocity[i];
         }

@@ -2,7 +2,64 @@ using UnityEngine;
 using Tide.Net;
 namespace Tide {
     public sealed partial class Canvas2D {
-        Texture2D materialAtlas,waterMask,bankMap,ripples;
+        Texture2D materialAtlas,fineAtlas,waterMask,bankMap,ripples,shoreMask;
+        readonly Color32[] shore=new Color32[64*64];
+        public bool CanDouble { get { return !Compact && SystemInfo.maxTextureSize>=2*atlas.width; } }
+        public bool FineActive { get { return fineAtlas!=null; } }
+        static byte Limit(int x) { return (byte)Mathf.Clamp(x,0,255); }
+        // Use one-sided heights at each half pixel, preserving hard boundaries
+        // between poses and preventing light from spilling onto transparent texels.
+        static Color32 BevelSample(Color32 m,Color32 a,Color32 b,int dx,int dy) {
+            if(m.a==2) return m;
+            if(a.a==0) a=m;
+            if(b.a==0) b=m;
+            int ax=a.b-m.b,by=b.b-m.b;
+            int gx=m.r+(a.r-m.r)/4+dx*Mathf.Clamp(ax/2,-14,14);
+            int gy=m.g+(b.g-m.g)/4+dy*Mathf.Clamp(by/2,-14,14);
+            return new Color32(Limit(gx),Limit(gy),Limit(m.b+(ax+by)/9),
+                Limit(m.a+(a.a+b.a-2*m.a)/12));
+        }
+        void DoubleMaps() {
+            int w=materialAtlas.width,h=materialAtlas.height;
+            Color32[] source=materialAtlas.GetPixels32();
+            fineAtlas=new Texture2D(w*2,h*2,TextureFormat.RGBA32,false);
+            fineAtlas.filterMode=FilterMode.Point; fineAtlas.wrapMode=TextureWrapMode.Clamp;
+            // Upload a strip at a time rather than allocating a second full-size CPU buffer.
+            const int rows=16;
+            Color32[] strip=new Color32[w*4*rows];
+            for(int y=0;y<h;y+=rows) {
+                System.Array.Clear(strip,0,strip.Length);
+                for(int v=0;v<rows;v++) for(int x=0;x<w;x++) {
+                    int i=(y+v)*w+x, j=v*4*w+x*2;
+                    Color32 m=source[i]; if(m.a==0) continue;
+                    Color32 l=(x&7)==0?m:source[i-1],r=(x&7)==7?m:source[i+1];
+                    Color32 b=(v&7)==0?m:source[i-w],t=(v&7)==7?m:source[i+w];
+                    strip[j]=BevelSample(m,l,b,-1,-1);
+                    strip[j+1]=BevelSample(m,r,b,1,-1);
+                    strip[j+2*w]=BevelSample(m,l,t,-1,1);
+                    strip[j+2*w+1]=BevelSample(m,r,t,1,1);
+                }
+                fineAtlas.SetPixels32(0,y*2,w*2,rows*2,strip,0);
+            }
+            fineAtlas.Apply(false,true);
+            Debug.Log("TIDE detailed material maps "+fineAtlas.width+" x "+fineAtlas.height);
+        }
+        public void SurfaceDetail(bool high) {
+            high=high&&CanDouble;
+            if(high==FineActive) return;
+            if(high) DoubleMaps();
+            Texture2D map=high?fineAtlas:materialAtlas;
+            mat.SetTexture("_Surface",map); groundPass.SetTexture("_Surface",map);
+            mat.SetFloat("_Fine",high?1:0); groundPass.SetFloat("_Fine",high?1:0);
+            if(!high) { Object.Destroy(fineAtlas); fineAtlas=null; }
+        }
+        bool Skin(int x,int y,Color32 p) {
+            if(Catalog.PlayerMask==null) return false;
+            x-=Catalog.PlayerX; y-=Catalog.PlayerY;
+            if(x<0||x>=56||y<0||y>=360||Catalog.PlayerMask[y*56+x].a!=0) return false;
+            int pigment=(p.r<<16)|(p.g<<8)|p.b;
+            return pigment==0xf7e26b||pigment==0xa29446;
+        }
         readonly Color32[] bankColors=new Color32[64*64];
         readonly Color32[] terrainMask=new Color32[64*64];
         static int HeightOf(Color32 p) { return p.a==0?0:48+((p.r*54+p.g*183+p.b*19)>>8); }
@@ -17,6 +74,10 @@ namespace Tide {
                 int x=j%width,y=j/width,mid=HeightOf(p);
                 int gx=((x&7)==0?mid:HeightOf(src[j-1]))-((x&7)==7?mid:HeightOf(src[j+1]));
                 int gy=((y&7)==0?mid:HeightOf(src[j-width]))-((y&7)==7?mid:HeightOf(src[j+width]));
+                if(Skin(x,y,p)) {
+                    dst[j]=new Color32((byte)(128+gx/18),(byte)(128+gy/18),239,2);
+                    continue;
+                }
                 int chroma=Mathf.Max(p.r,Mathf.Max(p.g,p.b))-Mathf.Min(p.r,Mathf.Min(p.g,p.b));
                 bool alloy=(chroma<24&&mid>128)||(p.r>180&&p.g>110&&p.b<85);
                 int gloss=Mathf.Clamp((mid-54)/3+(alloy?100:0),0,206);
@@ -24,12 +85,14 @@ namespace Tide {
             }
             materialAtlas=new Texture2D(width,height,TextureFormat.RGBA32,false);
             materialAtlas.filterMode=FilterMode.Point;
-            materialAtlas.SetPixels32(dst);materialAtlas.Apply(false,true);
+            materialAtlas.SetPixels32(dst);materialAtlas.Apply(false,false);
             mat.SetTexture("_Surface",materialAtlas);
             mat.SetFloat("_MaterialScale",atlas.height/(float)height);
             waterMask=new Texture2D(64,64,TextureFormat.RGBA32,false);
             waterMask.wrapMode=TextureWrapMode.Repeat;waterMask.filterMode=FilterMode.Bilinear;
             mat.SetTexture("_Terrain",waterMask);
+            shoreMask=new Texture2D(64,64,TextureFormat.RGBA32,false);
+            shoreMask.wrapMode=TextureWrapMode.Repeat; shoreMask.filterMode=FilterMode.Bilinear;
             bankMap=new Texture2D(64,64,TextureFormat.RGBA32,false);
             bankMap.wrapMode=TextureWrapMode.Repeat;bankMap.filterMode=FilterMode.Bilinear;
             // Periodic wave slopes. Two drifting samples break up the repeat without screen-space swimming.
@@ -51,11 +114,38 @@ namespace Tide {
         // of the adjacent shore. Empty and liquid cells contribute no land colour.
         public void SetTerrain(int x,int y,int tile,bool water,bool lava) {
             int i=(x&63)+64*(y&63);
+            bool sandy=tile==0xbd||tile==0xbe||tile==0xf5||tile==0xf6;
+            shore[i].g=(byte)(sandy?255:0);
             int depth=!water?0:tile==0xb3||tile==0x73?45:tile==0xb2?118:221;
             terrainMask[i]=new Color32((byte)(water?255:0),(byte)(lava?255:0),(byte)depth,0);
             Definition bank=water||lava||tile<0||tile>=253?null:Catalog.Find(-1-tile);
             int rgb=bank==null?0:bank.Color;
             bankColors[i]=new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,(byte)(bank==null?0:255));
+        }
+        // Signed distance in tile units around the camera. The shaded wash can
+        // cross a dry tile, but collision, submersion and mirrors use the original mask.
+        public void TideVisible(bool wet) { groundPass.SetFloat("_Wet",wet?1:0); }
+        public void Shore(int mx,int my,int reach,bool nexus) {
+            for(int dy=-reach;dy<=reach;dy++) for(int dx=-reach;dx<=reach;dx++) {
+                int x=mx+dx,y=my+dy,i=(x&63)+64*(y&63);
+                int nearest=9;
+                if(terrainMask[i].r>0) nearest=0;
+                else if(terrainMask[i].g==0&&terrainMask[i].a==0&&bankColors[i].a!=0) {
+                    for(int b=-2;b<=2;b++) for(int a=-2;a<=2;a++) {
+                        int d=a*a+b*b;
+                        if(d>=nearest||terrainMask[((x+a)&63)+64*((y+b)&63)].r==0) continue;
+                        if(d>=4) {
+                            int mid=((x+a/2)&63)+64*((y+b/2)&63);
+                            if(terrainMask[mid].a!=0||terrainMask[mid].g!=0||bankColors[mid].a==0) continue;
+                        }
+                        nearest=d;
+                    }
+                }
+                byte sand=shore[i].g;
+                shore[i]=new Color32((byte)(Mathf.Sqrt(nearest)*80),nexus?(byte)0:sand,0,255);
+            }
+            shoreMask.SetPixels32(shore);shoreMask.Apply(false,false);
+            groundPass.SetFloat("_Nexus",nexus?1:0);
         }
         public void SetSky(Vector4 basis,Vector4 center,Vector2 sun) {
             waterMask.SetPixels32(terrainMask);waterMask.Apply(false,false);
@@ -66,30 +156,42 @@ namespace Tide {
         }
         // Recover height from the oblique camera's independent depth coordinate.
         // A billboard's top is above its foot, while a mesh has one height per vertex.
-        public void Cast(int start,float foot,float focus,float scale,Vector2 sun,Vector2 local,float power,bool model,bool shadows,bool water) {
+        public void Cast(int start,float foot,float focus,float scale,Vector2 sun,Vector2 local,float power,bool model,bool block,bool shadows,bool water) {
             int from=start*4,end=count;
             if(end==from) return;
             for(int pass=0;pass<3;pass++) {
                 bool mirror=pass==0;
                 if(mirror?!water:!shadows||pass==2&&power<.08f) continue;
-                Vector2 ray=(pass==1?sun:local)*(model?1:.62f);
+                Vector2 ray=(pass==1?sun:local)*(model?1:.76f);
+                float soften=model?0:Mathf.SmoothStep(0,1,Mathf.InverseLerp(.32f,.095f,Mathf.Abs(ray.y)));
                 for(int j=from;j<end&&count<vertices.Length-18000;j+=4) {
                     bool outline=modes[j].x<=-3;
                     if(!mirror&&!model&&!outline) continue;
+                    // A block casts a sweep of its exposed edges. Projecting its lid
+                    // and its shared interior faces again produces triangular seams.
+                    if(!mirror&&block) {
+                        if(j==end-4) continue;
+                        Vector3 tangent=vertices[j+1]-vertices[j];
+                        if(tangent.x*ray.y+tangent.y*ray.x>=0) continue;
+                    }
                     for(int k=j;k<j+4;k++) {
                         Vector3 p=vertices[k];
                         float h=model?(680+.5f*(p.y-360+focus)-p.z)/1.3660254f:p.y-360+foot;
                         if(mirror) p.y-=2*h;
-                        else { p.y-=(1+ray.y)*h; p.x+=ray.x*h; }
+                        else {
+                            p.y-=(1+ray.y)*h; p.x+=ray.x*h;
+                            p.z=680+.5f*(p.y-360+focus)-.69f;
+                        }
                         vertices[count]=p;
                         // Billboard coordinates are local. For mesh faces send a negative
                         // span so the shader clamps the normalized UVs to this face's tile.
                         origins[count]=outline?origins[k]:mirror&&model?origins[j]:Vector2.zero;
-                        spans[count]=outline?spans[k]:mirror&&model?-spans[j]:Vector2.zero;
+                        spans[count]=outline?spans[k]:mirror&&model?-spans[j]:
+                            !mirror&&block?new Vector2(-1,-1):Vector2.zero;
                         uv[count]=uv[k];
-                        modes[count]=new Vector2(mirror?-7:-6,Mathf.Max(0,h/scale));
+                        modes[count]=new Vector2(mirror?-7:-6+soften,Mathf.Max(0,h/scale));
                         Color32 col=colors[k];
-                        col.a=(byte)(col.a*(mirror?.62f:pass==1?(model?.145f:.205f):power*.115f));
+                        col.a=(byte)(col.a*(mirror?.62f:pass==1?(model?.20f:.355f):power*.16f));
                         colors[count++]=col;
                     }
                 }
@@ -106,6 +208,7 @@ namespace Tide {
 
     public sealed partial class Painter {
         bool projecting;
+        Vector2 shadowSun;
         bool IsLava(int id) { return id==0x21||id==0x70||id==0xf4; }
         bool IsWater(int id) {
             return id>=0&&id<256&&!IsLava(id)&&(types.Water[id]&&!types.Hazard[id]||
@@ -142,7 +245,9 @@ namespace Tide {
                 Vector2 p=Project(b.X,b.Y);
                 fire=new Vector4(p.x,p.y,1/(size*2.1f),.13f*(1-b.Age/.65f));
             }
-            Vector2 sun=Controls.Rotate(new Vector2(.69f,.46f),rotation);
+            if(wet) c.Shore(mx,my,reach+1,w.Map=="Nexus");
+            c.TideVisible(wet);
+            Vector2 sun=shadowSun=Controls.Rotate(new Vector2(.69f,.46f),rotation);
             c.SetSky(new Vector4(cos/size,sin/size,-sin/size,cos/size),new Vector4(player.X,player.Y,FocusX,focusY),sun);
             c.StartProjection(); projecting=true;
             foreach(Actor a in visible) {
@@ -160,7 +265,7 @@ namespace Tide {
                 int start=c.QuadCount;
                 c.Depth=Point(a.X,a.Y).z-size*.35f;
                 DrawActor(w,a,opt);
-                c.Cast(start,p.y,focusY,size,sun,ray.normalized*.63f,power,model,!opt.Values[13],wet);
+                c.Cast(start,p.y,focusY,size,sun,ray.normalized*.63f,power,model,d.Connected==0&&d.Cap.W>0&&!c.Models.ContainsKey(a.Type),!opt.Values[13],wet);
             }
             c.EndProjection(); projecting=false;
             c.Depth=0;

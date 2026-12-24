@@ -76,6 +76,17 @@ namespace Tide {
         readonly System.Random debris=new System.Random();
         // Index is the one-based condition number. Flash cycles Weak and Paralyzed.
         static readonly int[] conditionIcons={-1,-1,32,34,1,39,44,45,41,42,43,2,-1,-1,53,0,46,-1,47,49,50,-1,-1,-1,-1,17,16,55,42};
+        // Follow the camera anchor even when the player is off-centre. Keep the reticle clear.
+        void Confusion() {
+            float x=(FocusX-c.Origin)/.6f, y=Mathf.Max(43,(focusY-size*1.18f)/.6f-46);
+            int edge=0xdbabff;
+            c.Bevel(x-64,y,128,28,edge,5);
+            c.Bevel(x-62,y+2,124,24,0x301845,4,247);
+            c.Label("Confused!",x,y+3,18,0xffeaff,true,true,115);
+            float drift=Mathf.Sin(Time.time*4)*2;
+            c.Label("?",x-50,y+2+drift,19,edge,true,true);
+            c.Label("?",x+50,y+2-drift,19,edge,true,true);
+        }
         void Conditions(Actor a,float x,float top) {
             int count=0,phase=(int)(Time.time*2);
             for(int i=2;i<conditionIcons.Length;i++) if(conditionIcons[i]>=0&&a.Condition(i)) count++;

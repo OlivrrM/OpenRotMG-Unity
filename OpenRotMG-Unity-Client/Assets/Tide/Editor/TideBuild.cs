@@ -90,13 +90,43 @@ namespace Tide {
         [MenuItem("OpenRotMG-Unity/Build Windows")]
         public static void Windows() { Build(BuildTarget.StandaloneWindows, "Windows/"+Harbour.GameName+".exe"); }
         [MenuItem("OpenRotMG-Unity/Build Xbox 360")]
-        public static void ConsoleBuild() { Build(BuildTarget.XBOX360, "Xbox360"); }
+        public static void ConsoleBuild() {
+            Debug.Log("TIDE previous Xbox settings "+ConsoleSettings());
+            EditorUserBuildSettings.development=false;
+            EditorUserBuildSettings.allowDebugging=false;
+            EditorUserBuildSettings.buildScriptsOnly=false;
+            EditorUserBuildSettings.xboxBuildSubtarget=XboxBuildSubtarget.Master;
+            EditorUserBuildSettings.xboxRunMethod=XboxRunMethod.HDD;
+            EditorUserBuildSettings.explicitNullChecks=true;
+            CheckConsoleSettings();
+            Build(BuildTarget.XBOX360, "Xbox360");
+            CheckConsoleSettings();
+            if(!File.Exists("../Builds/Xbox360/default.xex"))
+                throw new IOException("Missing Master player default.xex");
+        }
+
+        static string ConsoleSettings() {
+            return EditorUserBuildSettings.xboxBuildSubtarget+" / "+EditorUserBuildSettings.xboxRunMethod
+                +" / ExplicitNullChecks="+EditorUserBuildSettings.explicitNullChecks
+                +" / ScriptDebugging="+EditorUserBuildSettings.allowDebugging
+                +" / ScriptsOnly="+EditorUserBuildSettings.buildScriptsOnly
+                +" / Development="+EditorUserBuildSettings.development;
+        }
+
+        static void CheckConsoleSettings() {
+            Debug.Log("TIDE Xbox settings "+ConsoleSettings());
+            if(EditorUserBuildSettings.xboxBuildSubtarget!=XboxBuildSubtarget.Master ||
+               EditorUserBuildSettings.xboxRunMethod!=XboxRunMethod.HDD ||
+               !EditorUserBuildSettings.explicitNullChecks || EditorUserBuildSettings.allowDebugging ||
+               EditorUserBuildSettings.buildScriptsOnly || EditorUserBuildSettings.development)
+                throw new InvalidOperationException("Unexpected Xbox build settings.");
+        }
 
         [MenuItem("OpenRotMG-Unity/Build Android")]
         public static void Android() {
             PlayerSettings.bundleIdentifier="org.openrotmg.unityclient";
-            PlayerSettings.bundleVersion="0.4.1";
-            PlayerSettings.Android.bundleVersionCode=401;
+            PlayerSettings.bundleVersion="0.4.2";
+            PlayerSettings.Android.bundleVersionCode=402;
             PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel9;
             PlayerSettings.Android.targetDevice=AndroidTargetDevice.ARMv7;
             PlayerSettings.Android.forceInternetPermission=true;

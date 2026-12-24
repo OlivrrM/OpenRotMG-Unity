@@ -88,10 +88,10 @@ namespace Tide {
                 if(!hot&&!IsWater(tile)) continue;
                 Vector2 pos=new Vector2(a.X,a.Y),previous;
                 bool enter=!feet.TryGetValue(a.Id,out previous);
-                bool moving=(pos-previous).sqrMagnitude>.068f;
+                bool moving=(pos-previous).sqrMagnitude>(hot?.068f:.17f);
                 if(enter||moving) {
-                    sea.Push(pos.x,pos.y,hot?-.29f:enter?-.55f:-.36f);
-                    if(enter||a==player) Burst(pos,hot,enter?4:2);
+                    sea.Push(pos.x,pos.y,hot?-.29f:enter?-.28f:-.17f);
+                    if(enter||a==player) Burst(pos,hot,hot?(enter?4:2):(enter?2:1));
                     previous=pos;
                 }
                 recent[a.Id]=previous;
@@ -108,7 +108,7 @@ namespace Tide {
                 d.age+=Mathf.Min(.1f,Time.deltaTime);
                 Vector2 pos=d.p+d.v*d.age;
                 if(d.age>=d.life) {
-                    sea.Push(pos.x,pos.y,d.hot?-.17f:-.08f);
+                    sea.Push(pos.x,pos.y,d.hot?-.17f:-.035f);
                     drops[i].life=0; continue;
                 }
                 drops[i]=d;
