@@ -53,16 +53,18 @@ namespace Tide {
                 case Page.Online:
                     if(!controls.Pad) { DesktopAccount();break; }
                     Panel("Play","OpenRotMG.org");
-                    Move(4);
+                    Move(5);
                     c.Text(profile.Temporary?"Storage unavailable. Guest access is temporary.":"Guest progress belongs to this device.",161,112,1,0xffffff);
                     c.Text("This is an independent client in testing.",161,128,1,Amber);
                     c.Text("Character death online is permanent.",161,144,1,Amber);
-                    if(Row(0,"Play as guest",174)) SignIn(true);
-                    if(Row(1,"Sign in",208)) { user=password=""; field=0; Go(Page.Login); }
-                    if(Row(2,SoloLabel,242)) Solo();
-                    if(Row(3,"Back",276)||Back) Title();
+                    if(Row(0,"Play as guest",161)) SignIn(true);
+                    if(Row(1,"Sign in",191)) { LoginChoice(); }
+                    if(Row(2,SoloLabel,221)) Solo();
+                    if(Row(3,"Zombie Survival",251)) StartSurvival();
+                    if(Row(4,"Back",281)||Back) Title();
                     Hint("A   SELECT      B   BACK");
                     break;
+                case Page.LoginChoice: LoginPicker(); break;
                 case Page.Login: case Page.Chat:
                     if(controls.Pad) Keyboard();
                     else if(page==Page.Chat) ChatEntry();
@@ -88,7 +90,7 @@ namespace Tide {
                     Move(3);
                     if(Row(0,"Resume",117)||Back) Go(Page.Playing);
                     if(Row(1,"Settings",153)) { back=Page.Pause; Go(Page.Options); }
-                    if(Row(2,island!=null&&!profile.Temporary?"Save and quit":"Return to title",225)) Title();
+                    if(Row(2,island!=null&&!island.Survival&&!profile.Temporary?"Save and quit":"Return to title",225)) Title();
                     if(controls.Pad) Hint("START   RESUME");
                     break;
                 case Page.Options: Settings(); break;
@@ -150,7 +152,8 @@ namespace Tide {
                 else SignIn(false);
             }
         }
-        bool uppercase;
+        bool uppercase,symbols;
+        static readonly string Symbols="!@#$%^&*()_+-=[]{};:'\",.<>/?\\|~` 0123456789".PadRight(50);
         void Keyboard() {
             bool rename=page==Page.Rename,chat=page==Page.Chat||rename;
             Panel(rename?"Choose a name":chat?"Chat":field==0?"Email":"Password",chat?"A   TYPE     Y   CASE     X   DELETE     START   SEND":
@@ -160,7 +163,7 @@ namespace Tide {
             c.BoxAt(154,105,332,25,0x242424);
             c.Text(display.Substring(Mathf.Max(0,display.Length-26))+"_",161,111,2,0xffffff);
             if(Ready) selected=(selected+controls.Side+10*controls.Step+50)%50;
-            string letters=uppercase?Letters.ToUpperInvariant():Letters;
+            string letters=symbols?Symbols:uppercase?Letters.ToUpperInvariant():Letters;
             for(int i=0;i<50;i++) {
                 int x=160+(i%10)*32,y=140+(i/10)*26;
                 bool hover=new Rect(x,y,29,23).Contains(controls.Pointer);
@@ -168,10 +171,11 @@ namespace Tide {
                 c.BoxAt(x,y,29,23,selected==i?0xeeeeee:C.Panel);
                 c.Text(letters[i]==' '?"_":letters[i].ToString(),x+14,y+5,2,selected==i?0x222222:0xffffff,true);
             }
-            Hint(uppercase?"UPPERCASE     B   CANCEL":"LOWERCASE     B   CANCEL");
+            Hint((symbols?"SYMBOLS":uppercase?"UPPERCASE":"LOWERCASE")+"     RB   SYMBOLS     B   CANCEL");
             if(!Ready) return;
             if(controls.Cancel) { if(chat) Go(Page.Playing); else { password=user=""; Go(Page.Online); } return; }
-            if(Input.GetKeyDown(KeyCode.JoystickButton3)) uppercase=!uppercase;
+            if(Input.GetKeyDown(KeyCode.JoystickButton5)) symbols=!symbols;
+            if(Input.GetKeyDown(KeyCode.JoystickButton3)) { uppercase=!uppercase;symbols=false; }
             if(Input.GetKeyDown(KeyCode.JoystickButton0)) text+=letters[selected];
             foreach(char ch in Input.inputString) if(ch>=32 && ch<=126) text+=ch;
             if((Input.GetKeyDown(KeyCode.JoystickButton2)||Input.GetKeyDown(KeyCode.Backspace))&&text.Length!=0)
@@ -181,7 +185,7 @@ namespace Tide {
             if(text.Length>0 && (Input.GetKeyDown(KeyCode.JoystickButton7)||Input.GetKeyDown(KeyCode.Return))) {
                 if(rename) CheckName();
                 else if(chat) { remote.Chat(line); Go(Page.Playing); }
-                else if(field==0) field=1;
+                else if(field==0) {field=1;symbols=false;}
                 else SignIn(false);
             }
         }

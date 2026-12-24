@@ -28,7 +28,7 @@ namespace Tide {
             player=w.Me;
             rotation=pad.Rotation;
             cos=Mathf.Cos(rotation); sin=Mathf.Sin(rotation);
-            lamp=new Vector4(FocusX,focusY-10,1/(size*5.2f),1.05f);
+            lamp=new Vector4(FocusX,focusY-10,1/(size*3.2f),.065f);
             beacon=fire=Vector4.zero;
             Axes(player.X,player.Y,FocusX,focusY);
             c.Depth=1250;
@@ -75,6 +75,7 @@ namespace Tide {
                     Floor(a.X-.5f,a.Y-.5f,d.Select(a.Id,a.Stat[61],Time.time),1,.015f);
             }
             int groundOverlays=c.QuadCount;
+            if(enhanced) Sunlight(w,opt,mx,my,reach);
             float nearest=1000;
             foreach(Actor a in visible) {
                 Definition d=c.Catalog.Find(a.Type);
@@ -82,7 +83,7 @@ namespace Tide {
                 if(d!=null && (d.Ground || d.Cap.W>0 || d.Connected!=0)) continue;
                 if(a.Kind.Portal && a.Distance2(player.X,player.Y)<nearest) {
                     nearest=a.Distance2(player.X,player.Y);
-                    beacon=new Vector4(p.x,p.y-9,1/(size*4),1.14f);
+                    beacon=new Vector4(p.x,p.y-9,1/(size*2.7f),.05f);
                 }
                 if(opt.Values[13] || d==null || d.Tiles.Length==0 || c.Models.ContainsKey(a.Type)) continue;
                 float k=Mathf.Clamp(a.Stat[2]*.01f,.4f,2.2f)*size;
@@ -91,12 +92,6 @@ namespace Tide {
                 float span=Mathf.Max(.60f*size,k*Mathf.Clamp(d.Tiles[0].W/8f,.6f,2));
                 c.Soft(p.x,p.y-.7f,1.34f*span,.62f*span,146);
                 c.Soft(p.x,p.y-.36f*span,1.32f*span,1.38f*span,57);
-                if(enhanced) {
-                    float dx=(p.x-FocusX)*.08f;
-                    for(int j=1;j<=3;j++) {
-                        c.Soft(p.x+j*dx,p.y+k*.077f*j,k*(.62f-.066f*j),.17f*k,50-j*10);
-                    }
-                }
             }
             foreach(Actor gate in visible) if(gate.Type==0x712&&gate.Name.Length!=0) {
                 Vector2 p=Project(gate.X,gate.Y);
@@ -112,7 +107,7 @@ namespace Tide {
                 Vector2 p=Project(bolt.X,bolt.Y);
                 if(p.x<left-30 || p.x>right+30 || p.y< -30 || p.y>390) continue;
                 Definition d=c.Catalog.Projectile(bolt.Source,bolt.Index);
-                if(bolt.Local) fire=new Vector4(p.x,p.y,1/(size*2.8f),.92f);
+
                 if(d==null||d.Tiles.Length==0) {
                     c.BoxAt(p.x-2,p.y-2,5,5,bolt.Hostile?C.Coral:C.Gold);
                     continue;
@@ -123,11 +118,6 @@ namespace Tide {
                 float angle=bolt.Angle+rotation+d.Correction*.7853982f+spin;
                 float bw=f.W*scale,bh=f.H*scale;
                 c.Draw(f,p.x-bw*.5f,p.y-bh*.5f,bw,bh,0,false,0xffffff,255,false,angle);
-            }
-            if(w.RingTime>0) {
-                Vector2 p=Project(w.RingX,w.RingY);
-                for(int i=0;i<64;i++) c.BoxAt(p.x+Mathf.Cos(i*.098175f)*w.Radius*size,
-                    p.y+Mathf.Sin(i*.098175f)*w.Radius*size*PitchCos,3,3,0xff6648,Mathf.Min(255,(int)(w.RingTime*600)));
             }
             foreach(EventLabel label in w.Labels) {
                 Actor subject=label.Target;
@@ -149,7 +139,7 @@ namespace Tide {
                 c.Label(fame,goldX-31-c.Measure(fame,18,false),10,18,0xffffff,false);
                 c.Coin(false,goldX-26,10,16);
             }
-            if(w.Hurt>0 || player.Condition(8)) {
+            if(w.Hurt>0&&opt.Enabled(19) || player.Condition(8)) {
                 int alpha=player.Condition(8)?180:(int)(320*w.Hurt);
                 c.BoxAt(left,0,right-left,360,player.Condition(8)?0x000000:0xd31517,alpha);
             }
@@ -157,15 +147,60 @@ namespace Tide {
             if(w.Notice>0 && !opt.Values[9]) Messages(w,pad);
             if(MapHover && InventoryIndex<0 && (pad.Pad||!pad.OverPanel&&ChatTarget(w as Session,pad.Pointer)==null)) {
                 Vector2 p=new Vector2(FocusX,focusY)+new Vector2(pad.ScreenAim.x,pad.ScreenAim.y*PitchCos)*pad.Reach*size;
-                int arm=opt.Values[4]?6:3;
+                Vector2 origin=new Vector2(FocusX,focusY);
+                Vector2 dir=new Vector2(pad.ScreenAim.x,pad.ScreenAim.y*PitchCos).normalized;
+                if(opt.Values[20]) for(float along=20;along<(p-origin).magnitude-8;along+=9)
+                    Marker(origin+dir*along,1,0xffffa2);
+                if(pad.Pad) {
+                    float length=Mathf.Max(size*.74f,21);
+                    c.Pointer(origin+dir*(length+6),origin+dir*(length-5),6,0x081b2d);
+                    c.Pointer(origin+dir*(length+4),origin+dir*(length-4),4,0x51fff4);
+                    c.Soft(p.x,p.y,25,25,145);
+                }
+                int arm=opt.Values[4]?6:pad.Pad?5:3;
                 for(int j=-1;j<=1;j+=2) {
                     float x=p.x+j*(arm+2)-arm/2f, y=p.y+j*(arm+2)-arm/2f;
                     c.BoxAt(x-1,p.y-2,arm+2,4,0x111111); c.BoxAt(p.x-2,y-1,4,arm+2,0x111111);
-                    c.BoxAt(x,p.y-1,arm,2,0xffffff); c.BoxAt(p.x-1,y,2,arm,0xffffff);
+                    int ink=pad.Pad?0x51fff4:0xffffff;
+                    c.BoxAt(x,p.y-1,arm,2,ink); c.BoxAt(p.x-1,y,2,arm,ink);
                 }
             }
             if(left!=0) { c.BoxAt(0,0,left,360,0x080808); c.BoxAt(560,0,80,360,0x080808); }
+            if(opt.Values[17]&&player.Stat[3]>0) {
+                float y=focusY+(opt.Values[3]&&player.Life<player.Stat[0]?8:2);
+                c.BoxAt(FocusX-11,y,22,4,0x10162b);
+                c.BoxAt(FocusX-10,y+1,20*Mathf.Clamp01((float)player.Mana/player.Stat[3]),2,0x619aff);
+            }
+            if(opt.Values[18]) BagContents();
+            slotOptions=opt;
             Sidebar(w,pad);
+            Island coast=w as Island;
+            if(coast!=null&&coast.Survival) TravelGuide(coast);
+            if(w.Map=="Tutorial") Lesson(w,pad);
+        }
+        void Marker(Vector2 p,float r,int color) {
+            c.BoxAt(p.x-r-1,p.y-r-1,2*r+2,2*r+2,0x111111);
+            c.BoxAt(p.x-r,p.y-r,2*r,2*r,color);
+        }
+        void BagContents() {
+            foreach(Actor bag in visible) {
+                if(!bag.Kind.Bag||bag.Distance2(player.X,player.Y)>25) continue;
+                int count=0;
+                for(int i=8;i<16;i++) if(bag.Stat[i]>=0) count++;
+                if(count==0) continue;
+                Vector2 p=Project(bag.X,bag.Y);
+                int width=12*Mathf.Min(4,count)+2,height=count>4?26:14;
+                float x=Mathf.Clamp(p.x-width/2,left+2,right-width-2),y=p.y-24-height;
+                if(y<0) y=p.y+3;
+                if(x<FocusX+24&&x+width>FocusX-24&&y<focusY+20&&y+height>focusY-size-10)
+                    y=focusY-size-height-16;
+                c.BoxAt(x,y,width,height,0x14131a,215);
+                int at=0;
+                for(int i=8;i<16;i++) if(bag.Stat[i]>=0) {
+                    c.Icon(bag.Stat[i],x+2+at%4*12,y+2+at/4*12,10);
+                    at++;
+                }
+            }
         }
         void Caption(string text,float x,float y,int tint,int max) {
             c.Text(text,x,y,1,tint,true,max);
@@ -201,21 +236,18 @@ namespace Tide {
             if(f.W>tile.W) sx+=(flip?-1:1)*sw*.25f;
             float foot=p.y;
             int ground=w.Ground((int)a.X,(int)a.Y);
-            if(a.Kind.Player && f.H>2 && Submerged(ground)) {
+            if(!projecting && a.Kind.Player && f.H>2 && Submerged(ground)) {
                 // Atlas Y starts at the bottom of the sprite.
                 f.Y+=2; f.H-=2; sh=f.H*scale;
             }
             if(d.Connected!=0) { ConnectedWall(a,d,f); return; }
             if(d.Cap.W!=0) { Wall(a.X,a.Y,f,d.Cap,Mathf.Max(.4f,a.Stat[2]*.01f)); return; }
             int alpha=a.Condition(13)?94:255;
-            if(enhanced) {
-                int water=w.Ground((int)(a.X+.62f*sin),(int)(a.Y+.62f*cos));
-                if(water>=0 && types.Water[water]) c.Draw(f,sx,foot,sw,sh,3,flip,0x9dd4ff,112,true);
-            }
             c.Outline(f,sx,foot-sh,sw,sh,flip,a.Flash>0?0xff5959:0xffffff,alpha,4,a.Kind.Player&&a.Stat[59]!=-1);
             if(a.Kind.Player) {
                 c.Costume(f,sx,foot-sh,scale,flip,a==player?previewClothing:a.Stat[32],a==player?previewTrim:a.Stat[33],alpha);
             }
+            if(projecting) return;
             c.Depth=0;
             if(a.Stat[29]!=0) Conditions(a,p.x,foot-sh);
             if(opt.Values[3] && a.Life>0 && a.Life<a.Stat[0]) {

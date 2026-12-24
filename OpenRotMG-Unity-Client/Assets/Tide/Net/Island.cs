@@ -17,20 +17,21 @@ namespace Tide.Net {
         readonly Actor hero;
         int counter=10,bullet;
         float elapsed,fireDelay,cooldown,health,mana;
-        public Island(Types data,string saved="",int seed=0) {
+        public Island(Types data,string saved="",int seed=0,bool survival=false) {
+            Survival=survival;
             types=data; random=seed==0?new Random():new Random(seed);
             Self=1;
             hero=new Actor(Self,0x30e,types.Get(0x30e));
-            if(!Load(saved)) {
+            if(survival||!Load(saved)) {
                 int[] st=hero.Stat;
                 st[0]=hero.Life=st[3]=hero.Mana=100;
                 st[7]=1; st[5]=50; st[20]=st[26]=st[27]=12; st[22]=10; st[28]=15;
                 st[8]=0xa97; st[9]=0xa2e; st[12]=0xa22;
-                Travel(Realm);
+                if(survival) AshCoast(); else Travel(Realm);
             } else Travel(Nexus);
         }
         public string Save() {
-            if(Ended) return "";
+            if(Ended||Survival) return "";
             string s="2,"+Score+","+Kills+","+hero.Stat[7]+","+hero.Stat[6]+","+hero.Stat[57];
             for(int i=8;i<20;i++) s+=","+hero.Stat[i];
             return s;
@@ -42,7 +43,7 @@ namespace Tide.Net {
             int[] v=new int[18];
             for(int i=1;i<v.Length;i++) if(!Int32.TryParse(fields[i],NumberStyles.Integer,CultureInfo.InvariantCulture,out v[i])) return false;
             if(v[3]<1||v[3]>20||v[4]<0||v[4]>1000000||v[1]<0||v[2]<0) return false;
-            for(int i=6;i<18;i++) if(v[i]!=-1 && types.Get(v[i]).Slot==0) return false;
+            for(int i=6;i<18;i++) if(v[i]!=-1 && (v[i]==Compass||types.Get(v[i]).Slot==0)) return false;
             Score=v[1]; Kills=v[2]; hero.Stat[7]=v[3]; hero.Stat[6]=v[4]; hero.Stat[57]=v[5]; Won=v[5]>0;
             for(int i=6;i<18;i++) hero.Stat[i+2]=v[i];
             return true;
@@ -56,6 +57,7 @@ namespace Tide.Net {
             if(s[21]>=3) s[27]++;
             if(s[21]==4) s[3]+=10;
             int ring=s[11];
+            if(Survival&&ring==Compass) { s[22]+=5;s[27]+=3; }
             if(ring==0xa24||ring==0xa25||ring==0xa26||ring==0xa4d) s[ring==0xa4d?28:20+ring-0xa24]+=3;
             hero.Life=Math.Min(hero.Life,s[0]); hero.Mana=Math.Min(hero.Mana,s[3]);
         }
@@ -72,7 +74,7 @@ namespace Tide.Net {
         }
         void Travel(int target) {
             Area=target; Actors.Clear(); Actors.Add(Self,hero);
-            Quest=-1; Hurt=RingTime=0; dead.Clear(); Tiles.Clear(); Messages.Clear();
+            Quest=-1; Hurt=0; dead.Clear(); Tiles.Clear(); Messages.Clear();
             walls.Clear();ChatLog.Clear();Impacts.Clear();Scroll=0;
             Labels.Clear(); Bolts.Clear(); blocked.Clear(); cover.Clear();
             fireDelay=0; hero.Attack=hero.Walk=0; hero.FaceX=0; hero.FaceY=1;
@@ -140,11 +142,12 @@ namespace Tide.Net {
                  types.Speed[tile]>0 && !blocked.Contains(Cell((int)x,(int)y)) && ClearOfWalls(x,y);
         }
         public override void Enter() {
+            if(Survival) return;
             var door=Near(true);
             if(door!=null) Travel(door.Type);
             else Say("Move closer to a portal");
         }
-        public override void Home() { if(Area!=Nexus && !Ended) Travel(Nexus); }
+        public override void Home() { if(!Survival&&Area!=Nexus && !Ended) Travel(Nexus); }
         bool Fits(Actor a,int s,int item) {
             if(a==null||s<0||s>=(a==hero?12:8)||a!=hero&&a!=Near(false)) return false;
             return item<0||a!=hero||s>=4||EquipmentSlot(types.Get(item))==s;

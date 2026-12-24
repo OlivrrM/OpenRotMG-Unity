@@ -284,7 +284,7 @@ class Checks {
         Types types=new Types(File.ReadAllBytes("OpenRotMG-Unity-Client/Assets/Tide/Resources/Types.bytes"));
         ChatAndGold(types);
         FameChecks(types);
-        SoloChecks(types);
+        SoloChecks(types); ExpeditionChecks(types);
         MotionAndTeleport(types);
         FieldChecks(types);
         CombatEffects(types);
@@ -396,6 +396,41 @@ class Checks {
         Check(game.Deal==null&&game.Message=="Done","end trade");
         game.Drop(4,-1);
         Check(sent.Count==before+2,"stale drop ignored");
+    }
+    static void ExpeditionChecks(Types types) {
+        byte[] key=new byte[64];
+        new System.Security.Cryptography.RNGCryptoServiceProvider().GetBytes(key);
+        string id,pass;
+        string encrypted=LoginEnvelope.Protect(key,"test@example.invalid","synthetic input");
+        Check(LoginEnvelope.Open(key,encrypted,out id,out pass)&&pass=="synthetic input"&&id=="test@example.invalid","restore both login fields");
+        Check(encrypted!=LoginEnvelope.Protect(key,id,pass),"fresh IV");
+        byte[] modified=Convert.FromBase64String(encrypted); modified[19]^=1;
+        Check(!LoginEnvelope.Open(key,Convert.ToBase64String(modified),out id,out pass)&&id==""&&pass=="","modified login rejected");
+        Check(!LoginEnvelope.Open(new byte[64],encrypted,out id,out pass),"wrong installation rejected");
+        var fx=new Session(types,0,delegate(Packet unused){});
+        fx.Accept(new Writer().Real(7).Real(8).Real(3).End(68));
+        Check(fx.SpellPixels.Count==10&&fx.SpellPixels[0].VX==15,"radial AOE particle speed and count");
+        fx.Fade(.21f);Check(fx.SpellPixels.Count==0,"AOE lifetime");
+        for(int seed=1;seed<=12;seed++) {
+            Island coast=new Island(types,"",seed,true);
+            coast.Home();coast.Enter();
+            Check(coast.Map=="Ash Coast"&&coast.Save()==""&&!coast.Seen(1,1),"no Nexus or persistence");
+            var bag=coast.Near(false);
+            Check(bag!=null&&bag.Stat[8]==Island.Compass&&types.Get(0xe42).Enemy&&types.Get(0xe43).Enemy,"salvage and undead");
+            coast.Swap(bag,0,coast.Me,3);
+            Check(coast.Me.Stat[11]==Island.Compass&&coast.Me.Stat[22]==15,"compass equipment");
+            for(int i=0;i<8;i++) {
+                int target=coast.CompassGoal;
+                coast.Me.Place((target&65535)+.5f,(target>>16)+.5f);
+                coast.Step(.016f,0,0);
+                Check(coast.Camps==i+1&&!coast.Ended,"distinct camps");
+            }
+            coast.Me.Place(44.5f,44.5f);coast.Step(.016f,0,0);
+            Check(coast.Ended&&coast.Won,"return to fountain");
+        }
+        var siege=new Island(types,"",200,true);
+        for(int i=0;i<3600&&!siege.Ended;i++) siege.Step(1f/60,0,0);
+        Check(siege.Wave>0&&siege.Ended&&!siege.Won,"horde attacks an idle player");
     }
     static void SoloChecks(Types types) {
         Island solo=new Island(types,"",3107);

@@ -20,11 +20,11 @@ namespace Tide.Net {
             if(index==1 && item>=0) {
                 Kind k=types.Get(item);
                 if(cooldown>0) return;
-                if(hero.Mana<k.Cost) { Cue(-1,5);Label(hero,"Not enough MP",0x85cbff); return; }
+                if(hero.Mana<k.Cost) { Cue(-1,5); return; }
                 hero.Mana-=k.Cost; cooldown=Math.Max(.2f,k.Cooldown);
                 for(int i=0;i<20;i++) Launch(Self,bullet++,x,y,Tau*i/20,types.Shot(item,0),false,true,item);
                 hero.Aim((float)Math.Atan2(y-hero.Y,x-hero.X));
-                RingX=x; RingY=y; RingTime=.22f; Radius=1;
+
             } else if(item==0xa22 || item==0xa23) {
                 int i=item==0xa22?1:4;
                 int gain=Math.Min(100,hero.Stat[i-1]-hero.Stat[i]);
@@ -46,6 +46,14 @@ namespace Tide.Net {
             } else Label(hero,"+"+gain+" XP",0x8bf451);
             Actors.Remove(a.Id);
             int x=(int)a.X,y=(int)a.Y;
+            if(Survival) {
+                if(random.Next(7)==0&&Actors.Count<670) {
+                    Actor cache=Add(0x500,x,y,"Supplies");
+                    cache.Stat[8]=random.Next(2)==0?0xa22:0xa23;
+                    Cue(-1,4);
+                }
+                return;
+            }
             if(king||admiral||Kills==1||random.Next(3)==0) {
                 Actor bag=Add(0x500,x,y,"Loot bag");
                 Cue(-1,4);
@@ -75,6 +83,7 @@ namespace Tide.Net {
         }
         void Enemy(Actor a,float dt) {
             float d=(float)Math.Sqrt(a.Distance2(hero.X,hero.Y));
+            if(Survival) { Chase(a,dt,d); return; }
             bool king=a.Type==King,melee=a.Type<=0x601;
             if(d>(king?10:8)) return;
             float angle=(float)Math.Atan2(hero.Y-a.Y,hero.X-a.X);
@@ -113,6 +122,7 @@ namespace Tide.Net {
             int tile=Ground((int)hero.X,(int)hero.Y);
             float dist=dt*(4+5.6f*hero.Stat[22]/75)*(tile>=0?types.Speed[tile]:1);
             Move(hero,dx*dist,dy*dist);
+            if(Survival) { Explore(); if(Ended) return; }
             foreach(Actor a in Actors.Values) if(a.Kind.Enemy) Enemy(a,dt);
             for(int i=Bolts.Count-1;i>=0&&!Ended;i--) {
                 Bolt b=Bolts[i]; float ox=b.X,oy=b.Y; b.Advance(dt);

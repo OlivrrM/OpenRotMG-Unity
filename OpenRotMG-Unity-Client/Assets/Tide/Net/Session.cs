@@ -131,7 +131,7 @@ namespace Tide.Net {
                     if(Actors.TryGetValue(id,out moved)) moved.Place(gx,gy);
                     send(new Writer().Int(Clock).End(14)); break;
                 case 68:
-                    RingX=r.Real(); RingY=r.Real(); Radius=r.Real(); RingTime=.45f;
+                    AreaImpact(r.Real(),r.Real(),r.Real());
                     if(Me!=null) send(new Writer().Int(Clock).Real(Me.X).Real(Me.Y).End(59));
                     return;
                 case 34: Quest=r.Int(); return;
@@ -324,7 +324,7 @@ namespace Tide.Net {
             var k=types.Get(item);
             if(index==1) {
                 if(Me.Condition(2)||Me.Condition(7)||Clock<nextAbility) return;
-                if(Me.Mana<k.Cost) { Cue(-1,5);Label(Me,"Not enough MP",0x85cbff); return; }
+                if(Me.Mana<k.Cost) { Cue(-1,5); return; }
                 if(x<0||y<0||x>=Width||y>=Height) { Cue(-1,9);return; }
                 nextAbility=Clock+(int)(1000*k.Cooldown);
             }

@@ -1,10 +1,10 @@
 using UnityEngine;
 namespace Tide {
     public sealed partial class Harbour {
-        static readonly string[] tabs={"Controls","Hot Keys","Chat","Graphics","Sound"};
+        static readonly string[] tabs={"Controls","Hot Keys","Chat","Graphics","Sound","QoL"};
         // Positive entries are rebindable keys. Negative entries refer to the option array.
         static readonly int[][] rows={
-            new int[]{0,1,2,3,-9,4,5,6,7,8,9,26,27,24,33},
+            new int[]{0,1,2,3,-9,4,5,6,7,8,9,26,24,33},
 #if UNITY_XBOX360 && !UNITY_EDITOR
             new int[]{12,13,14,15,16,17,18,19,21,22,10,11},
 #else
@@ -12,16 +12,17 @@ namespace Tide {
 #endif
             new int[]{20,-10,28,29,30,31,32,-15},
 #if UNITY_XBOX360 && !UNITY_EDITOR
-            new int[]{-1,-2,-4,-5,-14,-16},
+            new int[]{-1,-14,-16},
 #else
-            new int[]{-98,-1,-2,-4,-5,-14,-16},
+            new int[]{-98,-1,-14,-16},
 #endif
-            new int[]{-12,-8,-11}
+            new int[]{-12,-8,-11},
+            new int[]{-2,-4,-5,-17,-18,-19,-20,-21,-22,-6,-7}
         };
         static readonly string[] gamepad={"Left stick","Right stick","RT","","LB","RB","RS click","LT","X","A","Y","LS click",
-            "Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Back","D-pad right","D-pad left","Keyboard","RB + RS","","Settings","Start"};
+            "Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Back","D-pad right","D-pad left","Keyboard","RB + RS","","Settings",""};
         static readonly int[][] padRows={
-            new int[]{0,1,2,7,4,5,6,-9,8,9,10,11,27,24,-6,-7},
+            new int[]{0,1,2,7,4,5,6,-9,8,9,10,11,24},
             new int[]{12,13,14,15,16,17,18,19,21,22,-97,-96},
             new int[]{20,-10,-15}
         };
@@ -35,7 +36,8 @@ namespace Tide {
             if(controls.Pad) editing=-1;
             if(world!=null) {
                 c.BoxAt(0,0,640,360,0x2b2b2b,210);
-                if(!c.Graphic(4,0,504)) c.RectAt(0,520,800,52,0x545454);
+                float extension=c.Wide?80/.6f:0;
+                if(!c.Graphic(4,-extension,504,800+2*extension)) c.RectAt(-extension,520,800+2*extension,52,0x545454);
             }
             c.Label("Options",400,18,36,0xffffff,true,true);
             bool capture=editing>=0;
@@ -49,18 +51,19 @@ namespace Tide {
             if(Ready&&!capture) {
                 int step=Input.GetKeyDown(KeyCode.JoystickButton4)?-1:Input.GetKeyDown(KeyCode.JoystickButton5)?1:
                     Input.GetKeyDown(KeyCode.Tab)?1:controls.Side;
-                if(step!=0) { optionsTab=(optionsTab+step+5)%5; selected=0; keyboardFocus=true; }
+                if(step!=0) { optionsTab=(optionsTab+step+tabs.Length)%tabs.Length; selected=0; keyboardFocus=true; }
             }
-            for(int n=0;n<5;n++) {
-                int x=80+n*160;
-                bool hover=Hover(x-70,65,140,40);
+            for(int n=0;n<tabs.Length;n++) {
+                int x=(2*n+1)*400/tabs.Length;
+                bool hover=Hover(x-65,65,130,40);
                 if(Ready&&!capture&&controls.Click&&hover) { optionsTab=n; selected=0; }
                 c.Label(controls.Pad&&n==0?"Controller":tabs[n],x,71,22,n==optionsTab?0xffffff:hover?Amber:Silver,true,true);
                 if(n==optionsTab) c.RectAt(x-56,99,112,2,0xffffff);
             }
             int[] entries=controls.Pad&&optionsTab<3?padRows[optionsTab]:rows[optionsTab];int count=entries.Length;
-            if(selected>=count+3) selected=0;
-            if(!capture) Move(count+3);
+            bool tutorial=remote!=null&&remote.Map=="Nexus";
+            if(selected>=count+(tutorial?4:3)) selected=0;
+            if(!capture) Move(count+(tutorial?4:3));
             string tip="";
             for(int i=0;i<count;i++) {
                 int x=i%2==0?20:415,y=122+i/2*44,key=entries[i],index=-key-1;
@@ -68,7 +71,7 @@ namespace Tide {
                 bool help=key==-97||key==-96,display=key==-98,isKey=key>=0,on=selected==i;
                 string name=help?(key==-97?"Players":"Teleport"):display?"Fullscreen Mode":isKey?controls.KeyNames[key]:options.Names[index];
                 string val=help?(key==-97?"D-pad up":"D-pad down"):display?(Screen.fullScreen?"On":"Off"):isKey?(controls.Pad?gamepad[key]:KeyName(controls.Keys[key])):
-                    ((options.Values[index]^(index>=7))?"On":"Off");
+                    (options.Enabled(index)?"On":"Off");
                 if(controls.Pad&&key>=0&&key<3) {
                     name=key==0?"Move":key==1?"Aim":"Fire";
                     if(key<2&&options.Values[6]) val=gamepad[1-key];
@@ -97,7 +100,10 @@ namespace Tide {
                 controls.Centered=true;options.ZoomSteps=0;
                 for(int i=0;i<options.Values.Length;i++) if(options.Values[i]!=(i==8&&!controls.Pad)) options.Toggle(i);
             }
-            if(Link(count+2,"back to home",690)) Title();
+            if(Link(count+2,"back to home",690)) { Title();return; }
+            if(tutorial&&Link(count+3,"tutorial",400,18,575)) {
+                remote.Chat("/tutorial"); Go(Page.Playing);
+            }
         }
     }
 }

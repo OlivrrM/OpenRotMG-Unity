@@ -25,7 +25,7 @@ namespace Tide {
                 if(move!=0) { selected=(selected+move+7)%7; keyboardFocus=true; }
             }
             if(Link(0,"play",400,36,520,true)) { if(offline) Solo(); else Go(Page.Online); return; }
-            if(Link(1,"account",496)) { user=password="";field=0;Go(Page.Login);return; }
+            if(Link(1,"account",496)) { LoginChoice();return; }
             if(Link(2,"legends",588)) { Go(Page.Legends);return; }
             if(Link(3,"quit",669)||Back) { Go(Page.Quit);return; }
             if(Link(4,"options",126)) { back=Page.Title;optionsTab=0;Go(Page.Options);return; }
@@ -163,13 +163,13 @@ namespace Tide {
                 c.Label("-",737,6,18,Silver,false);
                 c.Label("log in",749,6,18,login?Amber:0xffffff,true,false,46);
                 if(Ready&&controls.Click&&register) { Notify("Register at openrotmg.org, then log in here."); return false; }
-                if(Ready&&controls.Click&&login) { user=password="";field=0;Go(Page.Login);return false; }
+                if(Ready&&controls.Click&&login) { LoginChoice();return false; }
             } else {
                 string logged="logged in as "+user+" -";
                 c.Label(logged,728-Mathf.Min(570,c.Measure(logged,18,false)),6,18,Silver,false,false,570);
                 bool logout=Hover(730,1,70,26);
                 c.Label("log out",765,6,18,logout?Amber:0xffffff,true,true,63);
-                if(Ready&&controls.Click&&logout) { Title();return false; }
+                if(Ready&&controls.Click&&logout) { if(!review&&!profile.Forget()) { Notify("Could not remove saved login.");return false; } Title();return false; }
             }
             if(roster) c.Label(account.Name,400,30,22,Silver,true,true,300);
             string credits=account.Credits.ToString(),fame=account.Fame.ToString();

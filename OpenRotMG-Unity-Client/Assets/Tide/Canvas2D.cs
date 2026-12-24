@@ -34,17 +34,25 @@ namespace Tide {
             if(pack==null) Packs();
             else { Catalog.Load(atlas,pack); Resources.UnloadAsset(pack); }
             if(ui!=null) { LoadScreen(ui); Resources.UnloadAsset(ui); }
-            atlas.Apply(false,true);
+            // An eight-pixel bronze compass with a north-east ember and a turquoise dial.
+            string[] dial={"...44...","..43345.",".4311554","43115514","43152114",".452214.","..4334..","...44..."};
+            int[] swatch={0,0x153447,0x39c4b5,0xf6b34a,0x874626,0xffec81};
+            for(int y=0;y<8;y++) for(int x=0;x<8;x++)
+                if(dial[y][x]!='.') Paint(119,x,y,swatch[dial[y][x]-'0']);
+            Catalog.CompassArt(new Frame { X=19*Step+2,Y=4*Step+10,W=8,H=8 });
             mat=new Material(Resources.Load<Shader>("Tide")); mat.mainTexture=atlas;
-            int[] indices=new int[MaxQuads*6];
-            for(int j=0;j<MaxQuads;j++) {
-                int k=j*6,b=j*4;
-                indices[k]=b; indices[k+1]=b+1; indices[k+2]=b+2;
-                indices[k+3]=b; indices[k+4]=b+2; indices[k+5]=b+3;
-            }
-            mesh.MarkDynamic(); mesh.vertices=vertices; mesh.triangles=indices;
+            BakeSurfaces();
+            atlas.Apply(false,true);
+            groundPass=new Material(mat);groundPass.EnableKeyword("TIDE_FLOOR");groundPass.renderQueue=2998;
+            castPass=new Material(mat);castPass.EnableKeyword("TIDE_CAST");castPass.renderQueue=2999;
+            // Unity 5 material copies omit uniforms outside the Properties block.
+            groundPass.SetTexture("_Surface",materialAtlas);
+            groundPass.SetFloat("_MaterialScale",atlas.height/(float)materialAtlas.height);
+            groundPass.SetTexture("_Terrain",waterMask);castPass.SetTexture("_Terrain",waterMask);
+            groundPass.SetTexture("_Ripples",ripples);castPass.SetTexture("_Ripples",ripples);
+            mesh.MarkDynamic(); mesh.vertices=vertices; mesh.subMeshCount=3;
             root.AddComponent<MeshFilter>().sharedMesh=mesh;
-            root.AddComponent<MeshRenderer>().sharedMaterial=mat;
+            root.AddComponent<MeshRenderer>().sharedMaterials=new Material[]{groundPass,castPass,mat};
         }
         void Packs() {
             TextAsset manifest=Resources.Load<TextAsset>("ArtPack");
@@ -65,16 +73,42 @@ namespace Tide {
             }
         }
         public int ArtFor(int type,int fallback) { int code; return replacements.TryGetValue(type,out code)?code:fallback; }
+        readonly Material groundPass,castPass;
+        readonly int[][] ranges=new int[3][];
+        int groundEnd,effectsEnd;
+        public void StartProjection() { groundEnd=count; }
+        public void EndProjection() { effectsEnd=count; }
+        void Batch(int group,int start,int end) {
+            int length=(end-start)/4*6;
+            int[] indices=ranges[group];
+            if(indices==null||indices.Length<length)
+                ranges[group]=indices=new int[Mathf.Max(6,Mathf.NextPowerOfTwo(length/6)*6)];
+            for(int b=start,k=0;b<end;b+=4,k+=6) {
+                indices[k]=b; indices[k+1]=b+1; indices[k+2]=b+2;
+                indices[k+3]=b; indices[k+4]=b+2; indices[k+5]=b+3;
+            }
+            System.Array.Clear(indices,length,indices.Length-length);
+            mesh.SetTriangles(indices,group,false);
+        }
         public void Finish(bool lit,Vector4 lamp,Vector4 beacon,Vector4 fire) {
             mat.SetFloat("_StageEdge",Wide?0:80);
+            if(groundEnd!=0) {
+                groundPass.SetFloat("_StageEdge",Wide?0:80);castPass.SetFloat("_StageEdge",Wide?0:80);
+                groundPass.SetFloat("_Lit",1);groundPass.SetVector("_Lamp",lamp);
+                groundPass.SetVector("_Beacon",beacon);groundPass.SetVector("_Fire",fire);
+            }
             for(int i=count;i<last;i++) vertices[i]=Vector3.zero;
             mesh.vertices=vertices; mesh.uv=uv; mesh.uv2=modes; mesh.uv3=origins; mesh.uv4=spans; mesh.colors32=colors;
+            Batch(0,0,groundEnd);Batch(1,groundEnd,effectsEnd);Batch(2,effectsEnd,count);
+            groundEnd=effectsEnd=0;
             mesh.bounds=new Bounds(new Vector3(320,180,600),new Vector3(700,400,1500));
             mat.SetFloat("_Lit",lit?1:0); mat.SetVector("_Lamp",lamp);
             mat.SetVector("_Beacon",beacon); mat.SetVector("_Fire",fire);
             last=count; count=0;
         }
         public void Dispose() {
+            Object.Destroy(groundPass);Object.Destroy(castPass);
+            Object.Destroy(materialAtlas); Object.Destroy(waterMask); Object.Destroy(ripples);
             if(radar!=null) Object.Destroy(radar);
             Object.Destroy(mesh); Object.Destroy(mat); Object.Destroy(atlas);
         }

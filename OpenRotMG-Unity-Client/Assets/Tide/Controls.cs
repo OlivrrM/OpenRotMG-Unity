@@ -5,11 +5,11 @@ namespace Tide {
         public readonly string[] KeyNames={"Move Up","Move Left","Move Down","Move Right","Rotate Left","Rotate Right","Reset Camera","Use Ability",
             "Escape to Nexus","Interact","Inventory","Health Potion","Slot 1","Slot 2","Slot 3","Slot 4","Slot 5","Slot 6","Slot 7","Slot 8","Chat",
             "Mini-Map Zoom In","Mini-Map Zoom Out","Toggle Fullscreen Mode","Toggle Centering of Player","Mana Potion",
-            "Toggle Autofire","Options","Chat Command","Tell","Guild Chat","Scroll Chat Up","Scroll Chat Down","Toggle Performance Stats","Camera Zoom In","Camera Zoom Out"};
+            "Toggle Autofire","","Chat Command","Tell","Guild Chat","Scroll Chat Up","Scroll Chat Down","Toggle Performance Stats","Camera Zoom In","Camera Zoom Out"};
         static readonly KeyCode[] defaults={KeyCode.W,KeyCode.A,KeyCode.S,KeyCode.D,KeyCode.Q,KeyCode.E,KeyCode.R,KeyCode.Space,
             KeyCode.Insert,KeyCode.Alpha0,KeyCode.None,KeyCode.None,KeyCode.Alpha1,KeyCode.Alpha2,KeyCode.Alpha3,KeyCode.Alpha4,
             KeyCode.Alpha5,KeyCode.Alpha6,KeyCode.Alpha7,KeyCode.Alpha8,KeyCode.Return,KeyCode.Equals,KeyCode.Minus,KeyCode.F11,
-            KeyCode.None,KeyCode.None,KeyCode.I,KeyCode.O,KeyCode.Slash,KeyCode.Tab,KeyCode.G,KeyCode.PageUp,KeyCode.PageDown,KeyCode.F3,KeyCode.RightBracket,KeyCode.LeftBracket};
+            KeyCode.None,KeyCode.None,KeyCode.I,KeyCode.None,KeyCode.Slash,KeyCode.Tab,KeyCode.G,KeyCode.PageUp,KeyCode.PageDown,KeyCode.F3,KeyCode.RightBracket,KeyCode.LeftBracket};
         public readonly KeyCode[] Keys=(KeyCode[])defaults.Clone();
         public Controls() {
 #if !UNITY_XBOX360 || UNITY_EDITOR
@@ -17,6 +17,7 @@ namespace Tide {
                 int version=PlayerPrefs.GetInt("Tide.Key.Version",0);
                 for(int i=0;i<Keys.Length;i++) {
                     KeyCode value=(KeyCode)PlayerPrefs.GetInt("Tide.Key."+i,(int)defaults[i]);
+                    if(i==27||value==KeyCode.Escape) value=KeyCode.None;
                     if(version==0 &&
                         (i==6&&value==KeyCode.Z||i==8&&value==KeyCode.R||i==9&&value==KeyCode.F||
                         i==10&&value==KeyCode.Tab||i==11&&value==KeyCode.H)) value=defaults[i];
@@ -29,6 +30,7 @@ namespace Tide {
 #endif
         }
         public void Bind(int index,KeyCode key,bool persist=true) {
+            if(index==27||key==KeyCode.Escape) return;
             if(index<0) System.Array.Copy(defaults,Keys,Keys.Length);
             else {
                 if(key!=KeyCode.None) for(int i=0;i<Keys.Length;i++)
@@ -161,7 +163,7 @@ namespace Tide {
             trigger=lt;
             Ok=Down(0)||Key(KeyCode.Return)||Key(KeyCode.KeypadEnter);
             Cancel=Down(1)||Key(KeyCode.Escape);
-            Pause=Down(7)||Key(KeyCode.Escape)||(playing&&Press(27));
+            Pause=Down(7)||Key(KeyCode.Escape);
             Interact=Down(0)||Key(Keys[9]);
             Quick=Down(8)||Key(Keys[11]);
             QuickSlot=-1;
@@ -182,7 +184,8 @@ namespace Tide {
     }
 
     public sealed class Options {
-        public readonly string[] Names={"Enhanced Graphics","Wide View","","Health Bars","Large Reticle","Stick Fires","Swap Sticks","Play Sound Effects","Allow Camera Rotation","Show Chat","Play Weapon Sounds","Play Music","","Draw Shadows","Text Bubbles","Show Quest Portraits"};
+        public readonly string[] Names={"Enhanced Graphics","Wide View","","Health Bars","Large Reticle","Stick Fires","Swap Sticks","Play Sound Effects","Allow Camera Rotation","Show Chat","Play Weapon Sounds","Play Music","","Draw Shadows","Text Bubbles","Show Quest Portraits",
+            "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts"};
         public readonly string[] Help={
             "Dynamic light, shadows and water reflections",
             "See more of the surrounding terrain",
@@ -195,9 +198,13 @@ namespace Tide {
             "Use Q and E or the bumpers to rotate the camera",
             "Show messages on the playfield",
             "Play a sound when firing a weapon","Play the original theme","",
-            "Draw shadows beneath objects and characters","Show speech above characters","Show the quest target at the edge of the screen"
+            "Draw shadows beneath objects and characters","Show speech above characters","Show the quest target at the edge of the screen",
+            "Mark equipment icons with their tier or UT", "Show mana beneath your character",
+            "Preview known contents of nearby loot bags","Flash red briefly when you take damage",
+            "Trace a dotted line to your target","Show health and mana potions remaining in your backpack"
         };
-        public const int Count=16;
+        public const int Count=22;
+        public bool Enabled(int i) { return Values[i]^(i>=7&&i<=15||i==19); }
         public readonly bool[] Values=new bool[Count];
         public int ZoomSteps;
         public float Scale { get { return Mathf.Clamp((Values[1]?20:30)+5*ZoomSteps,20,50); } }

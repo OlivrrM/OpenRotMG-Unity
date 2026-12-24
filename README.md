@@ -1,8 +1,24 @@
 # OpenRotMG-Unity
 
-An independent Unity 5.4.1f1 client for [OpenRotMG](https://openrotmg.org/). [Download the Windows and Xbox 360 preview](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.2.1-preview). Online character death is permanent. Use a guest for initial tests and leave valuable characters in the regular client until the multiplayer paths have been checked on your hardware.
+An independent Unity 5.4.1f1 client for [OpenRotMG](https://openrotmg.org/). [Download the Windows and Xbox 360 preview](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.3.0-preview). Online character death is permanent. Use a guest for initial tests and leave valuable characters in the regular client until the multiplayer paths have been checked on your hardware.
 
-## Version 0.2.1 preview
+## Version 0.3.0 preview
+
+[Survival](https://github.com/OlivrrM/OpenRotMG-Unity/blob/v0.3.0-preview/Docs/Survival.png) · [QoL settings](https://github.com/OlivrrM/OpenRotMG-Unity/blob/v0.3.0-preview/Docs/Quality.png) · [Water and walls](https://github.com/OlivrrM/OpenRotMG-Unity/blob/v0.3.0-preview/Docs/Rotated.png) · [Lava](https://github.com/OlivrrM/OpenRotMG-Unity/blob/v0.3.0-preview/Docs/Embers.png)
+
+Choose **Play → Zombie Survival** for a fresh Ash Coast expedition on either platform. Take the Cinder Compass from the starting bag and equip it in the ring slot. Its amber needle points toward the nearest unsearched camp. Get close to each cache to mark it on your route, scavenge weapons, spells and potions, then return to the central fountain after visiting eight camps. Hordes grow stronger over time. The run ends on extraction, death or leaving the game. There is no Nexus or shared progress. If Play goes straight to a local server, choose Servers → OpenRotMG to restore the Play menu.
+
+From the Nexus, open **Options → tutorial**. The client requests a private tutorial through `/tutorial` and highlights the minimap, HP, equipment, ring, ability and exit as you reach the corresponding signs and objects. Online availability depends on server support. Windows singleplayer includes the supplied tutorial map. The controller has a cyan directional marker near the player. **Options → QoL** can add a line to the reticle. Empty equipment slots show silhouettes for the current class. Area attacks send a brief burst of particles outward, and low mana only plays the audio cue.
+
+### Remembering your login
+
+Choose **Sign in and remember me** on a private system. The game stores both the account identifier and password after a successful online roster request. **Use saved login** signs in without retyping either value. **Sign in once** keeps the existing saved entry. Use **Forget saved login** to remove it. The explicit roster logout also clears it. Returning to the title leaves the saved entry available.
+
+* Windows uses a local generic credential under your [Windows account](https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw). Software running as that user can read it.
+* On Xbox 360, sign in on controller one and select storage. Before copying the extracted release from Windows, run `./PrepareLogin.ps1` from PowerShell in the directory containing `Xbox360.xex`. This creates a private random 64-byte `OpenRotMG.localkey`. Keep it beside the XEX and carry it forward when updating. Setup leaves any existing key untouched. Sign-in remains available without a key, with remembering disabled.
+* The console player save contains an AES-CBC encrypted login with HMAC-SHA256 authentication. The installation file holds the separate encryption and authentication keys. Anyone with both the save and key could recover the login. Never upload or share a prepared game folder. If the key is lost, forget the old entry and sign in again with a newly prepared installation. Wait for saving to finish before exiting.
+
+### Earlier changes
 
 Click a player's name in chat to open their action menu beside the message. Choose **Teleport** to travel. The target must still be in your world. The menu displays the current cooldown or restriction when teleporting is unavailable. WASD movement stays active while you choose an action.
 
@@ -26,13 +42,13 @@ The scrolling title map now blends adjacent terrain and draws trees in depth ord
 
 **Xbox 360** — Extract the Xbox archive into its own directory on your test hardware. Keep `Xbox360.xex` and the complete `Media` directory together. Sign in on controller one before launching the XEX. Choose a storage device if prompted. Wait for SAVING to disappear before quitting. A temporary-session warning means the game cannot retain a guest key, settings or an offline character across launches. The local test title ID is `4C54D7A9`. Its global uniqueness is unconfirmed. Check it against your installed titles before using storage. The package has been compiled locally and has yet to run on console hardware.
 
-**Online play** — Choose play, then Play as guest or Sign in. Select account on the title screen to open the sign-in dialog directly. Choose a character, or choose New character and an unlocked class. A new account starts with Wizard. Move up from the Nexus spawn to find realm portals. Stand on a portal and use the enter control. Escape to the Nexus before losing all HP. Menus do not pause the online world. The client uses the official HTTPS roster endpoint and the game host returned by OpenRotMG over TCP port 2050. Guest access is device specific. Account passwords are not saved.
+**Online play** — Choose play, then Play as guest or Sign in. Select account on the title screen to open the sign-in dialog directly. Choose a character, or choose New character and an unlocked class. A new account starts with Wizard. Move up from the Nexus spawn to find realm portals. Stand on a portal and use the enter control. Escape to the Nexus before losing all HP. Menus do not pause the online world. The client uses the official HTTPS roster endpoint and the game host returned by OpenRotMG over TCP port 2050. Guest access is device specific. Remembering account credentials is opt-in.
 
 **Windows singleplayer** — Choose Play → Singleplayer or select Singleplayer under Servers and then Play. The included 64-bit OpenRotMG server starts on this PC and listens only on loopback. Allow time for the world to initialize. Choose New Character → Wizard, then walk north from the Nexus through the center aisle to a Realm entrance. Press 0 or click Enter to travel. You can return to the Nexus with Insert or controller X. Death is permanent for the local character. The local world keeps running while you use menus. Back to home closes the connection and stops the server.
 
 The local database and offline guest identity are in `%USERPROFILE%\AppData\LocalLow\OpenRotMG-Unity\OpenRotMG-Unity\Singleplayer`. Back up that whole folder with the game closed. Online and offline identities and progress remain separate. The local client implements the offline game loop from [OpenRotMG Single Player](https://openrotmg.org/single-player/). The desktop launcher’s world hosting, joining friends, and import of live accounts are unavailable here.
 
-**Console practice** — The Windows server requires x64 Windows. On Xbox 360 the offline entry is called Practice and uses the earlier Saltwind campaign with a local save. The Windows change leaves previous Saltwind saves intact. The console cannot run the bundled server.
+**Console practice** — The Windows server requires x64 Windows. On Xbox 360 the saved offline campaign is called Practice and uses the earlier Saltwind campaign with a local save. The Windows change leaves previous Saltwind saves intact. The console cannot run the bundled server.
 
 ## Controls
 
@@ -61,14 +77,14 @@ The local database and offline guest identity are in `%USERPROFILE%\AppData\Loca
 | Toggle fullscreen | Console uses the entire display | F11 |
 | Chat | Back | Enter, / for commands, Tab for tells, G for guild |
 | Chat history | — | Page Up and Page Down |
-| Menu | Start | O or Esc |
+| Menu | Start | Esc |
 | Select and go back | D-pad, A and B | Arrows, Enter and Esc |
 
 **Dragging an item onto the playfield drops it without a prompt.** This applies to the online and Windows singleplayer sessions. The client ignores releases on the black borders and unused sidebar space. In the inventory, X takes, equips or uses an item. In the text keyboard it deletes a character.
 
 When the server supplies your account lists, select another player to lock or ignore them. Locked players take priority in the nearby list. Ignore suppresses their chat and speech bubbles. The server saves these changes. Use Unlock or Unignore from the same menu to reverse them.
 
-The controller keyboard uses A to type, Y to change case, X to delete and Start to submit. The trade window highlights offered items. Review the exchange with Y or Tab before accepting. Changes to either offer reset the confirmation.
+The controller keyboard uses A to type, Y to change case, RB for symbols, X to delete and Start to submit. The trade window highlights offered items. Review the exchange with Y or Tab before accepting. Changes to either offer reset the confirmation.
 
 ## Graphics and settings
 
@@ -78,9 +94,11 @@ Approach the character changer to return to the roster. The name changer require
 
 The upper-right toolbar icon opens options in the Nexus and Vault and returns you to the Nexus in the field.
 
-Press Esc or Start to open Options. The five tabs are Controls, Hot Keys, Chat, Graphics and Sound. Switch tabs with the mouse, arrow keys or controller bumpers. Select a key on Windows to reassign it. Esc cancels rebinding. R resets the view to the diagonal camera. New desktop settings start with Allow Camera Rotation off, following the supplied Flash defaults. Turn it on under Controls for Q and E or controller bumpers. Existing saved rotation preferences carry over. On the console, controller rotation defaults to on. Assign Toggle Centering of Player in Controls. Assigning a key removes its previous action. F3 toggles a frame-time graph, frame rate, network traffic, tick rate, world coordinates, object counts, managed memory and camera information. Graphics includes Draw Shadows and Show Quest Portraits. Chat includes Text Bubbles. Losing focus releases input and clears autofire. It leaves the current screen open and the world running. F11 is retained as a Windows shortcut. Using a controller switches the settings to controller bindings and opens a controller keyboard for text entry. Mouse or keyboard input restores the desktop interface. The game continues online while menus are open.
+Press Esc or Start to open Options. The six tabs are Controls, Hot Keys, Chat, Graphics, Sound and QoL. Esc and Start remain fixed. Switch tabs with the mouse, arrow keys or controller bumpers. Select a key on Windows to reassign it. Esc cancels rebinding. R resets the view to the diagonal camera. New desktop settings start with Allow Camera Rotation off, following the supplied Flash defaults. Turn it on under Controls for Q and E or controller bumpers. Existing saved rotation preferences carry over. On the console, controller rotation defaults to on. Assign Toggle Centering of Player in Controls. Assigning a key removes its previous action. F3 toggles a frame-time graph, frame rate, network traffic, tick rate, world coordinates, object counts, managed memory and camera information. Graphics includes Draw Shadows and Show Quest Portraits. Chat includes Text Bubbles. Losing focus releases input and clears autofire. It leaves the current screen open and the world running. F11 is retained as a Windows shortcut. Using a controller switches the settings to controller bindings and opens a controller keyboard for text entry. Mouse or keyboard input restores the desktop interface. The game continues online while menus are open.
 
-The additional graphics and quality-of-life settings start disabled. Enhanced Graphics adds dynamic light, shadows, glints and reflections. The camera keys change the scale independently of minimap zoom. Standard zoom is 100% and Wide View starts at 67%. Health bars, a larger reticle, stick firing and swapped sticks can be enabled separately. The Sound tab controls music, effects and weapon sounds. The speaker on the title and character screens toggles the supplied theme. The Windows test loaded 175 of 176 distinct audio names referenced by the client and supplied objects. The supplied files lack `spell/heal_nova`. No substitute plays for this clip.
+Damage Flash defaults to on. Other QoL options default to off. Saved preferences carry over. Item Tiers adds T0 and higher or UT to equipment. Mana Bar shows MP at your feet. Bag Previews uses only known item slots within five tiles. Potion Counts shows backpack totals on the HP and MP bars.
+
+Enhanced Graphics is optional. It keeps daylight exposure and projects sprites, clothing, walls and models onto water. Waves sample world coordinates. The lighting pass derives tangent normals, roughness and metallic response from the atlas palette. These are estimates, particularly for materials with similar colors. Shadows project onto ground from the sun and nearby lights. Transient combat effects and UI do not appear in reflections. The classic renderer remains available. The camera keys change the scale independently of minimap zoom. Standard zoom is 100% and Wide View starts at 67%. Health bars, a larger reticle, stick firing and swapped sticks can be enabled separately. The Sound tab controls music, effects and weapon sounds. The speaker on the title and character screens toggles the supplied theme. The Windows test loaded 175 of 176 distinct audio names referenced by the client and supplied objects. The supplied files lack `spell/heal_nova`. No substitute plays for this clip.
 
 The title art, background map, Myriad Pro regular and bold type, and geometry references come from the supplied SWF. This UI adapts the 2012 layout for OpenRotMG-Unity. Options takes the editor position on the title bar, Legends shows the local practice record, and the account flow retains guest access and a controller keyboard. The exact behavior of every original Flash screen has not been reproduced.
 
@@ -135,7 +153,7 @@ python Tools/BuildSolo.py
 python Tools/Package.py
 ```
 
-Prepare creates the input axes and configures the launch scene in a fresh extraction. The scene is `OpenRotMG-Unity-Client/Assets/Tide/Harbour.unity`. Windows review writes screenshots under `Logs` and exits. `-Display` exercises fullscreen and window restoration. `-Solo` creates an isolated test folder under Logs, starts and stops the server twice, checks character persistence, walks through the Nexus, enters a Realm, fires and returns home. The optional live review is for a separately provisioned private test guest. The teleport test uses an in-memory session with no outbound connection. Local tests use recorded packet fixtures and loopback TCP. The packaged Xbox player never deploys itself.
+Prepare creates the input axes and configures the launch scene in a fresh extraction. The scene is `OpenRotMG-Unity-Client/Assets/Tide/Harbour.unity`. Windows review writes screenshots under `Logs` and exits. `-Display` exercises fullscreen and window restoration. `-Solo` creates an isolated test folder under Logs, starts and stops the server twice, checks character persistence, walks through the Nexus, enters a Realm, fires, returns home and enters the tutorial. The optional live review is for a separately provisioned private test guest. The teleport test uses an in-memory session with no outbound connection. Local tests use recorded packet fixtures and loopback TCP. The packaged Xbox player never deploys itself.
 
 ## Verification and limits
 

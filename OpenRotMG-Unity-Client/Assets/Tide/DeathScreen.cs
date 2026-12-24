@@ -41,7 +41,11 @@ namespace Tide {
             if(island!=null) {
                 report.Add("Monster Kills",island.Kills);
                 report.Add("Experience",island.Score);
-                report.Add("Best",best);return;
+                if(island.Survival) {
+                    report.Add("Camps explored",island.Camps); report.Add("Hordes",island.Wave);
+                    report.Add("Seconds survived",(int)island.Seconds);
+                } else report.Add("Best",best);
+                return;
             }
             if(review||remote.DeathCharacter<=0||remote.DeathAccount<=0) return;
             RequestReport();
@@ -116,7 +120,7 @@ namespace Tide {
             c.Label(title,400,230,36,0xcccccc,true,true,765);
             string details=report.Date==""?"killed":"killed on "+report.Date;
             if(report.Killer!="") details+=" by "+report.Killer;
-            c.Label(island==null?details:"Practice complete",400,274,24,0xcccccc,true,true,760);
+            c.Label(island==null?details:island.Survival?(island.Won?"Rescued from Ash Coast":"Overrun on Ash Coast"):"Practice complete",400,274,24,0xcccccc,true,true,760);
             bool fastForward=Ready&&controls.Ok&&!skipTally&&(hasReport||island!=null)&&now-tallyStart<report.Rows.Count+.8f;
             if(!hasReport&&island==null) {
                 string note=request!=null?"Retrieving fame...":controls.Pad?"Fame unavailable. Press Y to retry.":"Fame unavailable. Click here to retry.";

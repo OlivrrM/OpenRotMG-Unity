@@ -18,6 +18,10 @@ namespace Tide {
             if(x<0||x>=172||x%44>=40||y<0||y>=128||y%44>=40) return -1;
             return (int)(y/44)*4+(int)(x/44);
         }
+        Options slotOptions;
+        // Indexed by the class SlotTypes list, so a robe slot cannot show plate.
+        static readonly int[] silhouettes={0,0xa00,0xa14,0xa1a,0xa31,0xa08,0xa78,0xa7b,0xa04,0xa24,
+            0,0xa2e,0xa52,0xa56,0xa5c,0xa61,0xa66,0xa97,0xaa3,0xaaa,0xab1,0xae4,0xae3,0xae5};
         public void Slot(int x,int y,int index,int item,bool selected,bool held=false) {
             Kind kind=item>=0?types.Get(item):null;
             bool blocked=false;
@@ -29,7 +33,20 @@ namespace Tide {
             if(index==0||index==3||index==8||index==11) {
                 for(int i=0;i<4;i++) c.RectAt(x+(index%4==0?0:36+i),y+(index<4?i:39-i),4-i,1,Dark);
             }
-            if(item>=0) c.Emblem(item,x+4,y+4,32);
+            if(item>=0) {
+                c.Emblem(item,x+4,y+4,32);
+                if(slotOptions!=null&&slotOptions.Values[16]&&kind.Slot!=0&&!kind.Consumable) {
+                    Definition def=c.Catalog.Find(item);
+                    if(def!=null) {
+                        c.Bevel(x+17,y+24,23,16,0x101015,2,200);
+                        c.Label(def.Tier<0?"UT":"T"+def.Tier,x+28.5f,y+25,12,def.Tier<0?0xe6a3ff:0xffffff,true,true,22);
+                    }
+                }
+            } else if(index>=0&&index<4&&player.Kind.Slots!=null) {
+                int key=player.Kind.Slots[index];
+                Definition icon=key<silhouettes.Length?c.Catalog.Find(silhouettes[key]):null;
+                if(icon!=null&&icon.Tiles.Length>0) c.Draw(icon.Tiles[0],c.Origin+(x+6)*.6f,(y+6)*.6f,16.8f,16.8f,0,false,0x000000,99);
+            }
             else if(index>=4&&index<12) c.Label((index-3).ToString(),x+20,y+5,24,0x363636,true,true,36,false);
         }
         void Stat(int x,int y,string label,int stat,int bonus) {
@@ -181,7 +198,7 @@ namespace Tide {
             MapBox(w,pad);
             c.Portrait(player.Type,10,204,20,previewClothing,previewTrim);
             c.Label(player.Name==""?c.Catalog.Label(player.Type):player.Name,38,205,20,Gray,true,false,129);
-            bool safe=w.Map=="Nexus"||w.Map=="Vault";
+            bool safe=w.Map=="Nexus"||w.Map=="Vault"||w is Island&&((Island)w).Survival;
             Frame wrench=c.Catalog.Interface(safe?5:6);
             if(wrench.W>0) c.Outline(wrench,right+103,122,11,11);
             else c.Label(safe?"*":"R",174,204,18);
@@ -194,6 +211,11 @@ namespace Tide {
             Stat(58,307,"ATT",20,48); Stat(144,307,"DEF",21,49);
             Stat(58,322,"SPD",22,50); Stat(144,322,"DEX",28,53);
             Stat(58,337,"VIT",26,51); Stat(144,337,"WIS",27,52);
+            if(slotOptions.Values[21]) for(int i=0;i<2;i++) {
+                int amount=0;
+                for(int j=12;j<20;j++) if(player.Stat[j]==0xa22+i) amount++;
+                c.Label(amount.ToString(),179,257+i*24,12,0xffffff,true,true,16);
+            }
             int hover=InventoryIndex>=0?(InventoryIndex<12?InventoryIndex:-1):pad.Pad?-1:PointSlot(pad.Pointer,left==0);
             for(int i=0;i<12;i++) Slot(14+i%4*44,364+i/4*44,i,player.Stat[8+i],i==hover,i==HeldIndex);
             c.RectAt(8,498,184,4,0x202020);

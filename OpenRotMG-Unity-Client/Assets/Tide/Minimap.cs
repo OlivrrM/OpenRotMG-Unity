@@ -104,7 +104,8 @@ namespace Tide {
                         int gx=columns[x];
                         if(gx!=prevX) {
                             prevX=gx;
-                            int tile=gx<0||gy<0||gx>=w.Width||gy>=w.Height?-1:Terrain(w,gx,gy);
+                            Island land=w as Island;
+                            int tile=land!=null&&!land.Seen(gx,gy)||gx<0||gy<0||gx>=w.Width||gy>=w.Height?-1:Terrain(w,gx,gy);
                             Definition d=tile<0?null:c.Catalog.Find(-1-tile);
                             int rgb=tile<0?0:d==null?(types.Water[tile]?0x376baa:0x648344):d.Color;
                             col=new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,255);
@@ -124,6 +125,8 @@ namespace Tide {
                 !(mouse.x>=172&&mouse.y<35);
             Actor best=null;float dist=37;int nearby=0;
             for(int pass=0;pass<2;pass++) foreach(Actor a in w.Actors.Values) {
+                Island land=w as Island;
+                if(land!=null&&!land.Seen((int)a.X,(int)a.Y)) continue;
                 if(a==player||a.Kind.Player!=(pass==1)||!OnMap(a)) continue;
                 int color=a.Kind.Player?(a.Condition(21)?0x7f7f7f:0xffff00):a.Kind.Enemy?0xff0000:a.Kind.Portal?0x00ffff:
                     a.Kind.Bag?0x9f45df:a.Kind.Cover?0x222222:a.Kind.Solid?0x145214:-1;

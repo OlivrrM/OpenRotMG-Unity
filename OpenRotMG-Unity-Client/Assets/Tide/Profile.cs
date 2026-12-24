@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace Tide {
     // The guest key never enters a diagnostic message or a character save.
-    public sealed class Profile {
+    public sealed partial class Profile {
         public string Guest="",Character="";
         public int Best,Flags;
         public bool Loading,Temporary,Saving,UserChanged;
@@ -25,9 +25,9 @@ namespace Tide {
         }
         void Fail() { Temporary=true; Saving=Loading=false; stage=Stage.Failed; }
         public void Tick() {
-            if(stage==Stage.Failed) return;
+            if(stage==Stage.Failed&&!opened) return;
             if(!X360Core.IsUserSignedIn(0,false)||!owner.Equals(X360Core.GetUserLocalPlayerId(0))) {
-                UserChanged=true; Guest=Character=""; Flags=Best=0; Fail(); return;
+                UserChanged=true; Guest=Character=sealedLogin=""; opened=false; Flags=Best=0; Fail(); return;
             }
             if(X360Storage.IsStorageUIVisible()) { deadline=Time.realtimeSinceStartup+5; return; }
             if(X360Storage.IsStorageOpActive()) return;
@@ -49,7 +49,7 @@ namespace Tide {
                 stage=Stage.Reading;
                 if(!X360Storage.ReadBuffer(Mount,Loaded)) Fail();
             } else if(stage==Stage.Ready && dirty) {
-                writing=System.Text.Encoding.UTF8.GetBytes("LT1|"+Flags+"|"+Best+"|"+Guest+"|"+Character);
+                writing=System.Text.Encoding.UTF8.GetBytes("LT2|"+Flags+"|"+Best+"|"+Guest+"|"+Character+"|"+sealedLogin);
                 dirty=false; Saving=true; stage=Stage.Writing;
                 if(!X360Storage.WriteBuffer(Mount,writing,Written)) Fail();
             }
@@ -65,8 +65,8 @@ namespace Tide {
         void Loaded(X360StorageOpResult result,uint error,byte[] buffer) {
             if(stage!=Stage.Reading||result!=X360StorageOpResult.Success||buffer==null||buffer.Length>4096) { Fail(); return; }
             string[] f=System.Text.Encoding.UTF8.GetString(buffer).Split('|');
-            if(f.Length!=5||f[0]!="LT1"||!int.TryParse(f[1],out Flags)||!int.TryParse(f[2],out Best)) { Fail(); return; }
-            Guest=f[3]; Character=f[4]; Loading=false; stage=Stage.Ready;
+            if(!(f.Length==5&&f[0]=="LT1"||f.Length==6&&f[0]=="LT2")||!int.TryParse(f[1],out Flags)||!int.TryParse(f[2],out Best)) { Fail(); return; }
+            Guest=f[3]; Character=f[4];sealedLogin=f.Length==6?f[5]:""; Loading=false; stage=Stage.Ready;
         }
         void Written(X360StorageOpResult result,uint error,byte[] buffer) {
             writing=null; Saving=false;

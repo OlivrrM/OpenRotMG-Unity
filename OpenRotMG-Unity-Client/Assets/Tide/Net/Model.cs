@@ -25,6 +25,7 @@ namespace Tide.Net {
         readonly Kind empty=new Kind();
         readonly Motion normal=new Motion();
         public Types(byte[] bytes) {
+            known[Island.Compass]=new Kind { Slot=9 };
             using(var r=new BinaryReader(new MemoryStream(bytes))) {
                 int count=r.ReadUInt16();
                 while(count-->0) {
@@ -160,7 +161,6 @@ namespace Tide.Net {
         public readonly List<Bolt> Bolts=new List<Bolt>();
         public readonly List<EventLabel> Labels=new List<EventLabel>();
         public readonly List<string> Messages=new List<string>();
-        public float RingX,RingY,Radius,RingTime;
         public int Quest=-1;
         public int Self, Width, Height;
         public string Map="",Message="";
@@ -187,7 +187,7 @@ namespace Tide.Net {
         }
         public void Fade(float dt) {
             if(SpellPixels.Count>0) AdvanceEffects(dt);
-            Notice-=dt; Hurt-=dt; RingTime-=dt;
+            Notice-=dt; Hurt-=dt;
             for(int i=Impacts.Count-1;i>=0;i--) if((Impacts[i].Age+=dt)>=.3f) Impacts.RemoveAt(i);
             for(int i=Labels.Count-1;i>=0;i--) if((Labels[i].Time-=dt)<=0) Labels.RemoveAt(i);
             foreach(Actor a in Actors.Values) {

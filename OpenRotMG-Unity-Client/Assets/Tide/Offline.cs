@@ -149,6 +149,35 @@ namespace Tide {
                         Debug.LogError("TIDE solo return failed "+page+" "+error);Application.Quit();yield break;
                     }
                     Debug.Log("TIDE solo returned to Nexus");
+                    remote.Chat("/tutorial");
+                    limit=Time.realtimeSinceStartup+25;
+                    while((page==Page.Waiting||page==Page.Playing&&(remote.Map!="Tutorial"||remote.Ticks<6))&&Time.realtimeSinceStartup<limit) yield return null;
+                    if(page!=Page.Playing||remote.Map!="Tutorial"||remote.Me==null) {
+                        Debug.LogError("TIDE tutorial entry failed "+page+" "+error);Application.Quit();yield break;
+                    }
+                    Debug.Log("TIDE tutorial entered "+remote.Tiles.Count+" tiles");
+                    yield return new WaitForEndOfFrame(); Capture("Tutorial");
+                    // Walk the bends from the actual tutorial spawn, using ordinary movement.
+                    Vector2[] path={new Vector2(8.5f,187.5f),new Vector2(8.5f,181.5f),
+                        new Vector2(16.5f,181.5f),new Vector2(16.5f,175.5f),new Vector2(12.5f,175.5f),
+                        new Vector2(12.5f,169.5f),new Vector2(8.5f,169.5f),new Vector2(8.5f,166.5f),
+                        new Vector2(12.5f,166.5f),new Vector2(12.5f,164.5f)};
+                    foreach(Vector2 point in path) {
+                        limit=Time.realtimeSinceStartup+4;
+                        while(page==Page.Playing&&Time.realtimeSinceStartup<limit) {
+                            Vector2 v=point-new Vector2(remote.Me.X,remote.Me.Y);
+                            if(v.magnitude<.24f) break;
+                            testMotion=v.normalized;yield return null;
+                        }
+                        testMotion=Vector2.zero;
+                    }
+                    bool minimap=false;
+                    foreach(Actor a in remote.Actors.Values) if(a.Type==0x1c9&&a.Distance2(remote.Me.X,remote.Me.Y)<9&&a.Name.Contains("minimap")) minimap=true;
+                    if(!minimap) {
+                        Debug.LogError("TIDE tutorial sign missing at "+remote.Me.X+" / "+remote.Me.Y);Application.Quit();yield break;
+                    }
+                    yield return new WaitForEndOfFrame(); Capture("Lesson");
+                    Debug.Log("TIDE tutorial minimap sign reached");
                 }
                 Title();
             }

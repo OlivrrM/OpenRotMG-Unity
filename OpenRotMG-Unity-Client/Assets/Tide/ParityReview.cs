@@ -403,6 +403,9 @@ namespace Tide {
             controls.Rotation=-.22f;
             me.FaceX=-1;me.FaceY=0;
             yield return null;yield return new WaitForEndOfFrame();Capture("Lava");
+            options.Values[0]=true;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Embers");
+            options.Values[0]=false;
             Actor groundMark=new Actor(108,0x1803,types.Get(0x1803));groundMark.Place(51.5f,35.5f);
             world.Actors[108]=groundMark;
             yield return null;yield return new WaitForEndOfFrame();Capture("LavaGround");

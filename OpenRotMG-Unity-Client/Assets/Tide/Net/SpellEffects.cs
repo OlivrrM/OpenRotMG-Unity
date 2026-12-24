@@ -43,6 +43,15 @@ namespace Tide.Net {
                 Pixel(x+t*dx,y+t*dy,z,Spread(1),Spread(1),0,100*(1+z),color,arc>0?.4f:.6f,null,0,true,t);
             }
         }
+        // Flash pK emits one set of 7c particles. Each travels from the centre to the rim in 200 ms.
+        void AreaImpact(float x,float y,float radius) {
+            if(!(radius>0&&radius<=64)) return;
+            int count=(int)(4+radius*2);
+            for(int i=0;i<count;i++) {
+                double angle=2*Math.PI*i/count;
+                Pixel(x,y,0,(float)Math.Cos(angle)*radius*5,(float)Math.Sin(angle)*radius*5,0,200,0xff0000,.2f);
+            }
+        }
         void ShowEffect(Reader reader) {
             int kind=reader.Byte(),target=reader.Int();
             float x=reader.Real(),y=reader.Real(),u=reader.Real(),v=reader.Real();

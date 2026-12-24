@@ -12,9 +12,13 @@ Shader "Tide/Coast" {
    #pragma vertex vert
    #pragma fragment frag
    #pragma target 3.0
+   #pragma multi_compile __ TIDE_FLOOR TIDE_CAST
    #include "UnityCG.cginc"
    sampler2D _MainTex;
    sampler2D _MiniMap;
+   sampler2D _Surface,_Terrain,_Ripples;
+   float _MaterialScale;
+   float4 _Basis,_Center,_Sun;
    float4 _MainTex_TexelSize;
    float4 _Lamp, _Beacon, _Fire;
    float _Lit, _StageEdge;
@@ -46,12 +50,54 @@ Shader "Tide/Coast" {
     float2 weight=saturate(1-abs(inside-pt));
     return weight.x*weight.y*tex2Dlod(_MainTex,float4((frame.xy+inside)*_MainTex_TexelSize.xy,0,0)).a;
    }
+   float2 worldAt(float2 p) {
+    float2 v=p-_Center.zw;
+    return _Center.xy+float2(dot(v,_Basis.xy),dot(v,_Basis.zw));
+   }
+   half4 swell(float2 w) {
+    float t=_Time.y;
+    half4 a=tex2Dlod(_Ripples,float4(w*.117+float2(.012,-.018)*t,0,0));
+    half4 b=tex2Dlod(_Ripples,float4(w.yx*float2(.25,.39)+float2(-.021,.009)*t,0,0));
+    return a*.66+b*.34;
+   }
+   fixed4 projected(Output i) {
+    float2 w=worldAt(i.screen.xy);
+    half4 terrain=tex2Dlod(_Terrain,float4((floor(w)+.5)/64,0,0));
+    bool mirror=i.screen.z< -6.5;
+    if(mirror) clip(terrain.r-.5);
+    float height=i.screen.w;
+    half4 waves=swell(w*float2(1,1.7));
+    float2 warp=(waves.xy-.5)*min(1,height*4);
+    float2 tex=i.uv;
+    half valid=1;
+    if(i.frame.z>.5) {
+     tex+=mirror?warp*1.6:float2(0,0);
+     float2 within=saturate(min(tex,i.frame.zw-tex)*2);
+     valid=within.x*within.y;
+     tex=(i.frame.xy+clamp(tex,.5,i.frame.zw-.5))*_MainTex_TexelSize.xy;
+    } else if(mirror) tex+=warp*_MainTex_TexelSize.xy;
+    half4 ink=tex2Dlod(_MainTex,float4(tex,0,0))*i.tint;
+    half shade=ink.a*valid;
+    if(!mirror) {
+     shade*=saturate(1-.38*height)*(1-.54*terrain.r);
+     clip(shade-.003);
+     return fixed4(.045,.073,.13,shade);
+    }
+    half shore=tex2Dlod(_Terrain,float4(w/64,0,0)).r;
+    shade*=saturate(1.1-.45*height)*(.75+.43*waves.z)*smoothstep(.47,.87,shore);
+    clip(shade-.003);
+    return fixed4(ink.rgb*half3(.74,.87,.97)+half3(.02,.07,.11),shade);
+   }
    fixed4 frag(Output i):SV_Target {
     float2 edge=float2(320-_StageEdge,180)-abs(i.screen.xy-float2(320,180));
     clip(min(edge.x,edge.y));
     float2 p=floor(i.screen.xy);
     float mode=i.screen.z;
     float2 uv=i.uv;
+    #if defined(TIDE_CAST)
+    return projected(i);
+    #else
+    #if !defined(TIDE_FLOOR)
     if(mode< -4.5) {
      float2 q=abs(uv)-i.frame.zw;
      float d=length(max(q+4,0))-4;
@@ -106,8 +152,12 @@ Shader "Tide/Coast" {
      body.rgb=max(0,body.rgb-shade);
      if(mode> -2.5 || _Lit<.5) return body*i.tint;
      #if defined(SHADER_API_XBOX360)
-     body.rgb*=half3(.53,.63,.86)+illuminate(p,_Lamp)*half3(.70,.55,.26)
-               +illuminate(p,_Beacon)*half3(.21,.59,.54)+illuminate(p,_Fire)*half3(.77,.42,.12);
+     // Returning here avoids merging the outline coverage branches with the scrolling-tile path.
+     half4 material=tex2Dlod(_Surface,float4(tex.x,tex.y*_MaterialScale,0,0));
+     half rimLight=dot(material.xy*2-1,half2(-_Sun.x,_Sun.y));
+     body.rgb*=1+rimLight*.27+illuminate(p,_Lamp)*half3(1,.76,.36)
+               +illuminate(p,_Beacon)*half3(.25,.8,1)+illuminate(p,_Fire)*half3(1,.46,.13);
+     body.rgb+=(1-material.b)*(.05+.16*material.a)*saturate(.32+rimLight);
      return body*i.tint;
      #else
      uv=tex;
@@ -121,6 +171,7 @@ Shader "Tide/Coast" {
      return fixed4(i.tint.rgb,i.tint.a*alpha*alpha);
     }
     if(mode>6.5 && mode<7.5) return tex2Dlod(_MiniMap,float4(uv,0,0));
+    #endif
     if(mode>15.5) {
      float2 mask=(floor(float2(mode-16,i.screen.w))+.5)*_MainTex_TexelSize.xy;
      i.tint.a*=tex2Dlod(_MainTex,float4(mask,0,0)).a;
@@ -131,13 +182,6 @@ Shader "Tide/Coast" {
      uv=(i.frame.xy+samplePixel+.5)*_MainTex_TexelSize.xy;
      mode=mode>9.5 ? 2 : 1;
     }
-    float wave=sin(p.y*.71+_Time.y*2.1+sin(.073*p.x));
-    if(mode>2.5 && mode<3.5) {
-     // Keep reflections within their atlas frame at the edges of the ripple.
-     half fade=saturate(1-abs(i.screen.w));
-     uv.x+=wave*1.45*fade*_MainTex_TexelSize.x;
-     i.tint.a*=.76+.24*wave;
-    }
     // The original sprites use nearest sampling. Only the glyph masks use linear filtering.
     if(mode<5.5) uv=(floor(uv*_MainTex_TexelSize.zw)+.5)*_MainTex_TexelSize.xy;
     fixed4 c=tex2Dlod(_MainTex,float4(uv,0,0))*i.tint;
@@ -147,18 +191,41 @@ Shader "Tide/Coast" {
     half key=illuminate(p,_Lamp);
     half fill=illuminate(p,_Beacon);
     half spark=illuminate(p,_Fire);
-    half3 light=half3(.53,.63,.86)+key*half3(.70,.55,.26)+fill*half3(.21,.59,.54)+spark*half3(.77,.42,.12);
-    if(mode>1.5 && mode<2.5) {
-     half spec=pow(saturate(.52*wave+.48*sin(.12*p.x+.4*p.y+_Time.y*1.4)),5);
-     c.rgb+=half3(.17,.49,.56)*spec;
-    } else if(mode>3.5) {
-     float2 stepSize=_MainTex_TexelSize.xy;
-     half top=tex2Dlod(_MainTex,float4(uv+float2(0,stepSize.y),0,0)).a;
-     half side=tex2Dlod(_MainTex,float4(uv-float2(stepSize.x,0),0,0)).a;
-     c.rgb+=half3(.45,.32,.17)*saturate(1-.65*top-.35*side);
+    #if defined(TIDE_FLOOR)
+    float2 w=worldAt(i.screen.xy);
+    half3 terrain=tex2Dlod(_Terrain,float4((floor(w)+.5)/64,0,0)).rgb;
+    #endif
+    half4 mat=tex2Dlod(_Surface,float4(uv.x,uv.y*_MaterialScale,0,0));
+    half2 slope=mat.rg*2-1;
+    half gloss=1-mat.b;
+    half ridge=dot(slope,mode>3.5?half2(-_Sun.x,_Sun.y):half2(-.69,.46));
+    half3 specular=lerp(half3(.12,.15,.18),c.rgb,mat.a);
+    half3 light=1+key*half3(1,.76,.36)+fill*half3(.25,.8,1)+spark*half3(1,.46,.13);
+    c.rgb=c.rgb*(light+ridge*.27)+specular*gloss*gloss*saturate(.32+ridge);
+    #if defined(TIDE_FLOOR)
+    if(mode<2.5 && terrain.g>.5) {
+     half4 flow=swell(w*.69);
+     half4 crust=swell(w*1.23+flow.xy*.42);
+     half cracks=1-smoothstep(.01,.085,abs(flow.a+.24*crust.b-.61));
+     half heat=saturate(flow.b*.92+cracks*.5+crust.r*.21);
+     half3 coal=lerp(half3(.32,.055,.018),half3(1,.28,.018),smoothstep(.32,.63,heat));
+     c.rgb=lerp(c.rgb,coal+half3(.62,.62,.22)*smoothstep(.63,1,heat),.79);
+    } else if(mode<2.5 && terrain.r>.5) {
+     half4 waves=swell(w*float2(1,1.7));
+     half4 bed=tex2Dlod(_Terrain,float4(w/64,0,0));
+     half depth=bed.b;
+     half foam=(1-bed.r)*(.52+.48*waves.g);
+     half2 n=waves.xy-.5;
+     half sky=saturate(.51+1.38*n.y-.68*n.x);
+     half sun=pow(saturate(1-14*dot(n-half2(.16,-.21),n-half2(.16,-.21))),14);
+     half caustic=1-smoothstep(0,.047,abs(waves.w+waves.z*.35-.69));
+     half3 water=lerp(half3(.08,.69,.65),half3(.025,.26,.45),depth);
+     c.rgb=lerp(c.rgb,water,.62)*(.86+.22*waves.z);
+     c.rgb+=sky*sky*half3(.14,.18,.22)+sun*half3(.54,.49,.33)+caustic*(1-depth)*.20+foam*.38;
     }
-    c.rgb*=light;
+    #endif
     return c;
+    #endif
    }
    ENDCG
   }

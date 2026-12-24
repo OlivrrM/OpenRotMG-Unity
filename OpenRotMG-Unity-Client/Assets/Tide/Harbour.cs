@@ -10,7 +10,7 @@ using Types = Tide.Net.Types;
 namespace Tide {
     public sealed partial class Harbour : MonoBehaviour {
         public const string GameName="OpenRotMG-Unity";
-        enum Page { Title, Online, Login, Waiting, Roster, Classes, Playing, Pause, Options, Finish, Failure, Bag, Chat, Rename, ConfirmName, Buy, BuySlot, Notice, Delete,
+        enum Page { Title, Online, LoginChoice, Login, Waiting, Roster, Classes, Playing, Pause, Options, Finish, Failure, Bag, Chat, Rename, ConfirmName, Buy, BuySlot, Notice, Delete,
             Players, Player, Trade, ConfirmTrade, Drop, Servers, Credits, Legends, Quit, MapPlayers }
         Page page,back;
         Options options;
@@ -18,7 +18,7 @@ namespace Tide {
         int chosenClass=0x30e,drag=-1;
         float nextSave;
         void Store(bool force) {
-            if(island==null||review||!island.Dirty||profile.UserChanged) return;
+            if(island==null||island.Survival||review||!island.Dirty||profile.UserChanged) return;
             if(!force && Time.unscaledTime<nextSave) return;
             nextSave=Time.unscaledTime+3;
             profile.Character=island.Save();
@@ -90,13 +90,14 @@ namespace Tide {
         }
         void Go(Page destination) {
             fromChat=false;
+            if(destination==Page.Online) remember=false;
             if(destination==Page.Pause&&!controls.Pad) { back=Page.Playing; destination=Page.Options; }
             editing=-1; tapOwner=null;
             drag=-1; dragOwner=null; holder=null; page=destination; selected=destination==Page.Classes?2:0; blocked=true; slot=-1; changed=Time.frameCount;
             if(destination!=Page.Playing) Cursor.visible=true;
         }
         void Disconnect() {
-            loadingFadeUntil=0;accountAction="";report=null;sampleWorld=null;
+            remember=false; loadingFadeUntil=0;accountAction="";report=null;sampleWorld=null;
             Store(true);
             controls.AutoFire=false;
             if(link!=null) { link.Dispose(); link=null; }
@@ -114,6 +115,10 @@ namespace Tide {
         void Fail(string message) {
             localFailure=localGame; Disconnect(); StopLocal(); user=password=""; error=message; Go(Page.Failure);
         }
+        void StartSurvival(int seed=0) {
+            Disconnect();StopLocal();user=password="";account=null;controls.Rotation=Controls.DefaultRotation;
+            world=island=new Island(types,"",seed,true); world.Sound=sounds.Cue; Go(Page.Playing);
+        }
         void Solo() {
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
             if(!review||soloReview) { StartLocal(); return; }
@@ -123,6 +128,7 @@ namespace Tide {
         }
         void SignIn(bool guest) {
             if(guest) {
+                remember=false;
                 user=profile.Guest;
                 if(user.Length==0) {
                     user=Guid.NewGuid().ToString("N");
@@ -203,7 +209,14 @@ namespace Tide {
                     account=Account.Parse(body,localGame); if(localGame) account.SlotPrice=0; newsOffset=lastHero=0;
                 }
                 catch(Exception) { Fail("Could not read roster. Check your sign-in."); return; }
-                request.Dispose(); request=null; loadingFadeUntil=Time.unscaledTime+.5f; Go(Page.Roster); return;
+                request.Dispose(); request=null; loadingFadeUntil=Time.unscaledTime+.5f; Go(Page.Roster);
+                if(remember&&!review&&!localGame&&password.Length>0&&!profile.Login(true,ref user,ref password))
+                    {
+                    account.News.Insert(0,"Login could not be saved.");
+                    account.Tags.Insert(0,"Sign in again next time."); account.Icons.Insert(0,""); account.Dates.Insert(0,0);
+                }
+                remember=false;
+                return;
             }
             if(link==null) return;
             remote.Clock=Mathf.Max(1,(int)((Time.realtimeSinceStartup-epoch)*1000));
@@ -482,6 +495,28 @@ namespace Tide {
             }
             Debug.Log("TIDE classic HUD and Q/E tests OK");
             yield return StartCoroutine(ParityReview());
+            Title();StartSurvival(528);
+            options.Values[0]=options.Values[1]=options.Values[16]=options.Values[17]=options.Values[18]=true;
+            reviewPad=true;reviewPointer=Vector2.zero;controls.ScreenAim=Vector2.right;controls.Reach=4;
+            yield return null; yield return new WaitForEndOfFrame(); Capture("Salvage");
+            island.Swap(island.Near(false),0,island.Me,3);
+            yield return null; yield return new WaitForEndOfFrame(); Capture("Survival");
+            Go(Page.Options); optionsTab=5;
+            yield return null; yield return new WaitForEndOfFrame(); Capture("Quality");
+            Go(Page.Playing); reviewPad=false;options.Values[1]=false;island.Notice=0;
+            island.Me.Place(44.5f,44.5f);
+            Actor playerFixture=island.Me; island.Actors.Clear();island.Actors.Add(1,playerFixture);
+            for(int y=34;y<55;y++) for(int x=34;x<55;x++) island.Tiles[World.Cell(x,y)]=y>44?(y==45?0x73:0x72):0x48;
+            for(int x=40;x<=48;x+=2) {
+                if(x==44) continue;
+                var tree=new Actor(10000+x,x==46?0x120:0x18e,types.Get(x==46?0x120:0x18e));
+                tree.Place(x+.5f,44.8f);island.Actors[tree.Id]=tree;
+            }
+            controls.Rotation=0;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Lagoon");
+            controls.Rotation=.61f;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Rotated");
+            Title();
             Debug.Log("TIDE review complete"); Application.Quit();
         }
         void Capture(string suffix) {

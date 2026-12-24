@@ -128,7 +128,7 @@ namespace Tide {
                 bool shift=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
                 if(here>=0) Grab(world.Me,here,shift);
                 if(y>=199&&y<230&&x>=164) {
-                    if(world.Map=="Nexus"||world.Map=="Vault") { back=Page.Playing; Go(Page.Options); }
+                    if(world.Map=="Nexus"||world.Map=="Vault"||island!=null&&island.Survival) { back=Page.Playing; Go(Page.Options); }
                     else world.Home();
                     return;
                 }

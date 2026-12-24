@@ -122,6 +122,11 @@ namespace Tide {
         public int PlayerX,PlayerY;
         public bool Available { get { return definitions.Count!=0; } }
         public IEnumerable<Definition> Definitions { get { return definitions.Values; } }
+        public void CompassArt(Frame art) {
+            definitions[Tide.Net.Island.Compass]=new Definition { Name="Cinder Compass",Tier=-1,
+                Tiles=new Frame[]{art},Description="The needle follows the embers of unsearched camps. After the last camp it points home.",
+                ItemEffects=new string[]{"+5 Speed", "+3 Wisdom"},Soulbound=true };
+        }
         public Frame Interface(int index) {
             return new Frame { X=uiX+16*(index%16),Y=uiY-16*(index/16),W=uiY==0?0:16,H=16 };
         }

@@ -16,7 +16,7 @@ def package(label, pairs):
     temp = out.with_suffix('.zip.partial')
     with ZipFile(temp, 'w', ZIP_DEFLATED, compresslevel=6) as z:
         for path, entry in sorted(pairs):
-            if not path.is_file() or path.is_symlink():
+            if path.suffix.lower()=='.localkey' or not path.is_file() or path.is_symlink():
                 raise ValueError(path)
             path.resolve().relative_to(root)
             z.write(path, entry.as_posix())
@@ -35,7 +35,7 @@ def entries(paths):
 
 sources = common + [root / n for n in ['Tools/ClassicData.py','Tools/ClassicFont.java',
     'Tools/ProtocolData.py','Tools/ImportArt.cs','Tools/ImportArt.ps1','Tools/Package.py','Tools/BuildSolo.py','Tools/ImportSfx.ps1',
-    'Tools/Test.ps1','Tools/Review.ps1','Tools/Build.ps1','Tests/Checks.cs','Tests/packets.txt',
+    'Tools/PrepareLogin.ps1','Tools/Test.ps1','Tools/Review.ps1','Tools/Build.ps1','Tests/Checks.cs','Tests/packets.txt',
     'Play.cmd','.gitignore','.gitattributes']]
 sources += [project/'Assets/Tide/Editor/WindowsIcon.png',project/'Assets/Tide.meta',project/'ProjectSettings/ProjectVersion.txt']
 sources += [p for p in (project/'Assets/Tide').rglob('*') if p.is_file() and
@@ -59,7 +59,7 @@ for target, executable in [('Xbox360','Xbox360.xex'),('Windows','OpenRotMG-Unity
     if target=='Xbox360':
         if binaries[0].read_bytes()[:4]!=b'XEX2':
             raise ValueError('Invalid XEX')
-        package(target,entries(common)+[(p,p.relative_to(base)) for p in binaries])
+        package(target,entries(common)+[(root/'Tools/PrepareLogin.ps1',Path('PrepareLogin.ps1'))]+[(p,p.relative_to(base)) for p in binaries])
     else:
         solo=base/'Singleplayer'
         binaries += [solo/'OpenRotMG-Local.exe',solo/'LICENSE']
