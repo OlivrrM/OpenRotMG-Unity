@@ -516,13 +516,49 @@ namespace Tide {
             yield return null;yield return new WaitForEndOfFrame();Capture("Lagoon");
             controls.Rotation=.61f;
             yield return null;yield return new WaitForEndOfFrame();Capture("Rotated");
+            // A broad pool and a thin channel exercise opposite banks and inner corners.
+            island.Actors.Clear();island.Actors.Add(1,playerFixture);
+            for(int y=32;y<=56;y++) for(int x=32;x<=56;x++) {
+                int dx=x-44,dy=y-50;
+                bool pool=dx*dx+dy*dy<24 || (x==47&&y>=40);
+                island.Tiles[World.Cell(x,y)]=pool?0x70:0x01;
+            }
+            controls.Rotation=0;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Caldera");
             Title();
             Debug.Log("TIDE review complete"); Application.Quit();
+        }
+        // Sample inside several adjacent art pixels away from shadows and the HUD.
+        // A flat fallback texture and smooth screen-space noise must both fail.
+        void CheckLiquid(Texture2D shot,string name) {
+            if(shot.width!=1280||shot.height!=720||options.Scale!=30) return;
+            int uniform=0,distinct=0,correct=0,count=0;
+            for(int y=24;y<34;y++) for(int x=-10;x<10;x++) {
+                Vector2 p=new Vector2(520,390)+Controls.Rotate(new Vector2(x+.5f,y+.5f)*7.5f,controls.Rotation);
+                Vector2 axis=Controls.Rotate(Vector2.right,controls.Rotation);
+                Color mid=shot.GetPixel((int)p.x,719-(int)p.y);
+                Vector2 side=p+axis*7.5f;
+                Color next=shot.GetPixel((int)side.x,719-(int)side.y);
+                if(Mathf.Abs((mid-next).grayscale)>.012f) distinct++;
+                if(name=="Caldera"?mid.r>mid.b:mid.b>mid.r) correct++;
+                bool solid=true;
+                for(int k=0;k<4;k++) {
+                    Vector2 off=p+Controls.Rotate(new Vector2((k&1)==0?-2:2,k<2?-2:2),controls.Rotation);
+                    Color delta=mid-shot.GetPixel((int)off.x,719-(int)off.y);
+                    if(Mathf.Abs(delta.r)>.016f||Mathf.Abs(delta.g)>.016f||Mathf.Abs(delta.b)>.016f) solid=false;
+                }
+                if(solid) uniform++;
+                count++;
+            }
+            Debug.Log("TIDE "+name+" art grid "+uniform+"/"+count+" solid, "+distinct+" distinct, "+correct+" palette");
+            if(uniform<count*.95f || distinct<count*.15f || correct<count*.95f)
+                throw new InvalidOperationException("Liquid pixel grid or palette mismatch in "+name);
         }
         void Capture(string suffix) {
             Texture2D capture=new Texture2D(Screen.width,Screen.height,TextureFormat.RGB24,false);
             capture.ReadPixels(new Rect(0,0,Screen.width,Screen.height),0,0);
             capture.Apply();
+            if(suffix=="Lagoon"||suffix=="Rotated"||suffix=="Caldera") CheckLiquid(capture,suffix);
             System.IO.File.WriteAllBytes(Application.dataPath+"/../../../Logs/Review"+suffix+".png",capture.EncodeToPNG());
             Destroy(capture);
         }

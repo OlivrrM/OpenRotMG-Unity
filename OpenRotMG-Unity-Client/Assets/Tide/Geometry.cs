@@ -11,6 +11,11 @@ namespace Tide {
             float r=(f.X+f.W-.09f)*unitX,t=(f.Y+f.H-.09f)*unitY;
             uv[start]=new Vector2(u,t);uv[start+1]=new Vector2(r,t);
             uv[start+2]=new Vector2(r,v);uv[start+3]=new Vector2(u,v);
+            // The reflection pass needs the atlas bounds even on a single triangle.
+            if(groundEnd>0 && effectsEnd==0) {
+                origins[start]=new Vector2(f.X,f.Y);
+                spans[start]=new Vector2(f.W,f.H);
+            }
             Color32 shade=ColorOf(color,255);
             for(int i=start;i<start+4;i++) { modes[i]=new Vector2(mode,0); colors[i]=shade; }
         }
@@ -77,12 +82,15 @@ namespace Tide {
             // Flash builds four quadrants from the higher-priority neighbors only.
             if(id==255) return;
             int pattern=id;
+            // Enhanced shores replace the one-way edge mask with a two-sided
+            // transition. Keep ordinary ground blends and the title map intact.
+            bool shores=enhanced&&w!=null,liquid=shores&&(IsWater(id)||IsLava(id));
             bool any=false;
             for(int i=0;i<9;i++) {
                 int ox=x+i%3-1,oy=y+i/3-1;
                 int other=w==null?c.Background[2*((oy&127)*128+(ox&127))]:w.Ground(ox,oy);
                 Definition d=other==id||other<0||other>=253?null:c.Catalog.Find(-1-other);
-                if(d!=null && d.Blend>ground.Blend) {
+                if(d!=null && d.Blend>ground.Blend && (!shores||liquid==(IsWater(other)||IsLava(other)))) {
                     any=true; neighborTiles[i]=other;
                 }
                 else neighborTiles[i]=-1;

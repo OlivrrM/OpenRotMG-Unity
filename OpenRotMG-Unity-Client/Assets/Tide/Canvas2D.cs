@@ -48,6 +48,7 @@ namespace Tide {
             // Unity 5 material copies omit uniforms outside the Properties block.
             groundPass.SetTexture("_Surface",materialAtlas);
             groundPass.SetFloat("_MaterialScale",atlas.height/(float)materialAtlas.height);
+            groundPass.SetTexture("_Bank",bankMap);
             groundPass.SetTexture("_Terrain",waterMask);castPass.SetTexture("_Terrain",waterMask);
             groundPass.SetTexture("_Ripples",ripples);castPass.SetTexture("_Ripples",ripples);
             mesh.MarkDynamic(); mesh.vertices=vertices; mesh.subMeshCount=3;
@@ -108,7 +109,7 @@ namespace Tide {
         }
         public void Dispose() {
             Object.Destroy(groundPass);Object.Destroy(castPass);
-            Object.Destroy(materialAtlas); Object.Destroy(waterMask); Object.Destroy(ripples);
+            Object.Destroy(materialAtlas); Object.Destroy(waterMask); Object.Destroy(bankMap); Object.Destroy(ripples);
             if(radar!=null) Object.Destroy(radar);
             Object.Destroy(mesh); Object.Destroy(mat); Object.Destroy(atlas);
         }

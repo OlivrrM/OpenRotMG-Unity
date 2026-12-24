@@ -2,7 +2,8 @@ using UnityEngine;
 using Tide.Net;
 namespace Tide {
     public sealed partial class Canvas2D {
-        Texture2D materialAtlas,waterMask,ripples;
+        Texture2D materialAtlas,waterMask,bankMap,ripples;
+        readonly Color32[] bankColors=new Color32[64*64];
         readonly Color32[] terrainMask=new Color32[64*64];
         static int HeightOf(Color32 p) { return p.a==0?0:48+((p.r*54+p.g*183+p.b*19)>>8); }
         // RG = tangent normal, B = roughness, A = metallic. Keep the original albedo untouched.
@@ -29,6 +30,8 @@ namespace Tide {
             waterMask=new Texture2D(64,64,TextureFormat.RGBA32,false);
             waterMask.wrapMode=TextureWrapMode.Repeat;waterMask.filterMode=FilterMode.Bilinear;
             mat.SetTexture("_Terrain",waterMask);
+            bankMap=new Texture2D(64,64,TextureFormat.RGBA32,false);
+            bankMap.wrapMode=TextureWrapMode.Repeat;bankMap.filterMode=FilterMode.Bilinear;
             // Periodic wave slopes. Two drifting samples break up the repeat without screen-space swimming.
             const int n=128;
             ripples=new Texture2D(n,n,TextureFormat.RGBA32,false);
@@ -44,11 +47,19 @@ namespace Tide {
             }
             ripples.SetPixels32(noise);ripples.Apply(false,true);mat.SetTexture("_Ripples",ripples);
         }
-        public void SetWater(int x,int y,int water,int lava,int depth) {
-            terrainMask[(x&63)+64*(y&63)]=new Color32((byte)water,(byte)lava,(byte)depth,255);
+        // A bilinear lookup gives both the local material coverage and the colour
+        // of the adjacent shore. Empty and liquid cells contribute no land colour.
+        public void SetTerrain(int x,int y,int tile,bool water,bool lava) {
+            int i=(x&63)+64*(y&63);
+            int depth=!water?0:tile==0xb3||tile==0x73?45:tile==0xb2?118:221;
+            terrainMask[i]=new Color32((byte)(water?255:0),(byte)(lava?255:0),(byte)depth,255);
+            Definition bank=water||lava||tile<0||tile>=253?null:Catalog.Find(-1-tile);
+            int rgb=bank==null?0:bank.Color;
+            bankColors[i]=new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,(byte)(bank==null?0:255));
         }
         public void SetSky(Vector4 basis,Vector4 center,Vector2 sun) {
             waterMask.SetPixels32(terrainMask);waterMask.Apply(false,false);
+            bankMap.SetPixels32(bankColors);bankMap.Apply(false,false);
             castPass.SetVector("_Basis",basis); castPass.SetVector("_Center",center);
             groundPass.SetVector("_Basis",basis); groundPass.SetVector("_Center",center);
             mat.SetVector("_Sun",new Vector4(sun.x,sun.y,0,0));
@@ -71,8 +82,10 @@ namespace Tide {
                         if(mirror) p.y-=2*h;
                         else { p.y-=(1+ray.y)*h; p.x+=ray.x*h; }
                         vertices[count]=p;
-                        origins[count]=outline?origins[k]:Vector2.zero;
-                        spans[count]=outline?spans[k]:Vector2.zero;
+                        // Billboard coordinates are local. For mesh faces send a negative
+                        // span so the shader clamps the normalized UVs to this face's tile.
+                        origins[count]=outline?origins[k]:mirror&&model?origins[j]:Vector2.zero;
+                        spans[count]=outline?spans[k]:mirror&&model?-spans[j]:Vector2.zero;
                         uv[count]=uv[k];
                         modes[count]=new Vector2(mirror?-7:-6,Mathf.Max(0,h/scale));
                         Color32 col=colors[k];
@@ -105,7 +118,7 @@ namespace Tide {
                 int x=mx+dx,y=my+dy,t=Terrain(w,x,y);
                 bool lava=IsLava(t),water=IsWater(t);
                 wet|=water;
-                c.SetWater(x,y,water?255:0,lava?255:0,t==0xb3||t==0x73?45:t==0xb2?118:221);
+                c.SetTerrain(x,y,t,water,lava);
                 if(lava&&dx*dx+dy*dy<hot) {
                     hot=dx*dx+dy*dy;
                     Vector2 p=Project(x+.5f,y+.5f);

@@ -16,7 +16,7 @@ Shader "Tide/Coast" {
    #include "UnityCG.cginc"
    sampler2D _MainTex;
    sampler2D _MiniMap;
-   sampler2D _Surface,_Terrain,_Ripples;
+   sampler2D _Surface,_Terrain,_Bank,_Ripples;
    float _MaterialScale;
    float4 _Basis,_Center,_Sun;
    float4 _MainTex_TexelSize;
@@ -54,11 +54,19 @@ Shader "Tide/Coast" {
     float2 v=p-_Center.zw;
     return _Center.xy+float2(dot(v,_Basis.xy),dot(v,_Basis.zw));
    }
+   // Sample the moving fields at the centres of the original 8x8 tile texels.
+   // This grid turns and zooms with the map, independently of display resolution.
+   float2 artPixel(float2 w) {
+    return (floor(w*8)+.5)*.125;
+   }
    half4 swell(float2 w) {
     float t=_Time.y;
     half4 a=tex2Dlod(_Ripples,float4(w*.117+float2(.012,-.018)*t,0,0));
     half4 b=tex2Dlod(_Ripples,float4(w.yx*float2(.25,.39)+float2(-.021,.009)*t,0,0));
     return a*.66+b*.34;
+   }
+   half4 ripplesAt(float2 w) {
+    return swell(w*float2(.82,1.26));
    }
    fixed4 projected(Output i) {
     float2 w=worldAt(i.screen.xy);
@@ -66,16 +74,20 @@ Shader "Tide/Coast" {
     bool mirror=i.screen.z< -6.5;
     if(mirror) clip(terrain.r-.5);
     float height=i.screen.w;
-    half4 waves=swell(w*float2(1,1.7));
+    half4 waves=ripplesAt(artPixel(w));
     float2 warp=(waves.xy-.5)*min(1,height*4);
     float2 tex=i.uv;
     half valid=1;
     if(i.frame.z>.5) {
-     tex+=mirror?warp*1.6:float2(0,0);
+     if(mirror) tex=floor(tex+warp*1.35)+.5;
      float2 within=saturate(min(tex,i.frame.zw-tex)*2);
      valid=within.x*within.y;
      tex=(i.frame.xy+clamp(tex,.5,i.frame.zw-.5))*_MainTex_TexelSize.xy;
-    } else if(mirror) tex+=warp*_MainTex_TexelSize.xy;
+    } else if(mirror) {
+     float2 q=floor(tex*_MainTex_TexelSize.zw+warp)+.5;
+     if(i.frame.z<-.5) q=clamp(q,i.frame.xy+.5,i.frame.xy-i.frame.zw-.5);
+     tex=q*_MainTex_TexelSize.xy;
+    }
     half4 ink=tex2Dlod(_MainTex,float4(tex,0,0))*i.tint;
     half shade=ink.a*valid;
     if(!mirror) {
@@ -172,12 +184,19 @@ Shader "Tide/Coast" {
     }
     if(mode>6.5 && mode<7.5) return tex2Dlod(_MiniMap,float4(uv,0,0));
     #endif
+    #if defined(TIDE_FLOOR)
+    float2 w=artPixel(worldAt(i.screen.xy));
+    half2 terrain=tex2Dlod(_Terrain,float4((floor(w)+.5)/64,0,0)).rg;
+    #endif
     if(mode>15.5) {
      float2 mask=(floor(float2(mode-16,i.screen.w))+.5)*_MainTex_TexelSize.xy;
      i.tint.a*=tex2Dlod(_MainTex,float4(mask,0,0)).a;
      mode=1;
     } else if(mode>7.5) {
      float2 local=(uv*_MainTex_TexelSize.zw-i.frame.xy)/8;
+     #if defined(TIDE_FLOOR)
+     if(max(terrain.r,terrain.g)>.5) local=frac(float2(w.x,-w.y));
+     #endif
      float2 samplePixel=floor(frac(local+float2(mode-8,i.screen.w))*8);
      uv=(i.frame.xy+samplePixel+.5)*_MainTex_TexelSize.xy;
      mode=mode>9.5 ? 2 : 1;
@@ -191,10 +210,6 @@ Shader "Tide/Coast" {
     half key=illuminate(p,_Lamp);
     half fill=illuminate(p,_Beacon);
     half spark=illuminate(p,_Fire);
-    #if defined(TIDE_FLOOR)
-    float2 w=worldAt(i.screen.xy);
-    half3 terrain=tex2Dlod(_Terrain,float4((floor(w)+.5)/64,0,0)).rgb;
-    #endif
     half4 mat=tex2Dlod(_Surface,float4(uv.x,uv.y*_MaterialScale,0,0));
     half2 slope=mat.rg*2-1;
     half gloss=1-mat.b;
@@ -203,25 +218,37 @@ Shader "Tide/Coast" {
     half3 light=1+key*half3(1,.76,.36)+fill*half3(.25,.8,1)+spark*half3(1,.46,.13);
     c.rgb=c.rgb*(light+ridge*.27)+specular*gloss*gloss*saturate(.32+ridge);
     #if defined(TIDE_FLOOR)
-    if(mode<2.5 && terrain.g>.5) {
-     half4 flow=swell(w*.69);
-     half4 crust=swell(w*1.23+flow.xy*.42);
-     half cracks=1-smoothstep(.01,.085,abs(flow.a+.24*crust.b-.61));
-     half heat=saturate(flow.b*.92+cracks*.5+crust.r*.21);
-     half3 coal=lerp(half3(.32,.055,.018),half3(1,.28,.018),smoothstep(.32,.63,heat));
-     c.rgb=lerp(c.rgb,coal+half3(.62,.62,.22)*smoothstep(.63,1,heat),.79);
-    } else if(mode<2.5 && terrain.r>.5) {
-     half4 waves=swell(w*float2(1,1.7));
-     half4 bed=tex2Dlod(_Terrain,float4(w/64,0,0));
+    if(mode>2.5) return c;
+    half3 bed=tex2Dlod(_Terrain,float4(w/64,0,0)).rgb;
+    half4 bank=tex2Dlod(_Bank,float4(w/64,0,0));
+    half3 sand=bank.rgb/max(.01,bank.a);
+    if(terrain.g>.5) {
+     // Dark plates cool against the banks. Small hot seams move with the flow.
+     half4 flow=swell(w*.63);
+     half4 crust=swell(w*1.13+flow.xy*.36);
+     half cracks=1-smoothstep(.012,.09,abs(flow.a+.23*crust.b-.61));
+     half heat=saturate(flow.b*.69+crust.r*.21+cracks*.37-.49*bank.a);
+     half3 coal=lerp(half3(.30,.075,.047),half3(.97,.29,.046),smoothstep(.17,.58,heat));
+     coal+=half3(.18,.47,.13)*smoothstep(.57,.98,heat);
+     half3 molten=lerp(c.rgb,coal,.70);
+     c.rgb=lerp(molten,sand*half3(.82,.61,.54),bank.a*1.11);
+    } else if(terrain.r>.5) {
+     half4 waves=ripplesAt(w);
      half depth=bed.b;
-     half foam=(1-bed.r)*(.52+.48*waves.g);
      half2 n=waves.xy-.5;
-     half sky=saturate(.51+1.38*n.y-.68*n.x);
-     half sun=pow(saturate(1-14*dot(n-half2(.16,-.21),n-half2(.16,-.21))),14);
-     half caustic=1-smoothstep(0,.047,abs(waves.w+waves.z*.35-.69));
-     half3 water=lerp(half3(.08,.69,.65),half3(.025,.26,.45),depth);
-     c.rgb=lerp(c.rgb,water,.62)*(.86+.22*waves.z);
-     c.rgb+=sky*sky*half3(.14,.18,.22)+sun*half3(.54,.49,.33)+caustic*(1-depth)*.20+foam*.38;
+     half sky=saturate(.50+1.15*n.y-.55*n.x);
+     half2 glint=n-half2(.16,-.21);
+     half sun=1-smoothstep(.001,.018,dot(glint,glint));
+     half caustic=1-smoothstep(.008,.08,abs(waves.w+waves.z*.35-.69));
+     half3 water=lerp(half3(.13,.65,.63),half3(.055,.245,.47),depth);
+     water=lerp(c.rgb,water,.48)*(.88+.18*waves.z);
+     water+=sky*sky*half3(.075,.11,.14)+sun*half3(.24,.23,.17)+caustic*(1-depth)*.105;
+     half foam=bank.a*smoothstep(.50,.85,waves.g);
+     c.rgb=lerp(water,sand,bank.a*1.15)+foam*half3(.27,.35,.34);
+    } else {
+     // Tint the last few dry pixels too, without extending the reflection mask.
+     c.rgb=lerp(c.rgb,half3(.21,.57,.69),bed.r*.76);
+     c.rgb=lerp(c.rgb*half3(1,1-.44*bed.g,1-.63*bed.g),half3(.82,.22,.052),bed.g*.75);
     }
     #endif
     return c;

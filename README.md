@@ -1,6 +1,14 @@
 # OpenRotMG-Unity
 
-An independent Unity 5.4.1f1 client for [OpenRotMG](https://openrotmg.org/). [Download the Windows and Xbox 360 preview](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.3.0-preview). Online character death is permanent. Use a guest for initial tests and leave valuable characters in the regular client until the multiplayer paths have been checked on your hardware.
+An independent Unity 5.4.1f1 client for [OpenRotMG](https://openrotmg.org/). [Download the Windows and Xbox 360 preview](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.3.1-preview). Online character death is permanent. Use a guest for initial tests and leave valuable characters in the regular client until the multiplayer paths have been checked on your hardware.
+
+## Version 0.3.1 preview
+
+[Beach](https://github.com/OlivrrM/OpenRotMG-Unity/blob/v0.3.1-preview/Docs/Beach.png) · [Water reflections](https://github.com/OlivrrM/OpenRotMG-Unity/blob/v0.3.1-preview/Docs/Rotated.png) · [Lava pool](https://github.com/OlivrrM/OpenRotMG-Unity/blob/v0.3.1-preview/Docs/Caldera.png)
+
+Turn on **Options → Graphics → Enhanced Graphics** to see the new water and lava. Ripples, highlights and molten seams follow the terrain’s eight pixels per tile as the camera turns or zooms. Shallows pick up color from the bank. Lava darkens near cooler ground and casts a warm tint on the bordering pixels. The classic setting keeps the original tile art and edge masks.
+
+For a console update, keep your existing private `OpenRotMG.localkey` beside the new XEX if you use saved login. Replace the executable and the matching Media directory together.
 
 ## Version 0.3.0 preview
 

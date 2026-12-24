@@ -72,7 +72,7 @@ namespace Tide {
             foreach(Actor a in visible) {
                 Definition d=c.Catalog.Find(a.Type);
                 if(d!=null&&d.Ground&&a.Stat[2]>0)
-                    Floor(a.X-.5f,a.Y-.5f,d.Select(a.Id,a.Stat[61],Time.time),1,.015f);
+                    Floor(a.X-.5f,a.Y-.5f,d.Select(a.Id,a.Stat[61],Time.time),enhanced?3:1,.015f);
             }
             int groundOverlays=c.QuadCount;
             if(enhanced) Sunlight(w,opt,mx,my,reach);
