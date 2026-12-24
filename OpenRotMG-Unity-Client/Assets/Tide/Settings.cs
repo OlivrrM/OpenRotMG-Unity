@@ -11,13 +11,17 @@ namespace Tide {
             new int[]{12,13,14,15,16,17,18,19,21,22,34,35,10,11,25,23},
 #endif
             new int[]{20,-10,28,29,30,31,32,-15},
-#if UNITY_XBOX360 && !UNITY_EDITOR
+#if (UNITY_XBOX360 || UNITY_ANDROID) && !UNITY_EDITOR
             new int[]{-1,-14,-16},
 #else
             new int[]{-98,-1,-14,-16},
 #endif
             new int[]{-12,-8,-11},
+#if UNITY_ANDROID && !UNITY_EDITOR
+            new int[]{-4,-5,-17,-18,-19,-20,-21,-22}
+#else
             new int[]{-2,-4,-5,-17,-18,-19,-20,-21,-22,-6,-7}
+#endif
         };
         static readonly string[] gamepad={"Left stick","Right stick","RT","","LB","RB","RS click","LT","X","A","Y","LS click",
             "Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Back","D-pad right","D-pad left","Keyboard","RB + RS","","Settings",""};
@@ -25,6 +29,10 @@ namespace Tide {
             new int[]{0,1,2,7,4,5,6,-9,8,9,10,11,24},
             new int[]{12,13,14,15,16,17,18,19,21,22,-97,-96},
             new int[]{20,-10,-15}
+        };
+        static readonly string[][] touchHelp={
+            new string[]{"Move","Drag the left stick","Aim and fire","Drag the right stick","Ability","Tap for current target","Precise cast","Drag Ability into Fire, then release","Rotate","Hold the left or right arrow","Face north-east","Tap Reset","Camera zoom","Use minus and plus"},
+            new string[]{"Wear or use","Double-tap an item","Swap","Drag to another slot","Take loot","Double-tap a bag item","Health potion","Tap Potion","Interact","Tap Use","Return to Nexus","Tap Nexus","Teleport","Tap Map or a minimap marker"}
         };
         int optionsTab,editing=-1;
         internal static string KeyName(KeyCode key) {
@@ -57,10 +65,21 @@ namespace Tide {
                 int x=(2*n+1)*400/tabs.Length;
                 bool hover=Hover(x-65,65,130,40);
                 if(Ready&&!capture&&controls.Click&&hover) { optionsTab=n; selected=0; }
-                c.Label(controls.Pad&&n==0?"Controller":tabs[n],x,71,22,n==optionsTab?0xffffff:hover?Amber:Silver,true,true);
+                c.Label(TouchDeck.Mobile&&!controls.Pad&&n<2?(n==0?"Touch":"Items"):controls.Pad&&n==0?"Controller":tabs[n],x,71,22,n==optionsTab?0xffffff:hover?Amber:Silver,true,true);
                 if(n==optionsTab) c.RectAt(x-56,99,112,2,0xffffff);
             }
             int[] entries=controls.Pad&&optionsTab<3?padRows[optionsTab]:rows[optionsTab];int count=entries.Length;
+            bool mobile=TouchDeck.Mobile&&!controls.Pad;
+            if(mobile&&optionsTab<2) {
+                string[] hints=touchHelp[optionsTab];count=0;
+                for(int j=0;j<hints.Length;j+=2) {
+                    int y=126+23*j;
+                    c.Bevel(48,y,704,37,0x424242,3);
+                    c.Label(hints[j],66,y+7,20,0x84e4da);
+                    c.Label(hints[j+1],285,y+7,18,Silver,false,false,450);
+                }
+            }
+            if(mobile&&optionsTab==2) { entries=new int[]{-10,-15};count=2; }
             bool tutorial=remote!=null&&remote.Map=="Nexus";
             if(selected>=count+(tutorial?4:3)) selected=0;
             if(!capture) Move(count+(tutorial?4:3));
@@ -76,6 +95,7 @@ namespace Tide {
                     name=key==0?"Move":key==1?"Aim":"Fire";
                     if(key<2&&options.Values[6]) val=gamepad[1-key];
                 }
+                if(c.Compact&&index==0) val="Classic";
                 if(key>=0&&editing==key) val="Press key";
                 c.Bevel(x,y,124,32,on?0x999999:0x666666,4);
                 c.Bevel(x+2,y+2,120,28,0x262626,3);
@@ -83,8 +103,12 @@ namespace Tide {
                 c.Label(name,x+137,y+6,18,on?0xffffff:Silver,true,false,230);
                 if(on) tip=help?"Controller shortcuts":display?"Switch between a window and the full display":isKey?(capture?"Press a key, Delete to clear or Escape to cancel":
                     controls.Pad?"LB / RB to change tabs":"Select the binding to change it"):options.Help[index];
-                if(on&&controls.Pad&&key==1) tip="Tilt the stick to set ability range";
+                if(on&&controls.Pad&&(key==1||key==7)) tip="Hold LT and nudge the right stick for precise aim. Release LT to cast, B cancels.";
                 if(on&&controls.Pad&&key>=12&&key<20) tip="Open the inventory with Y, select a slot, then press X";
+                if(c.Compact&&index==0) {
+                    if(on) tip="This graphics chip uses the lightweight classic renderer.";
+                    continue;
+                }
                 if(pressed) {
                     if(help) return;
                     if(display) { ToggleDisplay(); return; }
@@ -98,7 +122,7 @@ namespace Tide {
             if(Link(count+1,"reset to defaults",111)) {
                 controls.Bind(-1,KeyCode.None);
                 controls.Centered=true;options.ZoomSteps=0;
-                for(int i=0;i<options.Values.Length;i++) if(options.Values[i]!=(i==8&&!controls.Pad)) options.Toggle(i);
+                for(int i=0;i<options.Values.Length;i++) if(options.Values[i]!=(i==8&&!controls.Pad&&!TouchDeck.Mobile)) options.Toggle(i);
             }
             if(Link(count+2,"back to home",690)) { Title();return; }
             if(tutorial&&Link(count+3,"tutorial",400,18,575)) {

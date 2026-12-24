@@ -128,7 +128,7 @@ namespace Tide {
                 i++;
             }
             if(Row(i,"Back",117+32*i)||Back) { remember=false; Go(Page.Online);return; }
-            Hint(loginNote!=""?loginNote:canStore?"Only remember your login on a private profile.":"For saved login, run PrepareLogin.ps1 beside the XEX first.");
+            Hint(loginNote!=""?loginNote:TouchDeck.Mobile?"This device only keeps your password for the session.":canStore?"Only remember your login on a private profile.":"For saved login, run PrepareLogin.ps1 beside the XEX first.");
         }
     }
 }

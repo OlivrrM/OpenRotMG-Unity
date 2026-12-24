@@ -8,6 +8,7 @@ namespace Tide.Net {
         public const int CampCount=8;
         public int Camps,Wave;
         public float Seconds { get { return elapsed; } }
+        readonly Actor[] supplies=new Actor[CampCount];
         readonly int[] camps=new int[CampCount];
         readonly bool[] visited=new bool[CampCount];
         readonly HashSet<int> explored=new HashSet<int>();
@@ -52,7 +53,7 @@ namespace Tide.Net {
                         Tiles[key]=reach==3?0x18:Tiles[key]==0x72?0x79:0xbd;
                     }
                 }
-                Actor cache=Add(0x500,tx,ty,"Supply cache");
+                Actor cache=supplies[i]=Add(0x500,tx,ty,"Supply cache");
                 cache.Stat[8]=0xa22; cache.Stat[9]=0xa23;
                 cache.Stat[10]=i%3==0?0xa99:i%3==1?0xa5d:0xad4;
                 cache.Stat[11]=i%2==0?0xa25:0xa9a;
@@ -68,8 +69,8 @@ namespace Tide.Net {
             for(int y=41;y<=47;y++) for(int x=41;x<=47;x++) Tiles[Cell(x,y)]=0x79;
             Add(0x1c7,44,43);
             Actor starter=Add(0x500,44,45,"Salvage");
-            starter.Stat[8]=Compass; starter.Stat[9]=0xa22; starter.Stat[10]=0xa5c;
-            Say("Equip the Cinder Compass in the bag at your feet.");
+            starter.Stat[8]=0xa22; starter.Stat[9]=0xa5c;
+            Say("Follow the trails. Scout three camps to earn the Cinder Compass.");
             Say("Search all eight camps, then return to the fountain.");
             Explore();
         }
@@ -87,7 +88,11 @@ namespace Tide.Net {
                 for(int i=0;i<CampCount;i++) if(!visited[i]&&hero.Distance2((camps[i]&65535)+.5f,(camps[i]>>16)+.5f)<6.25f) {
                     visited[i]=true; Camps++; Score+=100;
                     Label(hero,"Camp "+Camps+" / 8",0xffce62);
-                    Say(Camps==8?"Return to the central fountain!":"Camp secured. Search the supply cache.");
+                    if(Camps==3) {
+                        supplies[i].Stat[12]=Compass;
+                        Cue(-1,4);
+                        Say("Cinder Compass earned! Equip it from this supply cache.");
+                    } else Say(Camps==8?"Return to the central fountain!":"Camp secured. Search the supply cache.");
                 }
                 if(Camps==8&&hero.Distance2(44.5f,43.5f)<4) {
                     Won=Ended=true; Score+=500; return;

@@ -146,7 +146,7 @@ namespace Tide {
                 dropItem=world.Me.Stat[8+here];dropSlot=here; Go(Page.Drop);return;
             }
             if(here>=0&&Input.GetMouseButtonDown(1)) Tap(world.Me,here,1);
-            if(drag>=0&&!Input.GetMouseButton(0))
+            if(drag>=0&&!controls.TouchPointer&&!Input.GetMouseButton(0))
                 Release(here>=0?world.Me:loot>=0?bag:null,here>=0?here:loot);
         }
         void Inventory() {

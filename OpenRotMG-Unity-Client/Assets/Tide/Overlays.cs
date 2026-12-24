@@ -9,6 +9,17 @@ namespace Tide {
             if(i==count) return;
             uv[i]=Vector2.zero;uv[i+1]=Vector2.right;uv[i+2]=Vector2.one;uv[i+3]=Vector2.up;
         }
+        public void Stroke(Vector2 a,Vector2 b,float width,int color,int alpha) {
+            Vector2 d=(b-a).normalized;
+            Vector2 n=new Vector2(-d.y,d.x)*(width*.5f);
+            int i=count;
+            BoxAt(80,0,1,1,color,alpha);
+            if(count==i) return;
+            vertices[i]=new Vector3(a.x+n.x,360-a.y-n.y,Depth);
+            vertices[i+1]=new Vector3(b.x+n.x,360-b.y-n.y,Depth);
+            vertices[i+2]=new Vector3(b.x-n.x,360-b.y+n.y,Depth);
+            vertices[i+3]=new Vector3(a.x-n.x,360-a.y+n.y,Depth);
+        }
         public void Pointer(Vector2 tip,Vector2 root,float halfWidth,int color) {
             Vector2 d=(tip-root).normalized;
             Vector2 n=new Vector2(-d.y,d.x)*halfWidth;

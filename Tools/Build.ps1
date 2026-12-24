@@ -1,4 +1,4 @@
-param([ValidateSet("Prepare","Windows","ConsoleBuild")] [string]$Action="Prepare")
+param([ValidateSet("Prepare","Windows","ConsoleBuild","Android")] [string]$Action="Prepare")
 $ErrorActionPreference="Stop"
 $workspace=Split-Path $PSScriptRoot
 $project=Join-Path $workspace "OpenRotMG-Unity-Client"

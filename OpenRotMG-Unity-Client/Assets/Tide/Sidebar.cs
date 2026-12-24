@@ -38,8 +38,11 @@ namespace Tide {
                 if(slotOptions!=null&&slotOptions.Values[16]&&kind.Slot!=0&&!kind.Consumable) {
                     Definition def=c.Catalog.Find(item);
                     if(def!=null) {
-                        c.Bevel(x+17,y+24,23,16,0x101015,2,200);
-                        c.Label(def.Tier<0?"UT":"T"+def.Tier,x+28.5f,y+25,12,def.Tier<0?0xe6a3ff:0xffffff,true,true,22);
+                        string tier=def.Tier<0?"UT":"T"+def.Tier;
+                        float tx=x+39-c.Measure(tier,14,true)*.5f;
+                        for(int k=0;k<4;k++)
+                            c.Label(tier,tx+(k==0?-1:k==1?1:0),y+25+(k==2?-1:k==3?1:0),14,0x17141e,true,true,25,false);
+                        c.Label(tier,tx,y+25,14,def.Tier<0?0xe6a3ff:0xffffff,true,true,25,false);
                     }
                 }
             } else if(index>=0&&index<4&&player.Kind.Slots!=null) {

@@ -37,3 +37,9 @@
 **/*.spa
 **/.env
 *.localkey
+*.p12
+*.dpapi
+*.keystore
+*.jks
+*.apk
+*.idsig

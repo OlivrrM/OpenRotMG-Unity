@@ -67,6 +67,11 @@ namespace Tide {
 
         void Awake() {
             Application.targetFrameRate=60;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            Input.simulateMouseWithTouches=false;
+            Input.multiTouchEnabled=true;
+            Screen.sleepTimeout=SleepTimeout.NeverSleep;
+#endif
             Application.runInBackground=true;
             QualitySettings.vSyncCount=1;
             // Sampling across a sprite-sheet boundary at a partially covered pixel leaks adjacent tiles.
@@ -89,6 +94,10 @@ namespace Tide {
 #endif
         }
         void Go(Page destination) {
+            touch.Clear();
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if(input!=null) { input.active=false;input=null; }
+#endif
             fromChat=false;
             if(destination==Page.Online) remember=false;
             if(destination==Page.Pause&&!controls.Pad) { back=Page.Playing; destination=Page.Options; }
@@ -243,10 +252,18 @@ namespace Tide {
         void Update() {
             float aspect=Screen.width/(float)Mathf.Max(1,Screen.height);
             cam.aspect=aspect;
-            cam.orthographicSize=Mathf.Max(180,(world!=null&&page!=Page.Finish&&options.Values[1]?320:240)/aspect);
+            if(TouchDeck.Mobile) { options.Values[1]=false; if(c.Compact) options.Values[0]=false; }
+            cam.orthographicSize=Mathf.Max(180,(TouchDeck.Mobile||world!=null&&page!=Page.Finish&&options.Values[1]?320:240)/aspect);
             if(!review && editing<0 && (controls.Keys[23]==KeyCode.F11 || page!=Page.Login&&page!=Page.Chat&&page!=Page.Rename)
                 && controls.Press(23))
                 ToggleDisplay();
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            if(!review && (page==Page.Online||page==Page.Title)&&Input.GetKeyDown(KeyCode.F3)) {
+                showSurvival=!showSurvival;
+                if(page==Page.Title&&showSurvival) Go(Page.Online);
+                selected=showSurvival?3:0;
+            }
+#endif
             bool waiting=profile.Loading;
             profile.Tick();
             if(profile.Loading) {
@@ -262,8 +279,12 @@ namespace Tide {
 #if UNITY_STANDALONE_WIN
             if(review) {
                 controls.Pad=reviewPad;
+                if(previewDeck) touch.Apply(controls,options,true,false,.016f);
                 if(reviewPointer!=Vector2.zero) controls.Pointer=reviewPointer;
             }
+#endif
+#if UNITY_ANDROID && !UNITY_EDITOR
+            ReadMobile();
 #endif
             sounds.Settings(options,review);
             Network();
@@ -275,7 +296,7 @@ namespace Tide {
             if(page==Page.Playing && remote!=null && accepting && (Input.GetKeyDown(KeyCode.P)||controls.People))
                 OpenPlayers();
             if(page==Page.Playing && remote!=null && accepting && controls.MapPeople) ShowTargets(Vector2.zero,true);
-            if(accepting && page==Page.Playing && remote!=null && (controls.Press(20)||controls.Press(28)||controls.Press(29)||controls.Press(30)||Input.GetKeyDown(KeyCode.JoystickButton6))) {
+            if(accepting && page==Page.Playing && remote!=null && (touch.Chat||controls.Press(20)||controls.Press(28)||controls.Press(29)||controls.Press(30)||Input.GetKeyDown(KeyCode.JoystickButton6))) {
                 line=controls.Press(28)?"/":controls.Press(29)?"/tell ":controls.Press(30)?"/guild ":""; Go(Page.Chat);
             }
             if(page==Page.Playing && accepting && world!=null && world.Me!=null) {
@@ -327,6 +348,7 @@ namespace Tide {
             painter.InventoryIndex=page==Page.Bag?selected:-1;
             painter.MapHover=page==Page.Playing;
             painter.HeldIndex=page==Page.Bag&&slot>=0?slot+(holder==world.Me?0:12):-1;
+            painter.OfflineWorld=localGame||island!=null&&!island.Survival;
             if(page==Page.Finish) DeathBackdrop();
             else if(page!=Page.Waiting && world!=null && world.Me!=null) painter.WorldView(world,options,controls);
             else painter.Title(page==Page.Title);
@@ -335,15 +357,18 @@ namespace Tide {
                 c.Icon(dragItem,controls.Pointer.x-12,controls.Pointer.y-12,24);
             if(showPerformance&&page==Page.Playing&&world!=null&&world.Me!=null) Performance();
             if((page==Page.Playing||page==Page.Roster)&&Time.unscaledTime<loadingFadeUntil) Loading(Mathf.SmoothStep(0,1,(loadingFadeUntil-Time.unscaledTime)*2));
+            if(page==Page.Playing && (TouchDeck.Mobile&&!controls.Pad||previewDeck)) touch.Draw(c);
             if(profile.Saving) c.Text("SAVING",5,5,1,C.Gold);
             if(page==Page.Title && profile.Temporary) c.Text("TEMPORARY SESSION  /  SAVES UNAVAILABLE",280,339,1,C.Gold);
             painter.Finish();
             oldPointer=controls.Pointer;
         }
+        bool previewDeck;
         bool focused=true;
         void OnApplicationFocus(bool focus) {
             focused=focus;
             if(focus) return;
+            touch.Clear();
             drag=-1; dragOwner=tapOwner=null; blocked=true;
             if(controls!=null) controls.AutoFire=false;
             Cursor.visible=true;
@@ -362,6 +387,13 @@ namespace Tide {
             if(Controls.Stick(new Vector2(.1f,.1f),.19f)!=Vector2.zero ||
                 Mathf.Abs(Controls.Stick(new Vector2(1,1),.19f).magnitude-1)>.001f)
                 throw new InvalidOperationException("Stick test failed");
+            Controls testPad=new Controls();
+            testPad.AimStick(Vector2.right,false,.016f,30,false);
+            float before=testPad.Reach;
+            testPad.AimStick(Vector2.right*.2f,false,.016f,30,false);
+            if(testPad.Reach!=before) throw new InvalidOperationException("Aim drift on stick return");
+            testPad.AimStick(Vector2.left,true,.05f,30,false);
+            if(testPad.Reach>=before || testPad.Reach<before-1) throw new InvalidOperationException("Precision speed");
             Debug.Log("TIDE stick tests OK");
             foreach(int scale in new int[]{20,30,40}) for(int i=0;i<360;i++) {
                 Vector2 dir=Controls.Rotate(Vector2.right,i*Mathf.Deg2Rad);
@@ -371,6 +403,22 @@ namespace Tide {
             }
             Debug.Log("TIDE 1080 controller aim limits OK");
             Array.Clear(options.Values,0,options.Values.Length);
+            if(c.Compact) {
+                Solo(); previewDeck=true;
+                yield return new WaitForSeconds(.3f);
+                yield return new WaitForEndOfFrame();Capture("Compact");
+                for(int i=0;i<3;i++) {
+                    float limit=Time.realtimeSinceStartup+2;
+                    while(painter.NextHearth==Vector2.zero&&Time.realtimeSinceStartup<limit) yield return null;
+                    if(painter.NextHearth==Vector2.zero) throw new InvalidOperationException("No reachable hearth");
+                    island.Me.Place(painter.NextHearth.x,painter.NextHearth.y);
+                    yield return null;yield return new WaitForEndOfFrame();
+                }
+                if(painter.LitHearths!=3) throw new InvalidOperationException("Firewatch progress");
+                Capture("Firewatch");
+                Debug.Log("TIDE compact renderer and three offline braziers OK");
+                Debug.Log("TIDE review complete"); Application.Quit(); yield break;
+            }
             if(soloReview) {
                 yield return StartCoroutine(SoloReview());
                 Debug.Log("TIDE review complete"); Application.Quit(); yield break;
@@ -499,7 +547,15 @@ namespace Tide {
             options.Values[0]=options.Values[1]=options.Values[16]=options.Values[17]=options.Values[18]=true;
             reviewPad=true;reviewPointer=Vector2.zero;controls.ScreenAim=Vector2.right;controls.Reach=4;
             yield return null; yield return new WaitForEndOfFrame(); Capture("Salvage");
-            island.Swap(island.Near(false),0,island.Me,3);
+            if(island.Near(false).Stat[8]==Island.Compass) throw new InvalidOperationException("Free compass");
+            for(int j=0;j<3;j++) {
+                int camp=island.CompassGoal;
+                island.Me.Place((camp&65535)+.5f,(camp>>16)+.5f);
+                island.Step(.016f,0,0);
+            }
+            island.Swap(island.Near(false),4,island.Me,3);
+            if(island.Me.Stat[11]!=Island.Compass) throw new InvalidOperationException("Camp reward");
+            island.Me.Place(44.5f,44.5f);island.Labels.Clear();
             yield return null; yield return new WaitForEndOfFrame(); Capture("Survival");
             Go(Page.Options); optionsTab=5;
             yield return null; yield return new WaitForEndOfFrame(); Capture("Quality");
@@ -516,6 +572,28 @@ namespace Tide {
             yield return null;yield return new WaitForEndOfFrame();Capture("Lagoon");
             controls.Rotation=.61f;
             yield return null;yield return new WaitForEndOfFrame();Capture("Rotated");
+            previewDeck=true;
+            touch.Begin(controls);
+            touch.Finger(7,new Vector2(55,234),TouchPhase.Began,true,controls,options);
+            touch.Finger(3,new Vector2(618,235),TouchPhase.Began,true,controls,options);
+            touch.Apply(controls,options,true,false,.016f);
+            if(!controls.Shoot||controls.Move.magnitude<.2f) throw new InvalidOperationException("Dual stick touch");
+            yield return null;yield return new WaitForEndOfFrame();Capture("Mobile");
+            touch.Finger(3,new Vector2(618,235),TouchPhase.Ended,true,controls,options);
+            touch.Finger(9,new Vector2(600,320),TouchPhase.Began,true,controls,options);
+            touch.Finger(9,new Vector2(578,241),TouchPhase.Moved,true,controls,options);
+            touch.Finger(9,new Vector2(578,241),TouchPhase.Ended,true,controls,options);
+            touch.Apply(controls,options,true,false,.016f);
+            if(!controls.Cast||controls.Shoot||controls.ScreenAim.x>=0) throw new InvalidOperationException("Touch cast target");
+            Debug.Log("TIDE touch move, fire, release to cast and precision stick OK");
+            touch.Clear();controls.TouchAim=previewDeck=false;
+            controls.Rotation=0;
+            island.Me.Place(44.5f,46.5f);
+            yield return new WaitForSeconds(.25f);
+            island.Me.Place(45.1f,46.5f);
+            yield return new WaitForSeconds(.16f);
+            yield return new WaitForEndOfFrame(); Capture("Wake");
+            island.Me.Place(44.5f,44.5f);
             // A broad pool and a thin channel exercise opposite banks and inner corners.
             island.Actors.Clear();island.Actors.Add(1,playerFixture);
             for(int y=32;y<=56;y++) for(int x=32;x<=56;x++) {
@@ -525,6 +603,8 @@ namespace Tide {
             }
             controls.Rotation=0;
             yield return null;yield return new WaitForEndOfFrame();Capture("Caldera");
+            island.Me.Place(47.5f,45.5f);
+            yield return new WaitForSeconds(.25f); yield return new WaitForEndOfFrame(); Capture("Spatter");
             Title();
             Debug.Log("TIDE review complete"); Application.Quit();
         }

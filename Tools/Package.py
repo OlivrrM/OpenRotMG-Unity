@@ -3,12 +3,14 @@ from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 from hashlib import sha256
 from os import replace
+from shutil import copyfile
 
 root = Path(__file__).resolve().parents[1]
 project = root / 'OpenRotMG-Unity-Client'
 packages = root / 'Packages'
 packages.mkdir(exist_ok=True)
-common = [root / 'README.md', root / 'Notices/OpenRotMG-Server-LICENSE.txt']
+common = [root / 'README.md',root / 'GUIDE.md',root / 'Notices/OpenRotMG-Server-LICENSE.txt']
+common += [root/'Docs'/(shot+'.png') for shot in ('Teleport','SoloRealm','Beach','Mobile','Survival','Quality')]
 digests = []
 
 def package(label, pairs):
@@ -35,8 +37,10 @@ def entries(paths):
 
 sources = common + [root / n for n in ['Tools/ClassicData.py','Tools/ClassicFont.java',
     'Tools/ProtocolData.py','Tools/ImportArt.cs','Tools/ImportArt.ps1','Tools/Package.py','Tools/BuildSolo.py','Tools/ImportSfx.ps1',
-    'Tools/PrepareLogin.ps1','Tools/Test.ps1','Tools/Review.ps1','Tools/Build.ps1','Tests/Checks.cs','Tests/packets.txt',
+    'Tools/PrepareLogin.ps1','Tools/SignAndroid.ps1','Tools/Test.ps1','Tools/Review.ps1','Tools/Build.ps1','Tests/Checks.cs','Tests/packets.txt',
     'Play.cmd','.gitignore','.gitattributes']]
+sources += [project/'Assets'/p for p in ('Plugins.meta','Plugins/Android.meta',
+    'Plugins/Android/AndroidManifest.xml','Plugins/Android/AndroidManifest.xml.meta')]
 sources += [project/'Assets/Tide/Editor/WindowsIcon.png',project/'Assets/Tide.meta',project/'ProjectSettings/ProjectVersion.txt']
 sources += [p for p in (project/'Assets/Tide').rglob('*') if p.is_file() and
             p.suffix in {'.cs','.shader','.meta','.unity','.bytes'} and not any(x.startswith('Supplied') for x in p.parts)]
@@ -68,4 +72,14 @@ for target, executable in [('Xbox360','Xbox360.xex'),('Windows','OpenRotMG-Unity
             if runtime.read_bytes()!=p.read_bytes(): raise ValueError('Stale data '+str(runtime))
             binaries.append(runtime)
         package(target,entries(common+[root/'Play.cmd']+binaries))
+apk=root/'Builds/Android/OpenRotMG-Unity.apk'
+if apk.is_file():
+    with ZipFile(apk) as z:
+        if z.testzip() is not None or not {'AndroidManifest.xml','lib/armeabi-v7a/libunity.so','classes.dex'} <= set(z.namelist()):
+            raise ValueError('Incomplete Android package')
+    deploy=packages/apk.name
+    copyfile(apk,deploy)
+    if deploy.read_bytes()!=apk.read_bytes(): raise ValueError('APK copy failed')
+    digests.append(sha256(deploy.read_bytes()).hexdigest()+'  '+deploy.name)
+    print(deploy.name,deploy.stat().st_size,'bytes')
 (packages/'SHA256SUMS.txt').write_text('\n'.join(digests)+'\n',encoding='ascii')

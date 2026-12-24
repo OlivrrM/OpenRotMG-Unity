@@ -22,7 +22,7 @@ namespace Tide {
         }
         // The original stage is 800 x 600. At 60% scale, its 600-pixel square world is 360 wide.
         void Playfield(World w,Options opt,Controls pad) {
-            enhanced=opt.Values[0]; size=opt.Scale;
+            enhanced=opt.Values[0]&&!c.Compact; size=opt.Scale;
             focusY=pad.CenterY;c.Wide=opt.Values[1];
             left=c.Wide?0:80; right=520-left;
             player=w.Me;
@@ -90,6 +90,10 @@ namespace Tide {
                 int ground=w.Ground((int)a.X,(int)a.Y);
                 if(Submerged(ground)&&!a.Kind.Player) continue;
                 float span=Mathf.Max(.60f*size,k*Mathf.Clamp(d.Tiles[0].W/8f,.6f,2));
+                if(enhanced) {
+                    c.Soft(p.x,p.y-.7f,1.18f*span,.55f*span,113);
+                    c.Soft(p.x,p.y-.3f,span*.73f,span*.30f,89);continue;
+                }
                 c.Soft(p.x,p.y-.7f,1.34f*span,.62f*span,146);
                 c.Soft(p.x,p.y-.36f*span,1.32f*span,1.38f*span,57);
             }
@@ -97,12 +101,14 @@ namespace Tide {
                 Vector2 p=Project(gate.X,gate.Y);
                 c.Label(gate.Name,(p.x-c.Origin)/.6f,(p.y+3)/.6f,16,0xffffff,true,true,210);
             }
+            Firewatch(w);
             c.GroundDepth(groundOverlays,focusY,pivot.z-.9f);
             foreach(Actor a in visible) {
                 c.Depth=Point(a.X,a.Y).z-size*.35f;
                 DrawActor(w,a,opt);
             }
             c.Depth=0;
+            if(enhanced) Spray();
             foreach(Bolt bolt in w.Bolts) {
                 Vector2 p=Project(bolt.X,bolt.Y);
                 if(p.x<left-30 || p.x>right+30 || p.y< -30 || p.y>390) continue;
@@ -145,23 +151,28 @@ namespace Tide {
             }
             chatCount=0;
             if(w.Notice>0 && !opt.Values[9]) Messages(w,pad);
-            if(MapHover && InventoryIndex<0 && (pad.Pad||!pad.OverPanel&&ChatTarget(w as Session,pad.Pointer)==null)) {
+            if(MapHover && InventoryIndex<0 && (pad.Pad||pad.TouchAim||!pad.OverPanel&&ChatTarget(w as Session,pad.Pointer)==null)) {
                 Vector2 p=new Vector2(FocusX,focusY)+new Vector2(pad.ScreenAim.x,pad.ScreenAim.y*PitchCos)*pad.Reach*size;
                 Vector2 origin=new Vector2(FocusX,focusY);
                 Vector2 dir=new Vector2(pad.ScreenAim.x,pad.ScreenAim.y*PitchCos).normalized;
-                if(opt.Values[20]) for(float along=20;along<(p-origin).magnitude-8;along+=9)
-                    Marker(origin+dir*along,1,0xffffa2);
-                if(pad.Pad) {
-                    float length=Mathf.Max(size*.74f,21);
+                bool guided=pad.Pad||pad.TouchAim;
+                int ink=pad.Precision?0xffdc71:guided?0x51fff4:0xffffff;
+                float len=(p-origin).magnitude;
+                float length=Mathf.Min(len-17,Mathf.Max(size*.74f,21));
+                if(guided&&length>9) {
                     c.Pointer(origin+dir*(length+6),origin+dir*(length-5),6,0x081b2d);
-                    c.Pointer(origin+dir*(length+4),origin+dir*(length-4),4,0x51fff4);
-                    c.Soft(p.x,p.y,25,25,145);
+                    c.Pointer(origin+dir*(length+4),origin+dir*(length-4),4,ink);
                 }
-                int arm=opt.Values[4]?6:pad.Pad?5:3;
+                float lead=guided?length+6:16;
+                if((opt.Values[20]||guided)&&len>lead+14) {
+                    Vector2 a=origin+dir*lead,b=p-dir*12;
+                    c.Stroke(a,b,1.6f,0x072237,54);
+                    c.Stroke(a,b,.78f,ink,opt.Values[20]||pad.Precision?162:96);
+                }
+                int arm=opt.Values[4]?6:guided?5:3;
                 for(int j=-1;j<=1;j+=2) {
                     float x=p.x+j*(arm+2)-arm/2f, y=p.y+j*(arm+2)-arm/2f;
                     c.BoxAt(x-1,p.y-2,arm+2,4,0x111111); c.BoxAt(p.x-2,y-1,4,arm+2,0x111111);
-                    int ink=pad.Pad?0x51fff4:0xffffff;
                     c.BoxAt(x,p.y-1,arm,2,ink); c.BoxAt(p.x-1,y,2,arm,ink);
                 }
             }
@@ -192,9 +203,6 @@ namespace Tide {
                 int width=12*Mathf.Min(4,count)+2,height=count>4?26:14;
                 float x=Mathf.Clamp(p.x-width/2,left+2,right-width-2),y=p.y-24-height;
                 if(y<0) y=p.y+3;
-                if(x<FocusX+24&&x+width>FocusX-24&&y<focusY+20&&y+height>focusY-size-10)
-                    y=focusY-size-height-16;
-                c.BoxAt(x,y,width,height,0x14131a,215);
                 int at=0;
                 for(int i=8;i<16;i++) if(bag.Stat[i]>=0) {
                     c.Icon(bag.Stat[i],x+2+at%4*12,y+2+at/4*12,10);

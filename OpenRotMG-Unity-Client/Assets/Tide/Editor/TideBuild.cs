@@ -92,6 +92,26 @@ namespace Tide {
         [MenuItem("OpenRotMG-Unity/Build Xbox 360")]
         public static void ConsoleBuild() { Build(BuildTarget.XBOX360, "Xbox360"); }
 
+        [MenuItem("OpenRotMG-Unity/Build Android")]
+        public static void Android() {
+            PlayerSettings.bundleIdentifier="org.openrotmg.unityclient";
+            PlayerSettings.bundleVersion="0.4.0";
+            PlayerSettings.Android.bundleVersionCode=400;
+            PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel9;
+            PlayerSettings.Android.targetDevice=AndroidTargetDevice.ARMv7;
+            PlayerSettings.Android.forceInternetPermission=true;
+            PlayerSettings.Android.keystoreName="";
+            PlayerSettings.Android.keyaliasName="";
+            PlayerSettings.defaultInterfaceOrientation=UIOrientation.AutoRotation;
+            PlayerSettings.allowedAutorotateToPortrait=false;
+            PlayerSettings.allowedAutorotateToPortraitUpsideDown=false;
+            PlayerSettings.allowedAutorotateToLandscapeLeft=true;
+            PlayerSettings.allowedAutorotateToLandscapeRight=true;
+            PlayerSettings.use32BitDisplayBuffer=true;
+            WindowsIcon();
+            Build(BuildTarget.Android,"Android/OpenRotMG-Unity.apk");
+        }
+
         static void Build(BuildTarget target, string output) {
             if (target==BuildTarget.XBOX360 && String.IsNullOrEmpty(PlayerSettings.xboxTitleId))
                 PlayerSettings.xboxTitleId=LocalTitle;

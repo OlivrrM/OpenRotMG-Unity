@@ -60,8 +60,9 @@ namespace Tide {
             c.Bevel(209,128,382,344,0x999999,8);
             c.Bevel(211,130,378,340,Slate,6);
             c.Label("Play",400,150,30,0xffffff,true,true);
-            Move(5);
-            for(int i=0;i<4;i++) {
+            int modes=showSurvival?4:3;
+            Move(modes+1);
+            for(int i=0;i<modes;i++) {
                 int y=203+53*i;
                 bool hit=Select(i,Hover(242,y,316,42));
                 c.Bevel(242,y,316,42,selected==i?0x696969:0x505050);
@@ -74,7 +75,7 @@ namespace Tide {
                 return;
             }
             c.Label(profile.Temporary?"Guest progress is temporary.":"Character death online is permanent.",400,427,14,Silver,false,true);
-            if(Link(4,"back",400,36,520)||Back) Title();
+            if(Link(modes,"back",400,36,520)||Back) Title();
         }
         void Notify(string text) { dialogText=text;Go(Page.Notice); }
         void Interact() {

@@ -19,8 +19,8 @@ namespace Tide {
                 int gy=((y&7)==0?mid:HeightOf(src[j-width]))-((y&7)==7?mid:HeightOf(src[j+width]));
                 int chroma=Mathf.Max(p.r,Mathf.Max(p.g,p.b))-Mathf.Min(p.r,Mathf.Min(p.g,p.b));
                 bool alloy=(chroma<24&&mid>128)||(p.r>180&&p.g>110&&p.b<85);
-                int gloss=Mathf.Clamp((mid-54)/3+(alloy?78:0),0,195);
-                dst[j]=new Color32((byte)(128+gx/6),(byte)(128+gy/6),(byte)(236-gloss),(byte)(alloy?128:7));
+                int gloss=Mathf.Clamp((mid-54)/3+(alloy?100:0),0,206);
+                dst[j]=new Color32((byte)(128+gx/4),(byte)(128+gy/4),(byte)(236-gloss),(byte)(alloy?181:7));
             }
             materialAtlas=new Texture2D(width,height,TextureFormat.RGBA32,false);
             materialAtlas.filterMode=FilterMode.Point;
@@ -52,7 +52,7 @@ namespace Tide {
         public void SetTerrain(int x,int y,int tile,bool water,bool lava) {
             int i=(x&63)+64*(y&63);
             int depth=!water?0:tile==0xb3||tile==0x73?45:tile==0xb2?118:221;
-            terrainMask[i]=new Color32((byte)(water?255:0),(byte)(lava?255:0),(byte)depth,255);
+            terrainMask[i]=new Color32((byte)(water?255:0),(byte)(lava?255:0),(byte)depth,0);
             Definition bank=water||lava||tile<0||tile>=253?null:Catalog.Find(-1-tile);
             int rgb=bank==null?0:bank.Color;
             bankColors[i]=new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,(byte)(bank==null?0:255));
@@ -72,7 +72,7 @@ namespace Tide {
             for(int pass=0;pass<3;pass++) {
                 bool mirror=pass==0;
                 if(mirror?!water:!shadows||pass==2&&power<.08f) continue;
-                Vector2 ray=pass==1?sun:local;
+                Vector2 ray=(pass==1?sun:local)*(model?1:.62f);
                 for(int j=from;j<end&&count<vertices.Length-18000;j+=4) {
                     bool outline=modes[j].x<=-3;
                     if(!mirror&&!model&&!outline) continue;
@@ -89,7 +89,7 @@ namespace Tide {
                         uv[count]=uv[k];
                         modes[count]=new Vector2(mirror?-7:-6,Mathf.Max(0,h/scale));
                         Color32 col=colors[k];
-                        col.a=(byte)(col.a*(mirror?.62f:pass==1?(model?.125f:.29f):power*.16f));
+                        col.a=(byte)(col.a*(mirror?.62f:pass==1?(model?.145f:.205f):power*.115f));
                         colors[count++]=col;
                     }
                 }
@@ -112,12 +112,12 @@ namespace Tide {
                 id==0x72||id==0x73||id==0xbc||id==0xb1||id==0xb2||id==0xb3||id==0xc9||id==0xfa||id==0xed);
         }
         void Sunlight(World w,Options opt,int mx,int my,int reach) {
-            bool wet=false;
+            bool wet=false,liquid=false;
             float hot=1e6f;
             for(int dy=-reach-3;dy<=reach+3;dy++) for(int dx=-reach-3;dx<=reach+3;dx++) {
                 int x=mx+dx,y=my+dy,t=Terrain(w,x,y);
                 bool lava=IsLava(t),water=IsWater(t);
-                wet|=water;
+                wet|=water; liquid|=lava||water;
                 c.SetTerrain(x,y,t,water,lava);
                 if(lava&&dx*dx+dy*dy<hot) {
                     hot=dx*dx+dy*dy;
@@ -125,7 +125,11 @@ namespace Tide {
                     fire=new Vector4(p.x,p.y,1/(size*2.6f),.15f);
                 }
             }
+            if(liquid) Current(w,mx,my);
+            else liquidWorld=null;
             foreach(Actor torch in visible) {
+                if(!opt.Values[13]&&(torch.Kind.Solid||c.Models.ContainsKey(torch.Type)))
+                    c.Occluder((int)torch.X,(int)torch.Y);
                 int id=torch.Type;
                 if(id!=0x121&&id!=0x131&&id!=0x151&&id!=0x161&&id!=0x171&&id!=0x1c6&&id!=0x201) continue;
                 float distance=player.Distance2(torch.X,torch.Y);

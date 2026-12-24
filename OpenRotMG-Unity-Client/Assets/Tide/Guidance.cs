@@ -6,7 +6,10 @@ namespace Tide {
         void TravelGuide(Island coast) {
             c.BoxAt(left+5,5,137,17,0x15161d,215);
             c.Label("HORDE  "+coast.Wave+"     CAMPS  "+coast.Camps+" / 8",(left+11-c.Origin)/.6f,15,14,0xffdb85);
-            if(player.Stat[11]!=Island.Compass) return;
+            if(player.Stat[11]!=Island.Compass) {
+                if(coast.Camps<3) c.Label("Compass   "+coast.Camps+" / 3 camps",(left+10-c.Origin)/.6f,40,14,0xffdc85);
+                return;
+            }
             int goal=coast.CompassGoal;
             Vector2 center=new Vector2(FocusX,focusY);
             Vector2 d=Project((goal&65535)+.5f,(goal>>16)+.5f)-center;

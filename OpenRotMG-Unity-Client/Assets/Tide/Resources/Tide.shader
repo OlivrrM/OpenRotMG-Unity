@@ -16,7 +16,7 @@ Shader "Tide/Coast" {
    #include "UnityCG.cginc"
    sampler2D _MainTex;
    sampler2D _MiniMap;
-   sampler2D _Surface,_Terrain,_Bank,_Ripples;
+   sampler2D _Surface,_Terrain,_Bank,_Ripples,_Wake;
    float _MaterialScale;
    float4 _Basis,_Center,_Sun;
    float4 _MainTex_TexelSize;
@@ -65,8 +65,14 @@ Shader "Tide/Coast" {
     half4 b=tex2Dlod(_Ripples,float4(w.yx*float2(.25,.39)+float2(-.021,.009)*t,0,0));
     return a*.66+b*.34;
    }
-   half4 ripplesAt(float2 w) {
-    return swell(w*float2(.82,1.26));
+   half3 wakeAt(float2 w) {
+    return tex2Dlod(_Wake,float4(w/32,0,0)).rgb-.50196;
+   }
+   half4 ripplesAt(float2 w,half3 wake) {
+    half4 waves=swell(w*float2(.82,1.26));
+    waves.xy+=wake.xy*1.42;
+    waves.z+=wake.z*.64;
+    return waves;
    }
    fixed4 projected(Output i) {
     float2 w=worldAt(i.screen.xy);
@@ -74,29 +80,38 @@ Shader "Tide/Coast" {
     bool mirror=i.screen.z< -6.5;
     if(mirror) clip(terrain.r-.5);
     float height=i.screen.w;
-    half4 waves=ripplesAt(artPixel(w));
+    float2 grid=artPixel(w);
+    half4 waves=ripplesAt(grid,wakeAt(grid));
     float2 warp=(waves.xy-.5)*min(1,height*4);
     float2 tex=i.uv;
     half valid=1;
     if(i.frame.z>.5) {
-     if(mirror) tex=floor(tex+warp*1.35)+.5;
+     if(mirror) tex+=warp*(1.02+height*.44);
      float2 within=saturate(min(tex,i.frame.zw-tex)*2);
      valid=within.x*within.y;
      tex=(i.frame.xy+clamp(tex,.5,i.frame.zw-.5))*_MainTex_TexelSize.xy;
     } else if(mirror) {
-     float2 q=floor(tex*_MainTex_TexelSize.zw+warp)+.5;
+     float2 q=tex*_MainTex_TexelSize.zw+warp*(1+height*.62);
      if(i.frame.z<-.5) q=clamp(q,i.frame.xy+.5,i.frame.xy-i.frame.zw-.5);
      tex=q*_MainTex_TexelSize.xy;
     }
     half4 ink=tex2Dlod(_MainTex,float4(tex,0,0))*i.tint;
     half shade=ink.a*valid;
     if(!mirror) {
-     shade*=saturate(1-.38*height)*(1-.54*terrain.r);
+     if(i.frame.z>.5) {
+      // A small contact shadow widens into a penumbra with caster height.
+      float2 d=float2(.44+.97*height,0);
+      half soft=softCover(i.uv+d,i.frame)+softCover(i.uv-d,i.frame)
+               +softCover(i.uv+d.yx,i.frame)+softCover(i.uv-d.yx,i.frame);
+      shade=lerp(shade,soft*i.tint.a*.25,saturate(.54+height*.76));
+     }
+     shade*=saturate(1-.58*height)*(1-.54*terrain.r);
      clip(shade-.003);
      return fixed4(.045,.073,.13,shade);
     }
     half shore=tex2Dlod(_Terrain,float4(w/64,0,0)).r;
-    shade*=saturate(1.1-.45*height)*(.75+.43*waves.z)*smoothstep(.47,.87,shore);
+    half attenuation=i.frame.z<-.5?1-smoothstep(.04,1.42,height):1-smoothstep(.23,1.65,height);
+    shade*=attenuation*(.76+.36*waves.z)*smoothstep(.47,.87,shore);
     clip(shade-.003);
     return fixed4(ink.rgb*half3(.74,.87,.97)+half3(.02,.07,.11),shade);
    }
@@ -167,9 +182,9 @@ Shader "Tide/Coast" {
      // Returning here avoids merging the outline coverage branches with the scrolling-tile path.
      half4 material=tex2Dlod(_Surface,float4(tex.x,tex.y*_MaterialScale,0,0));
      half rimLight=dot(material.xy*2-1,half2(-_Sun.x,_Sun.y));
-     body.rgb*=1+rimLight*.27+illuminate(p,_Lamp)*half3(1,.76,.36)
+     body.rgb*=1+rimLight*.36+illuminate(p,_Lamp)*half3(1,.76,.36)
                +illuminate(p,_Beacon)*half3(.25,.8,1)+illuminate(p,_Fire)*half3(1,.46,.13);
-     body.rgb+=(1-material.b)*(.05+.16*material.a)*saturate(.32+rimLight);
+     body.rgb+=(1-material.b)*(.05+.33*material.a)*saturate(.32+rimLight*1.4);
      return body*i.tint;
      #else
      uv=tex;
@@ -216,40 +231,54 @@ Shader "Tide/Coast" {
     half ridge=dot(slope,mode>3.5?half2(-_Sun.x,_Sun.y):half2(-.69,.46));
     half3 specular=lerp(half3(.12,.15,.18),c.rgb,mat.a);
     half3 light=1+key*half3(1,.76,.36)+fill*half3(.25,.8,1)+spark*half3(1,.46,.13);
-    c.rgb=c.rgb*(light+ridge*.27)+specular*gloss*gloss*saturate(.32+ridge);
+    half sheen=smoothstep(.07,.64,ridge+.22*gloss);
+    c.rgb=c.rgb*(light+ridge*.36)+specular*gloss*gloss*saturate(.32+ridge);
+    c.rgb+=half3(.24,.21,.16)*mat.a*gloss*sheen;
     #if defined(TIDE_FLOOR)
     if(mode>2.5) return c;
-    half3 bed=tex2Dlod(_Terrain,float4(w/64,0,0)).rgb;
+    half4 bed=tex2Dlod(_Terrain,float4(w/64,0,0));
     half4 bank=tex2Dlod(_Bank,float4(w/64,0,0));
     half3 sand=bank.rgb/max(.01,bank.a);
     if(terrain.g>.5) {
      // Dark plates cool against the banks. Small hot seams move with the flow.
-     half4 flow=swell(w*.63);
+     half3 wake=wakeAt(w);
+     half4 flow=swell(w*.63+wake.xy*.28);
      half4 crust=swell(w*1.13+flow.xy*.36);
      half cracks=1-smoothstep(.012,.09,abs(flow.a+.23*crust.b-.61));
-     half heat=saturate(flow.b*.69+crust.r*.21+cracks*.37-.49*bank.a);
+     half heat=saturate(flow.b*.69+crust.r*.21+cracks*.37-.49*bank.a+wake.z*.60);
      half3 coal=lerp(half3(.30,.075,.047),half3(.97,.29,.046),smoothstep(.17,.58,heat));
      coal+=half3(.18,.47,.13)*smoothstep(.57,.98,heat);
      half3 molten=lerp(c.rgb,coal,.70);
      c.rgb=lerp(molten,sand*half3(.82,.61,.54),bank.a*1.11);
+     c.rgb+=half3(.068,.045,.014)*heat;
     } else if(terrain.r>.5) {
-     half4 waves=ripplesAt(w);
+     half3 wake=wakeAt(w);
+     half4 waves=ripplesAt(w,wake);
      half depth=bed.b;
      half2 n=waves.xy-.5;
      half sky=saturate(.50+1.15*n.y-.55*n.x);
      half2 glint=n-half2(.16,-.21);
+     // Concentrate the glints along a broad sun path in world space.
+     half ray=1-smoothstep(.1,3.9,abs(dot(w-_Center.xy,float2(.84,-.54))));
      half sun=1-smoothstep(.001,.018,dot(glint,glint));
      half caustic=1-smoothstep(.008,.08,abs(waves.w+waves.z*.35-.69));
      half3 water=lerp(half3(.13,.65,.63),half3(.055,.245,.47),depth);
      water=lerp(c.rgb,water,.48)*(.88+.18*waves.z);
      water+=sky*sky*half3(.075,.11,.14)+sun*half3(.24,.23,.17)+caustic*(1-depth)*.105;
-     half foam=bank.a*smoothstep(.50,.85,waves.g);
-     c.rgb=lerp(water,sand,bank.a*1.15)+foam*half3(.27,.35,.34);
+     half runup=sin(12*bank.a-3.3*_Time.y+waves.g*2.4+.9*sin(dot(w,float2(1.15,.86))+_Time.y));
+     half foam=smoothstep(.59,.99,runup)*smoothstep(.025,.34,bank.a);
+     water+=half3(.27,.22,.125)*ray*ray*(.13+.87*sun);
+     half crest=smoothstep(.016,.18,length(wake.xy)+abs(wake.z)*.44);
+     water+=half3(.19,.31,.34)*crest+clamp(wake.z*1.7,-.14,.12);
+     c.rgb=lerp(water,sand,bank.a*1.15)+foam*half3(.22,.29,.28);
     } else {
      // Tint the last few dry pixels too, without extending the reflection mask.
-     c.rgb=lerp(c.rgb,half3(.21,.57,.69),bed.r*.76);
+     half wash=sin(12*(1-bed.r)-3.3*_Time.y+1.2);
+     c.rgb=lerp(c.rgb,half3(.21,.57,.69),bed.r*(.76+.19*wash));
+     c.rgb+=half3(.18,.059,.008)*bed.g;
      c.rgb=lerp(c.rgb*half3(1,1-.44*bed.g,1-.63*bed.g),half3(.82,.22,.052),bed.g*.75);
     }
+    c.rgb*=1-.25*smoothstep(.025,.74,bed.a);
     #endif
     return c;
     #endif

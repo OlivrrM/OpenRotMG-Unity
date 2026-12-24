@@ -1,4 +1,4 @@
-param([switch]$Live,[switch]$Display,[switch]$Solo)
+param([switch]$Live,[switch]$Display,[switch]$Solo,[switch]$Compact)
 if($Solo -and $Live) { throw "Use a separate run for each server" }
 $ErrorActionPreference="Stop"
 $root=Split-Path $PSScriptRoot
@@ -12,6 +12,7 @@ try {
         $env:TIDE_LIVE_GUEST=[Text.Encoding]::ASCII.GetString([Security.Cryptography.ProtectedData]::Unprotect($bytes,$null,[Security.Cryptography.DataProtectionScope]::CurrentUser))
     }
     $displayFlag=if($Display) { "-tide-display" } else { "" }
+    if($Compact) { $displayFlag="-tide-compact" }
     if($Solo) { $displayFlag="-tide-solo-review" }
     $p=Start-Process -FilePath $exe -ArgumentList "-tide-review $displayFlag -screen-fullscreen 0 -screen-width 1280 -screen-height 720 -logFile `"$log`"" -PassThru -WindowStyle Hidden
 } finally {

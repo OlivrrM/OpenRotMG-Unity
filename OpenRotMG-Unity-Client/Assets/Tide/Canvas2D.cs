@@ -16,7 +16,7 @@ namespace Tide {
         readonly Color32[] colors=new Color32[MaxQuads*4];
         readonly Dictionary<int,int> replacements=new Dictionary<int,int>();
         int count,last;
-        public bool Wide;
+        public bool Wide,TouchRails,Compact;
         public int QuadCount { get { return count/4; } }
         public bool HasSurfaceSpace { get { return count<vertices.Length; } }
         public const int Ink=0x101929, Paper=0xfff2cd, Mist=0x95b9c2, Mint=0x60f0cb, Gold=0xffbc60, Coral=0xff7469, Panel=0x182941;
@@ -40,17 +40,25 @@ namespace Tide {
             for(int y=0;y<8;y++) for(int x=0;x<8;x++)
                 if(dial[y][x]!='.') Paint(119,x,y,swatch[dial[y][x]-'0']);
             Catalog.CompassArt(new Frame { X=19*Step+2,Y=4*Step+10,W=8,H=8 });
-            mat=new Material(Resources.Load<Shader>("Tide")); mat.mainTexture=atlas;
-            BakeSurfaces();
+            Shader coast=Resources.Load<Shader>("Tide");
+#if UNITY_ANDROID && !UNITY_EDITOR
+            Compact=SystemInfo.graphicsShaderLevel<30||!coast.isSupported;
+#elif UNITY_STANDALONE_WIN && !UNITY_EDITOR
+            Compact=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-tide-compact")>=0;
+#endif
+            mat=new Material(Compact?Resources.Load<Shader>("TideCompact"):coast); mat.mainTexture=atlas;
+            if(!Compact) BakeSurfaces();
             atlas.Apply(false,true);
             groundPass=new Material(mat);groundPass.EnableKeyword("TIDE_FLOOR");groundPass.renderQueue=2998;
             castPass=new Material(mat);castPass.EnableKeyword("TIDE_CAST");castPass.renderQueue=2999;
-            // Unity 5 material copies omit uniforms outside the Properties block.
-            groundPass.SetTexture("_Surface",materialAtlas);
-            groundPass.SetFloat("_MaterialScale",atlas.height/(float)materialAtlas.height);
-            groundPass.SetTexture("_Bank",bankMap);
-            groundPass.SetTexture("_Terrain",waterMask);castPass.SetTexture("_Terrain",waterMask);
-            groundPass.SetTexture("_Ripples",ripples);castPass.SetTexture("_Ripples",ripples);
+            if(!Compact) {
+                // Unity 5 material copies omit uniforms outside the Properties block.
+                groundPass.SetTexture("_Surface",materialAtlas);
+                groundPass.SetFloat("_MaterialScale",atlas.height/(float)materialAtlas.height);
+                groundPass.SetTexture("_Bank",bankMap);
+                groundPass.SetTexture("_Terrain",waterMask);castPass.SetTexture("_Terrain",waterMask);
+                groundPass.SetTexture("_Ripples",ripples);castPass.SetTexture("_Ripples",ripples);
+            }
             mesh.MarkDynamic(); mesh.vertices=vertices; mesh.subMeshCount=3;
             root.AddComponent<MeshFilter>().sharedMesh=mesh;
             root.AddComponent<MeshRenderer>().sharedMaterials=new Material[]{groundPass,castPass,mat};
@@ -92,7 +100,7 @@ namespace Tide {
             mesh.SetTriangles(indices,group,false);
         }
         public void Finish(bool lit,Vector4 lamp,Vector4 beacon,Vector4 fire) {
-            mat.SetFloat("_StageEdge",Wide?0:80);
+            mat.SetFloat("_StageEdge",Wide||TouchRails?0:80);TouchRails=false;
             if(groundEnd!=0) {
                 groundPass.SetFloat("_StageEdge",Wide?0:80);castPass.SetFloat("_StageEdge",Wide?0:80);
                 groundPass.SetFloat("_Lit",1);groundPass.SetVector("_Lamp",lamp);
@@ -109,6 +117,7 @@ namespace Tide {
         }
         public void Dispose() {
             Object.Destroy(groundPass);Object.Destroy(castPass);
+            if(wakes!=null) Object.Destroy(wakes);
             Object.Destroy(materialAtlas); Object.Destroy(waterMask); Object.Destroy(bankMap); Object.Destroy(ripples);
             if(radar!=null) Object.Destroy(radar);
             Object.Destroy(mesh); Object.Destroy(mat); Object.Destroy(atlas);

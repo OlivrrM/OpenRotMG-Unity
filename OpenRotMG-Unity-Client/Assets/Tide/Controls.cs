@@ -64,7 +64,38 @@ namespace Tide {
         float next;
         int old,oldSide,mapSide;
         bool held,trigger,hadPad,peopleHeld,mapHeld;
-        public bool Lost;
+        public bool Lost,Precision,TouchAim,TouchPointer;
+        bool stickActive,cancelCast;
+        Vector2 filtered;
+        float peak,peakTime;
+        // Normal aim follows direction quickly and holds its range as the stick springs back.
+        // With LT held, the same stick nudges the target freely like a mouse.
+        public void AimStick(Vector2 input,bool fine,float dt,float pixels,bool wide) {
+            float magnitude=input.magnitude;
+            float limit=AimLimit(ScreenAim,pixels,wide,CenterY);
+            Reach=Mathf.Min(Reach,limit);
+            if(fine) {
+                stickActive=false;
+                if(magnitude<.04f) return;
+                Vector2 cursor=ScreenAim*Reach+input*(1.9f+9.5f*magnitude*magnitude)*dt;
+                if(cursor.sqrMagnitude>.0001f) ScreenAim=cursor.normalized;
+                Reach=Mathf.Min(cursor.magnitude,AimLimit(ScreenAim,pixels,wide,CenterY));
+                return;
+            }
+            if(magnitude<.055f) { stickActive=false; return; }
+            if(!stickActive) { filtered=input; peak=magnitude;peakTime=0; }
+            bool releasing=magnitude<peak-.12f && peakTime<.09f;
+            if(!releasing) {
+                float response=1-Mathf.Exp(-dt*Mathf.Lerp(22,65,Mathf.Clamp01((filtered-input).magnitude*1.8f)));
+                filtered=Vector2.Lerp(filtered,input,response);
+                if(filtered.sqrMagnitude>.0009f) ScreenAim=filtered.normalized;
+                float m=filtered.magnitude;
+                Reach=Mathf.Lerp(.18f,AimLimit(ScreenAim,pixels,wide,CenterY),m*(.65f+.35f*m));
+                if(magnitude>=peak||peakTime>=.09f) { peak=magnitude; peakTime=0; }
+            }
+            peakTime+=dt;
+            stickActive=true;
+        }
         float poll;
         static bool Down(int number) { return Input.GetKeyDown((KeyCode)((int)KeyCode.JoystickButton0+number)); }
         static bool Key(KeyCode k) { return k!=KeyCode.None && Input.GetKeyDown(k); }
@@ -146,12 +177,12 @@ namespace Tide {
             }
             KeyboardMove=Rotate(KeyboardMove,-Rotation);
             Vector2 stick=left?l:r;
-            if(Pad) {
-                if(stick.sqrMagnitude>.005f) {
-                    ScreenAim=stick.normalized;
-                    Reach=Mathf.Lerp(.15f,AimLimit(ScreenAim,pixels,wide,CenterY),stick.magnitude);
-                } else Reach=Mathf.Min(Reach,AimLimit(ScreenAim,pixels,wide,CenterY));
-            } else if(!Pad) {
+            if(!playing || !Pad) { Precision=stickActive=false; cancelCast=true; }
+            if(Pad&&playing) {
+                if(lt&&!trigger) { Precision=true;cancelCast=false; }
+                if(lt&&Down(1)) { Precision=false;cancelCast=true; }
+                if(!trigger||lt) AimStick(stick,Precision,Mathf.Min(.05f,Time.unscaledDeltaTime),pixels,wide);
+            } else if(!Pad&&!TouchDeck.Mobile) {
                 Vector2 offset=Pointer-new Vector2(260,CenterY);
                 offset.y/=Painter.PitchCos;
                 if(offset.sqrMagnitude>1 && !OverPanel) ScreenAim=offset.normalized;
@@ -159,7 +190,8 @@ namespace Tide {
             }
             Aim=Rotate(ScreenAim,-Rotation);
             Shoot=rt||(!OverPanel&&Input.GetMouseButton(0))||(twin&&stick.sqrMagnitude>.25f);
-            Cast=(lt&&!trigger)||Key(Keys[7])||(!OverPanel && Input.GetMouseButtonDown(1));
+            Cast=(playing&&Pad&&!lt&&trigger&&Precision&&!cancelCast)||Key(Keys[7])||(!OverPanel && Input.GetMouseButtonDown(1));
+            if(!lt) Precision=false;
             trigger=lt;
             Ok=Down(0)||Key(KeyCode.Return)||Key(KeyCode.KeypadEnter);
             Cancel=Down(1)||Key(KeyCode.Escape);
@@ -201,7 +233,7 @@ namespace Tide {
             "Draw shadows beneath objects and characters","Show speech above characters","Show the quest target at the edge of the screen",
             "Mark equipment icons with their tier or UT", "Show mana beneath your character",
             "Preview known contents of nearby loot bags","Flash red briefly when you take damage",
-            "Trace a dotted line to your target","Show health and mana potions remaining in your backpack"
+            "Strengthen the controller guide or show it with a mouse","Show health and mana potions remaining in your backpack"
         };
         public const int Count=22;
         public bool Enabled(int i) { return Values[i]^(i>=7&&i<=15||i==19); }

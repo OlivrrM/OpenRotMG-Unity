@@ -110,7 +110,7 @@ namespace Tide {
                 Guest=PlayerPrefs.GetString("Tide.Guest","");
                 Character=PlayerPrefs.GetString("Tide.Character","");
                 Best=PlayerPrefs.GetInt("Tide.Best",0);
-                for(int i=0;i<Options.Count;i++) if(PlayerPrefs.GetInt("Tide.Option."+i,i==8?1:0)!=0) Flags|=1<<i;
+                for(int i=0;i<Options.Count;i++) if(PlayerPrefs.GetInt("Tide.Option."+i,i==8&&!TouchDeck.Mobile?1:0)!=0) Flags|=1<<i;
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
                 LoadPrevious();
 #endif

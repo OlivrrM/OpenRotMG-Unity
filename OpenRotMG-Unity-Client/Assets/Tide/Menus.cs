@@ -4,6 +4,11 @@ using C = Tide.Canvas2D;
 
 namespace Tide {
     public sealed partial class Harbour {
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+        bool showSurvival;
+#else
+        const bool showSurvival=true;
+#endif
         int changed=-1;
         bool keyboardFocus;
         bool Ready { get { return changed!=Time.frameCount && !review && focused; } }
@@ -53,15 +58,15 @@ namespace Tide {
                 case Page.Online:
                     if(!controls.Pad) { DesktopAccount();break; }
                     Panel("Play","OpenRotMG.org");
-                    Move(5);
+                    Move(showSurvival?5:4);
                     c.Text(profile.Temporary?"Storage unavailable. Guest access is temporary.":"Guest progress belongs to this device.",161,112,1,0xffffff);
                     c.Text("This is an independent client in testing.",161,128,1,Amber);
                     c.Text("Character death online is permanent.",161,144,1,Amber);
                     if(Row(0,"Play as guest",161)) SignIn(true);
                     if(Row(1,"Sign in",191)) { LoginChoice(); }
                     if(Row(2,SoloLabel,221)) Solo();
-                    if(Row(3,"Zombie Survival",251)) StartSurvival();
-                    if(Row(4,"Back",281)||Back) Title();
+                    if(showSurvival&&Row(3,"Zombie Survival",251)) StartSurvival();
+                    if(Row(showSurvival?4:3,"Back",showSurvival?281:251)||Back) Title();
                     Hint("A   SELECT      B   BACK");
                     break;
                 case Page.LoginChoice: LoginPicker(); break;
@@ -105,7 +110,7 @@ namespace Tide {
         }
         const string Letters="abcdefghij"+"klmnopqrst"+"uvwxyz0123"+"456789@.-_"+" /!?#$%+&=";
         string TypeInto(string text,int limit) {
-            if(!Ready) return text;
+            if(!Ready||TouchDeck.Mobile) return text;
             foreach(char key in Input.inputString) if(key>=32&&key<127&&text.Length<limit) text+=key;
             if(Input.GetKeyDown(KeyCode.Backspace)&&text.Length>0) text=text.Substring(0,text.Length-1);
             return text;

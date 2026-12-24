@@ -411,19 +411,40 @@ class Checks {
         fx.Accept(new Writer().Real(7).Real(8).Real(3).End(68));
         Check(fx.SpellPixels.Count==10&&fx.SpellPixels[0].VX==15,"radial AOE particle speed and count");
         fx.Fade(.21f);Check(fx.SpellPixels.Count==0,"AOE lifetime");
+        var sea=new WaveField();
+        for(int y=0;y<12;y++) for(int x=0;x<12;x++) sea.Tile(x,y,x==6?0:x<9?1:2);
+        sea.Push(4.2f,5.5f,-.45f);
+        for(int k=0;k<10;k++) sea.Advance();
+        Check(Math.Abs(sea.Height[WaveField.At(20,22)])>.001f,"footstep propagates across water");
+        for(int k=0;k<50;k++) sea.Advance();
+        Check(sea.Height[WaveField.At(29,22)]==0,"bank blocks wave propagation");
+        sea.Push(9.5f,5.5f,.37f);sea.Advance();
+        Check(sea.Height[WaveField.At(38,22)]>0,"viscous impulse");
+        for(int k=0;k<160;k++) sea.Advance();
+        float amplitude=0;
+        foreach(float h in sea.Height) amplitude=Math.Max(amplitude,Math.Abs(h));
+        Check(amplitude<.01f,"damped simulation stable");
+        sea.Tile(4,5,0);
+        Check(sea.Height[WaveField.At(17,22)]==0,"drained tile has no residual wave");
         for(int seed=1;seed<=12;seed++) {
             Island coast=new Island(types,"",seed,true);
             coast.Home();coast.Enter();
             Check(coast.Map=="Ash Coast"&&coast.Save()==""&&!coast.Seen(1,1),"no Nexus or persistence");
             var bag=coast.Near(false);
-            Check(bag!=null&&bag.Stat[8]==Island.Compass&&types.Get(0xe42).Enemy&&types.Get(0xe43).Enemy,"salvage and undead");
-            coast.Swap(bag,0,coast.Me,3);
-            Check(coast.Me.Stat[11]==Island.Compass&&coast.Me.Stat[22]==15,"compass equipment");
+            Check(bag!=null&&bag.Stat[8]==0xa22&&types.Get(0xe42).Enemy&&types.Get(0xe43).Enemy,"salvage and undead");
+            foreach(Actor a in coast.Actors.Values) if(a.Kind.Bag)
+                Check(Array.IndexOf(a.Stat,Island.Compass)<0,"no free compass");
             for(int i=0;i<8;i++) {
                 int target=coast.CompassGoal;
                 coast.Me.Place((target&65535)+.5f,(target>>16)+.5f);
                 coast.Step(.016f,0,0);
                 Check(coast.Camps==i+1&&!coast.Ended,"distinct camps");
+                var cache=coast.Near(false);
+                Check(cache!=null&&(cache.Stat[12]==Island.Compass)==(i==2),"third cache only");
+                if(i==2) {
+                    coast.Swap(cache,4,coast.Me,3);
+                    Check(coast.Me.Stat[11]==Island.Compass&&coast.Me.Stat[22]==15,"compass equipment");
+                }
             }
             coast.Me.Place(44.5f,44.5f);coast.Step(.016f,0,0);
             Check(coast.Ended&&coast.Won,"return to fountain");
