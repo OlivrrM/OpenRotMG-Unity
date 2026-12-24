@@ -2,7 +2,7 @@
 
 Play [OpenRotMG](https://openrotmg.org/) with friends on the original servers or explore offline. Keep the classic pixel art or turn on enhanced lighting.
 
-**Download the preview** &nbsp; [Windows](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.0-preview/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.0-preview/OpenRotMG-Unity.apk) · [Xbox 360 development kit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.0-preview/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
+**Download the preview** &nbsp; [Windows](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.1-preview/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.1-preview/OpenRotMG-Unity.apk) · [Xbox 360 development kit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.1-preview/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
 
 <table>
 <tr>
@@ -11,10 +11,10 @@ Play [OpenRotMG](https://openrotmg.org/) with friends on the original servers or
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="Docs/Beach.png" alt="Sunlight on pixelated water along a sandy beach"><br><b>Enhanced graphics</b><br>Wade through ripples, watch lava bubble and see shadows soften around you.</td>
-<td width="50%" valign="top"><img src="Docs/Mobile.png" alt="Dual touch sticks and a guide from the wizard to the crosshair"><br><b>Touch and controller</b><br>Move and fire independently. Hold LT or drag Ability to line up a cast.</td>
+<td width="50%" valign="top"><img src="Docs/Compact.png" alt="Dual touch sticks and a guide from the wizard to the crosshair"><br><b>Touch controls</b><br>Move and fire with two sticks. Drag Ability to aim and release to cast.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="Docs/Survival.png" alt="The Ash Coast camp counter and earned Cinder Compass"><br><b>Zombie Survival</b><br>Scout eight camps and escape the horde. Press F3 at the Windows title screen to reveal this mode.</td>
+<td width="50%" valign="top"><img src="Docs/Rotated.png" alt="A fine guide line connects the wizard’s aim arrow to the crosshair"><br><b>Controller aiming</b><br>Hold LT to fine-tune your aim. Release to cast or press B to cancel.</td>
 <td width="50%" valign="top"><img src="Docs/Quality.png" alt="Optional item tiers, mana bar and bag previews in settings"><br><b>Customize your HUD</b><br>Switch on item tiers, loot previews and a mana bar in Options → QoL.</td>
 </tr>
 </table>

@@ -10,7 +10,7 @@ project = root / 'OpenRotMG-Unity-Client'
 packages = root / 'Packages'
 packages.mkdir(exist_ok=True)
 common = [root / 'README.md',root / 'GUIDE.md',root / 'Notices/OpenRotMG-Server-LICENSE.txt']
-common += [root/'Docs'/(shot+'.png') for shot in ('Teleport','SoloRealm','Beach','Mobile','Survival','Quality')]
+common += [root/'Docs'/(shot+'.png') for shot in ('Teleport','SoloRealm','Beach','Compact','Rotated','Quality')]
 digests = []
 
 def package(label, pairs):

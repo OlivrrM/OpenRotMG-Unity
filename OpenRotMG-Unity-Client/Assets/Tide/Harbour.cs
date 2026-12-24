@@ -67,6 +67,7 @@ namespace Tide {
 
         void Awake() {
             Application.targetFrameRate=60;
+            showSurvival=ShowByDefault;
 #if UNITY_ANDROID && !UNITY_EDITOR
             Input.simulateMouseWithTouches=false;
             Input.multiTouchEnabled=true;
@@ -257,13 +258,7 @@ namespace Tide {
             if(!review && editing<0 && (controls.Keys[23]==KeyCode.F11 || page!=Page.Login&&page!=Page.Chat&&page!=Page.Rename)
                 && controls.Press(23))
                 ToggleDisplay();
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
-            if(!review && (page==Page.Online||page==Page.Title)&&Input.GetKeyDown(KeyCode.F3)) {
-                showSurvival=!showSurvival;
-                if(page==Page.Title&&showSurvival) Go(Page.Online);
-                selected=showSurvival?3:0;
-            }
-#endif
+            if(!review && focused && Input.GetKeyDown(KeyCode.F3)) ToggleExtraMode();
             bool waiting=profile.Loading;
             profile.Tick();
             if(profile.Loading) {
@@ -279,6 +274,7 @@ namespace Tide {
 #if UNITY_STANDALONE_WIN
             if(review) {
                 controls.Pad=reviewPad;
+                if(reviewAim) { controls.ScreenAim=new Vector2(.85f,.53f).normalized; controls.Reach=5; }
                 if(previewDeck) touch.Apply(controls,options,true,false,.016f);
                 if(reviewPointer!=Vector2.zero) controls.Pointer=reviewPointer;
             }
@@ -380,7 +376,7 @@ namespace Tide {
         }
 
 #if UNITY_STANDALONE_WIN
-        bool reviewPad;
+        bool reviewPad,reviewAim;
         Vector2 reviewPointer;
         IEnumerator Review() {
             yield return new WaitForSeconds(.6f);
@@ -543,7 +539,16 @@ namespace Tide {
             }
             Debug.Log("TIDE classic HUD and Q/E tests OK");
             yield return StartCoroutine(ParityReview());
-            Title();StartSurvival(528);
+            Title();
+            if(showSurvival) throw new InvalidOperationException("Unexpected menu entry at startup");
+            ToggleExtraMode();
+            if(page!=Page.Online||!showSurvival||selected!=3) throw new InvalidOperationException("Menu shortcut");
+            ToggleExtraMode();
+            if(showSurvival||selected!=0) throw new InvalidOperationException("Menu reset");
+            StartSurvival(528);
+            ToggleExtraMode();
+            if(showSurvival||page!=Page.Playing) throw new InvalidOperationException("Shortcut during play");
+            Debug.Log("TIDE desktop menu shortcut OK");
             options.Values[0]=options.Values[1]=options.Values[16]=options.Values[17]=options.Values[18]=true;
             reviewPad=true;reviewPointer=Vector2.zero;controls.ScreenAim=Vector2.right;controls.Reach=4;
             yield return null; yield return new WaitForEndOfFrame(); Capture("Salvage");
@@ -557,9 +562,11 @@ namespace Tide {
             if(island.Me.Stat[11]!=Island.Compass) throw new InvalidOperationException("Camp reward");
             island.Me.Place(44.5f,44.5f);island.Labels.Clear();
             yield return null; yield return new WaitForEndOfFrame(); Capture("Survival");
+            Title(); Solo(); island.Labels.Clear(); island.Notice=0;
             Go(Page.Options); optionsTab=5;
             yield return null; yield return new WaitForEndOfFrame(); Capture("Quality");
             Go(Page.Playing); reviewPad=false;options.Values[1]=false;island.Notice=0;
+            island.Width=island.Height=89; island.Map="Vault"; island.Tiles.Clear();
             island.Me.Place(44.5f,44.5f);
             Actor playerFixture=island.Me; island.Actors.Clear();island.Actors.Add(1,playerFixture);
             for(int y=34;y<55;y++) for(int x=34;x<55;x++) island.Tiles[World.Cell(x,y)]=y>44?(y==45?0x73:0x72):0x48;
@@ -570,8 +577,9 @@ namespace Tide {
             }
             controls.Rotation=0;
             yield return null;yield return new WaitForEndOfFrame();Capture("Lagoon");
-            controls.Rotation=.61f;
+            controls.Rotation=.61f; reviewPad=reviewAim=true;
             yield return null;yield return new WaitForEndOfFrame();Capture("Rotated");
+            reviewPad=reviewAim=false;
             previewDeck=true;
             touch.Begin(controls);
             touch.Finger(7,new Vector2(55,234),TouchPhase.Began,true,controls,options);

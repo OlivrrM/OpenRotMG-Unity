@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the preview](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.4.0-preview)
+[Download the preview](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.4.1-preview)
 
 ## Start playing
 
@@ -23,8 +23,6 @@ Use the left stick to walk and the right stick to fire. Tap Ability at the curre
 ### Offline activities
 
 **Firewatch** — Approach three braziers in one offline adventure area to earn a glowing companion for the rest of the visit. This side objective uses unreferenced sprites in the supplied object sheet. It is separate from online characters.
-
-**Zombie Survival** — On Windows press F3 on the title or Play menu to reveal the mode. During gameplay F3 still opens performance statistics. Follow the trails out from the fountain and scavenge each camp. The third distinct camp you visit contains the Cinder Compass. Equip it in the ring slot to find the remaining camps, then return to the fountain. There are eight camps. Each run ends on death, extraction or exit.
 
 From the Nexus, open **Options → tutorial** for the private tutorial where supported. Windows singleplayer includes the supplied tutorial map.
 

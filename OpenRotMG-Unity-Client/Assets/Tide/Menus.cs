@@ -4,11 +4,23 @@ using C = Tide.Canvas2D;
 
 namespace Tide {
     public sealed partial class Harbour {
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
         bool showSurvival;
+        static bool ShowByDefault {
+            get {
+#if UNITY_XBOX360 && !UNITY_EDITOR
+                return true;
 #else
-        const bool showSurvival=true;
+                return Application.isMobilePlatform;
 #endif
+            }
+        }
+
+        void ToggleExtraMode() {
+            if(ShowByDefault || (page!=Page.Online && page!=Page.Title)) return;
+            showSurvival=!showSurvival;
+            if(page==Page.Title && showSurvival) Go(Page.Online);
+            selected=showSurvival?3:0;
+        }
         int changed=-1;
         bool keyboardFocus;
         bool Ready { get { return changed!=Time.frameCount && !review && focused; } }
