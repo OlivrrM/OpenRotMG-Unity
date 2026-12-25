@@ -211,19 +211,6 @@ namespace Tide {
                 }
             }
             foreach(Actor a in visible) {
-                Definition def=c.Catalog.Find(a.Type);
-                if(a.Name.Length>0 && a.Type!=0x712&&def!=null&&def.ShowName) {
-                    Vector2 gate=Project(a.X,a.Y);
-                    float labelWidth=Mathf.Min(c.Measure(a.Name,16),210)*.6f;
-                    float tag=gate.y+3;
-                    foreach(Actor nearby in visible) if(nearby.Kind.Player) {
-                        Vector2 anchor=Project(nearby.X,nearby.Y);
-                        if(Mathf.Abs(anchor.x-gate.x)<labelWidth*.5f+size*.5f &&
-                           tag<anchor.y+2&&tag+11>anchor.y-size*.85f)
-                            tag=anchor.y+(nearby==player?3:16);
-                    }
-                    c.Label(a.Name,(gate.x-c.Origin)/.6f,tag/.6f,16,0xffffff,true,true,210);
-                }
                 if(a==player||!a.Kind.Player||a.Name.Length==0) continue;
                 Vector2 p=Project(a.X,a.Y);
                 int gap=20;

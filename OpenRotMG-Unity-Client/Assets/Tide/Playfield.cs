@@ -115,9 +115,16 @@ namespace Tide {
             }
             bool glow=enhanced&&opt.Enabled(Options.ProjectileGlow);
             if(glow) ShotLight(w,true,true);
-            foreach(Actor gate in visible) if(gate.Type==0x712&&gate.Name.Length!=0) {
-                Vector2 p=Project(gate.X,gate.Y);
-                c.Label(gate.Name,(p.x-c.Origin)/.6f,(p.y+3)/.6f,16,0xffffff,true,true,210);
+            // Anchor every object caption to its owner in the floor pass. A
+            // passing player covers the text without changing its position.
+            foreach(Actor owner in visible) {
+                if(owner.Name.Length==0) continue;
+                if(owner.Type!=0x712) {
+                    Definition definition=c.Catalog.Find(owner.Type);
+                    if(definition==null||!definition.ShowName) continue;
+                }
+                Vector2 p=Project(owner.X,owner.Y);
+                c.Label(owner.Name,(p.x-c.Origin)/.6f,(p.y+3)/.6f,16,0xffffff,true,true,210);
             }
             Firewatch(w);
             if(w.Map=="Tutorial") FloorNotes(w,pad);

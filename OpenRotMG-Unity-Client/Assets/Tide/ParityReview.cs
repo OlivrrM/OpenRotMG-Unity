@@ -450,6 +450,12 @@ namespace Tide {
                 world.Tiles[World.Cell(51+dx,35+dy)]=dy>0?0x72:120;
             Actor necro=new Actor(223,0x321,types.Get(0x321));necro.Place(48.25f,35.5f);world.Actors[223]=necro;
             Actor grave=new Actor(224,0x729,types.Get(0x729)); grave.Name="Marlow";grave.Place(54.7f,35.5f);world.Actors[224]=grave;
+            // A fixed camera and a passing player make any caption shift visible.
+            for(int step=0;step<7;step++) {
+                necro.Place(grave.X+(step-3)*.44f,grave.Y+.88f);
+                yield return null;yield return new WaitForEndOfFrame();Capture("GraveLabel"+step);
+            }
+            necro.Place(48.25f,35.5f);
             Actor swimmer=new Actor(225,0x30e,types.Get(0x30e));swimmer.Place(51.5f,37.5f);world.Actors[225]=swimmer;
             remote.Accept(new Writer().Text("Speaker").Int(1).Int(1).Byte(8).Text("").Text("trading 1 Fire Dagger for 1 spd").End(25));
             remote.Accept(new Writer().Text("Player").Int(223).Int(1).Byte(8).Text("").Text("Snusdosa, good to see you again").End(25));

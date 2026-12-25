@@ -133,7 +133,7 @@ Use **Files → Export everything** or Ctrl + S to save a single **.realm** bund
 
 ## Portal names
 
-The realm entrances in the Nexus show the realm name and player count. These labels stay anchored to the entrance when you walk past. For a dungeon such as Pirate Cave, stand by the entrance to see its name in the lower right above **Enter**.
+The realm entrances in the Nexus show the realm name and player count. Object names, including gravestones and Realm entrances, stay fixed to the object. Players walk in front of the lettering. For a dungeon such as Pirate Cave, stand by the entrance to see its name in the lower right above **Enter**.
 
 ## Graphics and settings
 
