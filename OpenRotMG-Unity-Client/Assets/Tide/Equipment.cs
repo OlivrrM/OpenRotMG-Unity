@@ -15,7 +15,7 @@ namespace Tide {
             return "";
         }
         void ChooseClass() {
-            if(c.Legacy&&c.LoadSelector()) LegacyClassScreen();
+            if(options.Early(Options.CreateMenu)&&c.LoadSelector()) LegacyClassScreen();
             else ChooseGrid();
         }
         void ChooseGrid() {

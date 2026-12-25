@@ -144,11 +144,12 @@ namespace Tide {
                 c.Draw(f,p.x-bw*.5f,p.y-bh*.5f,bw,bh,enhanced?4:0,false,0xffffff,255,false,angle);
             }
             foreach(EventLabel label in w.Labels) {
+                if(label.Time>label.Lifetime) continue;
                 Actor subject=label.Target;
                 Vector2 p=subject==null?Project(label.X,label.Y):Project(subject.X,subject.Y);
                 Definition d=subject==null?null:c.Catalog.Find(subject.Type);
                 float height=d!=null&&d.Tiles.Length>0?d.Tiles[0].H*subject.Stat[2]*.001f:.8f;
-                float y=(p.y-height*size)/.6f-20-40*(1-label.Time);
+                float y=(p.y-height*size)/.6f-20-40*(1-label.Time/label.Lifetime);
                 c.Label(label.Text,(p.x-c.Origin)/.6f,y-14,24,label.Color,true,true,360);
             }
             Details(w,pad,opt);
@@ -168,7 +169,6 @@ namespace Tide {
             }
             chatCount=0;
             if(w.Notice>0 && !opt.Values[9]) Messages(w,pad,opt.Enabled(Options.ClassicChat));
-            if(player.Condition(11)) Confusion();
             if(MapHover && InventoryIndex<0 && (pad.Pad||pad.TouchAim||!pad.OverPanel&&ChatTarget(w as Session,pad.Pointer)==null)) {
                 Vector2 p=new Vector2(FocusX,focusY)+new Vector2(pad.ScreenAim.x,pad.ScreenAim.y*PitchCos)*pad.Reach*size;
                 Vector2 origin=new Vector2(FocusX,focusY);

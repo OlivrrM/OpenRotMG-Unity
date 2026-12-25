@@ -14,7 +14,7 @@ apk=root/'Builds/Android/OpenRotMG-Unity.apk'
 if not apk.is_file(): raise ValueError('Missing Android APK')
 common = [root / 'README.md',root / 'GUIDE.md',root / 'Notices/OpenRotMG-Server-LICENSE.txt']
 common += [root/'Docs'/(shot+'.png') for shot in ('Teleport','LocalNexus','Shots','Compact','Loot','Quality','Legacy','TrainingSign','Maxed','MaxedLegacy','LegacyClasses','Carousel')]
-common += [root/'Docs'/(shot+'.png') for shot in ('Online','EarlyDeath','EarlyRoster','EarlyRogue','LegacyTitle','LegacySettings','LegacyOptions','Unranked','LocalBattle','RosterAttack')]
+common += [root/'Docs'/(shot+'.png') for shot in ('Online','Browser','Confused','EarlyDeath','EarlyRoster','EarlyRogue','LegacyTitle','LegacySettings','LegacyOptions','Unranked','LocalBattle','RosterAttack')]
 common += [root/'Docs'/(shot+'.gif') for shot in ('Spellfire','Legacy','Loot','Carousel')]
 common.append(root/'Notices/BearSSL-LICENSE.txt')
 digests = []
@@ -41,7 +41,7 @@ def package(label, pairs):
 def entries(paths):
     return [(p,p.relative_to(root)) for p in paths]
 
-sources = common + [root / n for n in ['Tools/Previews.js','Tools/Carousel.js','Tools/ClassicData.py','Tools/ClassicFont.java',
+sources = common + [root / n for n in ['Web/index.html','Tools/Previews.js','Tools/Carousel.js','Tools/ClassicData.py','Tools/ClassicFont.java',
     'Tools/PortableWorld.py','Tools/LegacyData.py','Tools/BuildConsoleTls.py','Tools/ConsoleTls.c','Tools/ConsoleRoots.h',
     'Tools/ProtocolData.py','Tools/ImportArt.cs','Tools/ImportArt.ps1','Tools/Package.py','Tools/BuildSolo.py','Tools/ImportSfx.ps1',
     'Tools/PrepareLogin.ps1','Tools/SignAndroid.ps1','Tools/Test.ps1','Tools/Review.ps1','Tools/Build.ps1','Tests/Checks.cs','Tests/packets.txt',

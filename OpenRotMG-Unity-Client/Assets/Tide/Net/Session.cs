@@ -62,7 +62,8 @@ namespace Tide.Net {
                     if(type<0 && key==7 && value>a.Stat[7]) LevelUp(a);
                     if(type<0 && id==Self && key==6 && value>a.Stat[6]) Label(a,"+"+(value-a.Stat[6])+" XP",0x98ea62);
                     if(key==57) a.HasFame=true;
-                    a.Stat[key]=value;
+                    if(key==29&&type<0) ApplyConditions(a,value);
+                    else a.Stat[key]=value;
                 }
             }
         }
@@ -143,7 +144,7 @@ namespace Tide.Net {
                     if(Actors.TryGetValue(emitter,out soundActor)) Cue(soundActor.Type,256+soundId);
                     break;
                 case 47:
-                    int victim=r.Int(); r.Bytes(r.Byte()); int damage=r.Short()&65535;
+                    int victim=r.Int(); byte[] effects=r.Bytes(r.Byte()); int damage=r.Short()&65535;
                     bool killed=r.Byte()!=0; int number=r.Byte(),owner=r.Int();
                     Actor hurt;
                     if(Actors.TryGetValue(victim,out hurt)) {
@@ -151,6 +152,8 @@ namespace Tide.Net {
                         if(owner!=0) foreach(Bolt b in Bolts) if(b.Owner==owner&&b.Number==number) { cause=b;break; }
                         hurt.Flash=.12f; EnemyHit(hurt,cause,killed,true);
                         DamageLabel(hurt,damage,cause);
+                        float delay=.5f;
+                        foreach(byte effect in effects) if(effect<=28&&!hurt.Condition(effect)) ConditionText(hurt,effect,ref delay);
                         hurt.ReportedDamage+=damage; hurt.ReportWindow=.35f;
                         if(victim==Self) Hurt=.25f;
                     }

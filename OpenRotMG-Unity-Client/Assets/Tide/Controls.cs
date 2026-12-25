@@ -53,7 +53,7 @@ namespace Tide {
         // Flash stores the view angle (7pi/4), while the renderer rotates the map.
         public const float DefaultRotation=Mathf.PI*.25f;
         public float Rotation=DefaultRotation;
-        public bool OverPanel,Quick,People,MapPeople,AutoFire,Centered=true;
+        public bool OverPanel,Quick,QuickMana,People,MapPeople,AutoFire,Centered=true;
         public int QuickSlot=-1;
         public Vector2 ScreenAim=Vector2.right;
         public static Vector2 Rotate(Vector2 v,float angle) {
@@ -84,7 +84,8 @@ namespace Tide {
             }
             if(magnitude<.055f) { stickActive=false; return; }
             if(!stickActive) { filtered=input; peak=magnitude;peakTime=0; }
-            bool releasing=magnitude<peak-.12f && peakTime<.09f;
+            // Hold the aim on spring return, but allow immediate flicks to new targets.
+            bool releasing=magnitude<peak-.12f && peakTime<.09f&&Vector2.Dot(input.normalized,ScreenAim)>.84f;
             if(!releasing) {
                 float response=1-Mathf.Exp(-dt*Mathf.Lerp(22,65,Mathf.Clamp01((filtered-input).magnitude*1.8f)));
                 filtered=Vector2.Lerp(filtered,input,response);
@@ -120,6 +121,8 @@ namespace Tide {
             Vector2 l=Stick(new Vector2(Axis("TideLX"),Axis("TideLY")),.19f);
             Vector2 r=Stick(new Vector2(Axis("TideRX"),Axis("TideRY")),.22f);
             float px=Axis("TideDX"), py=Axis("TideDY");
+            // Resolve diagonal D-pad input once so it cannot zoom and open Players together.
+            if(Mathf.Abs(px)>Mathf.Abs(py)) py=0; else px=0;
             int horizontal=Dir(px);
             Zoom=playing && horizontal!=mapSide?horizontal:0;
             mapSide=horizontal;
@@ -129,8 +132,9 @@ namespace Tide {
             peopleHeld=py<-.55f;
             MapPeople=playing && py>.55f && !mapHeld;
             mapHeld=py>.55f;
-            int dir=Dir(py!=0?py:l.y);
-            int horiz=Dir(px!=0?px:l.x);
+            bool dpad=Dir(px)!=0||Dir(py)!=0;
+            int dir=dpad?Dir(py):Mathf.Abs(l.y)>=Mathf.Abs(l.x)?Dir(l.y):0;
+            int horiz=dpad?Dir(px):dir==0?Dir(l.x):0;
             Step=Side=0;
             if(dir!=old||horiz!=oldSide||Time.unscaledTime>=next) {
                 Step=dir; Side=horiz;
@@ -180,7 +184,7 @@ namespace Tide {
             if(!playing || !Pad) { Precision=stickActive=false; cancelCast=true; }
             if(Pad&&playing) {
                 if(lt&&!trigger) { Precision=true;cancelCast=false; }
-                if(lt&&Down(1)) { Precision=false;cancelCast=true; }
+                if((lt||trigger)&&Down(1)) { Precision=false;cancelCast=true; }
                 if(!trigger||lt) AimStick(stick,Precision,Mathf.Min(.05f,Time.unscaledDeltaTime),pixels,wide);
             } else if(!Pad&&!TouchDeck.Mobile) {
                 Vector2 offset=Pointer-new Vector2(260,CenterY);
@@ -189,15 +193,17 @@ namespace Tide {
                 if(!OverPanel) Reach=Mathf.Clamp(offset.magnitude/pixels,.05f,16);
             }
             Aim=Rotate(ScreenAim,-Rotation);
-            Shoot=rt||(!OverPanel&&Input.GetMouseButton(0))||(twin&&stick.sqrMagnitude>.25f);
+            Shoot=rt||(!OverPanel&&Input.GetMouseButton(0))||(twin&&!lt&&!trigger&&stick.sqrMagnitude>.25f);
             Cast=(playing&&Pad&&!lt&&trigger&&Precision&&!cancelCast)||Key(Keys[7])||(!OverPanel && Input.GetMouseButtonDown(1));
             if(!lt) Precision=false;
+            bool wasAiming=trigger;
             trigger=lt;
             Ok=Down(0)||Key(KeyCode.Return)||Key(KeyCode.KeypadEnter);
             Cancel=Down(1)||Key(KeyCode.Escape);
             Pause=Down(7)||Key(KeyCode.Escape);
             Interact=Down(0)||Key(Keys[9]);
             Quick=Down(8)||Key(Keys[11]);
+            QuickMana=Key(Keys[25])||playing&&Down(1)&&!lt&&!wasAiming;
             QuickSlot=-1;
             for(int k=0;k<8;k++) if(Key(Keys[12+k])) QuickSlot=k+4;
             Bag=Down(3)||Key(Keys[10]);
@@ -234,17 +240,26 @@ namespace Tide {
             "Mark equipment icons with their tier or UT", "Show mana beneath your character",
             "Preview known contents of nearby loot bags","Flash red briefly when you take damage",
             "Strengthen the controller guide or show it with a mouse","Show health and mana potions remaining in your backpack",
-            "","","","Early class carousel, pixel lettering, vintage portraits and inventory panel",
+            "","","","Pixel lettering, vintage portraits, compact bars and inventory panel",
             "Light around shots and on the ground. Physical attacks give off a faint glow.",
             "Show maxed stats in gold and count them out of eight. Gear bonuses don't count.",
             "Show yellow system messages and old-style chat names without changing the HUD.",
             "Use 2011 badges based on each character's current fame. Shop rules stay the same.",
             "Play the original effects where available. Keep newer sounds and music unchanged.",
-            "Use the early Play and Servers title screen and gravestone death screen."
+            "Use the early title, character select, class carousel and gravestone screens."
         };
         // Keep the retired graphics bits reserved for existing profiles.
         public const int Legacy=25,ProjectileGlow=26,Maxed=27,ClassicChat=28,FameRanks=29,LegacySounds=30,LegacyMenus=31,Count=32;
         public bool EarlyMenus { get { return Values[Legacy]&&Values[LegacyMenus]; } }
+        public const int HomeMenu=1,SelectMenu=2,CreateMenu=4,DeathMenu=8;
+        public bool Early(int part) { return EarlyMenus&&(profile.MenuParts&part)!=0; }
+        public bool Mixed { get { return EarlyMenus&&profile.MenuParts!=15; } }
+        public void ChangeMenu(int part) {
+            int mask=(Values[LegacyMenus]?profile.MenuParts:0)^part;
+            Values[LegacyMenus]=mask!=0;
+            profile.MenuParts=mask==0?15:mask;
+            SaveOptions();
+        }
         // Default-on options store the opt-out bit, including on pre-existing profiles.
         public bool Enabled(int i) { return Values[i]^(i>=7&&i<=15||i==19||i==ProjectileGlow); }
         public readonly bool[] Values=new bool[Count];
@@ -260,8 +275,12 @@ namespace Tide {
             ZoomSteps=0;
         }
         public void Toggle(int i) {
+            if(i==LegacyMenus) profile.MenuParts=15;
             Values[i]=!Values[i];
             if(i==1) ZoomSteps=0;
+            SaveOptions();
+        }
+        void SaveOptions() {
             profile.Flags=0;
             for(int j=0;j<Values.Length;j++) if(Values[j]) profile.Flags|=1<<j;
             profile.Save();

@@ -5,18 +5,18 @@ namespace Tide {
         // Positive entries are rebindable keys. Negative entries refer to the option array.
         static readonly int[][] rows={
             new int[]{0,1,2,3,-9,4,5,6,7,8,9,26,24,33},
-#if UNITY_XBOX360 && !UNITY_EDITOR
-            new int[]{12,13,14,15,16,17,18,19,21,22,10,11},
+#if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
+            new int[]{12,13,14,15,16,17,18,19,21,22,10,11,25},
 #else
             new int[]{12,13,14,15,16,17,18,19,21,22,34,35,10,11,25,23},
 #endif
             new int[]{20,-10,28,29,30,31,32,-15},
-#if (UNITY_XBOX360 || UNITY_ANDROID) && !UNITY_EDITOR
+#if (UNITY_XBOX360 || UNITY_ANDROID || UNITY_WEBGL) && !UNITY_EDITOR
             new int[]{-1,-14,-16,-99,-1-Options.ProjectileGlow},
 #else
             new int[]{-98,-1,-14,-16,-99,-1-Options.ProjectileGlow},
 #endif
-            new int[]{-12,-8,-11},
+            new int[]{-12,-8,-11,-1-Options.LegacySounds},
 #if UNITY_ANDROID && !UNITY_EDITOR
             new int[]{-4,-5,-17,-18,-19,-20,-21,-22,-1-Options.Maxed}
 #else
@@ -24,20 +24,37 @@ namespace Tide {
 #endif
         };
         static readonly string[] gamepad={"Left stick","Right stick","RT","","LB","RB","RS click","LT","X","A","Y","LS click",
-            "Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Back","D-pad right","D-pad left","Keyboard","RB + RS","","Settings",""};
+            "Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Back","D-pad right","D-pad left","Keyboard","RB + RS","B","Settings",""};
         static readonly int[][] padRows={
-            new int[]{0,1,2,7,4,5,6,-9,8,9,10,11,24},
+            new int[]{0,1,2,7,4,5,6,-9,8,9,10,24,11,25},
             new int[]{12,13,14,15,16,17,18,19,21,22,-97,-96},
             new int[]{20,-10,-15}
         };
         static readonly string[][] touchHelp={
-            new string[]{"Move","Drag the left stick","Aim and fire","Drag the right stick","Ability","Tap for current target","Precise cast","Drag Ability into Fire, then release","Rotate","Hold the left or right arrow","Face north-east","Tap Reset","Camera zoom","Use minus and plus"},
-            new string[]{"Wear or use","Double-tap an item","Swap","Drag to another slot","Take loot","Double-tap a bag item","Health potion","Tap Potion","Interact","Tap Use","Return to Nexus","Tap Nexus","Teleport","Tap Map or a minimap marker"}
+            new string[]{"Move","Drag the left stick","Aim and fire","Drag the right stick","Ability","Tap for current target","Precise cast","Drag Ability into Fire, then release","Cancel cast","Slide back onto Ability before releasing","Rotate","Hold the arrows. Tap Reset to recenter","Camera zoom","Use minus and plus"},
+            new string[]{"Wear or use","Double-tap an item","Swap","Drag to another slot","Take loot","Double-tap a bag item","Potions","Tap HP for health or MP for mana","Interact","Tap Use","Return to Nexus","Tap Nexus","Teleport","Tap Map or a minimap marker"}
         };
         int optionsTab,editing=-1;
-        bool legacySettings;
+        bool legacySettings,menuDetails;
+        static readonly string[] earlyScreens={"Main Menu","Character Select","Character Create","Death Screen"};
         static readonly int[] earlyRows={Options.Legacy,Options.FameRanks,Options.LegacySounds,Options.ClassicChat,Options.LegacyMenus};
         void LegacySettings() {
+            if(menuDetails) {
+                c.Label("Legacy Menus",400,40,32,0xffffff,true,true);
+                Move(5);
+                for(int i=0;i<4;i++) {
+                    int y=126+i*66;
+                    bool hit=Select(i,Hover(140,y,520,50));
+                    bool on=options.Early(1<<i);
+                    c.Bevel(140,y,520,50,selected==i?0x646464:0x393939,5);
+                    c.Label(earlyScreens[i],159,y+12,22,selected==i?0xffffff:Silver,true,false,330);
+                    c.Bevel(530,y+8,112,34,0x242424,4);
+                    c.Label(on?"On":"Off",586,y+13,20,on?Amber:0xffffff,true,true,95);
+                    if(hit) { options.ChangeMenu(1<<i);return; }
+                }
+                if(Link(4,"back",400,36,520)||Back) { menuDetails=false;selected=earlyRows.Length-1; }
+                return;
+            }
             int n=earlyRows.Length-(options.Values[Options.Legacy]?0:1);
             c.Label("Graphics   /   Legacy",400,34,30,0xffffff,true,true);
             c.RectAt(140,88,520,2,0x777777);
@@ -49,8 +66,12 @@ namespace Tide {
                 c.Bevel(140,y,520,50,here?0x646464:0x393939,5);
                 c.Label(options.Names[option],159,y+12,22,here?0xffffff:Silver,true,false,330);
                 c.Bevel(530,y+8,112,34,0x242424,4);
-                c.Label(on?"On":"Off",586,y+13,20,on?0xffdc85:Silver,true,true,95);
-                if(here) c.Label(options.Help[option],400,458,16,Silver,false,true,735);
+                bool menus=option==Options.LegacyMenus;
+                bool detail=menus&&Hover(140,y,520,50)&&(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift));
+                if(detail) c.Bevel(530,y+8,112,34,0xffdc85,4);
+                c.Label(detail?"Edit >":menus&&options.Mixed?"Custom":on?"On":"Off",586,y+13,20,detail?0x302516:on?Amber:Silver,true,true,95);
+                if(here||detail) c.Label(detail?"Choose individual legacy screens":options.Help[option],400,458,16,Silver,false,true,735);
+                if(hit&&detail&&controls.Click) { menuDetails=true;selected=0;return; }
                 if(hit) { options.Toggle(option);return; }
             }
             if(Link(n,"back",400,36,520)||Back) {
@@ -141,6 +162,7 @@ namespace Tide {
                     controls.Pad?"LB / RB to change tabs":"Select the binding to change it"):options.Help[index];
                 if(on&&controls.Pad&&(key==1||key==7)) tip="Hold LT and nudge the right stick for precise aim. Release LT to cast, B cancels.";
                 if(on&&controls.Pad&&key>=12&&key<20) tip="Open the inventory with Y, select a slot, then press X";
+                if(on&&controls.Pad&&key==25) tip="Tap B for mana. While aiming with LT, B cancels the cast instead.";
                 if(limited) {
                     if(on) tip=c.Compact?"This graphics chip uses the lightweight classic renderer.":"This effect is unavailable on this graphics chip.";
                     continue;

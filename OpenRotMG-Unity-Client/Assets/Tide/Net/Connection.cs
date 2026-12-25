@@ -17,6 +17,7 @@ namespace Tide.Net {
         volatile bool stopped;
         volatile string error;
         public string Error { get { return error; } }
+        public volatile string Phase="Connecting to game server";
 
         public Connection(string address,int number,Packet hello) {
             host=address; port=number;
@@ -47,6 +48,7 @@ namespace Tide.Net {
         }
         void Receive() {
             try {
+                Phase="Realm TCP "+port;
 #if (UNITY_XBOX360 && !UNITY_EDITOR) || TIDE_TLS_TEST
                 // Reuse only a route authenticated by the roster service for this exact host.
                 System.Net.IPAddress gameRoute=ConsoleRequest.GameRoute(host);
@@ -55,19 +57,22 @@ namespace Tide.Net {
 #endif
                 socket.Connect(host,port);
                 if(stopped) { socket.Close(); return; }
+                Phase="Realm handshake";
                 socket.NoDelay=true;
                 socket.ReceiveTimeout=30000; socket.SendTimeout=8000;
                 var stream=socket.GetStream();
                 Start(Transmit);
                 while(!stopped) {
                     Packet p=wire.Read(stream);
+                    Phase="Loading map";
                     lock(input) {
                         pending+=p.Body.Length;
                         if(input.Count>=2048 || pending>4*Wire.Limit) throw new IOException();
                         input.Enqueue(p);
                     }
                 }
-            } catch(EndOfStreamException) { Fail("The server closed the connection."); }
+            } catch(SocketException e) { Fail(Phase+" failed ("+e.ErrorCode+")."); }
+              catch(EndOfStreamException) { Fail("The server closed the connection."); }
               catch(Exception e) { Fail("Connection failed ("+e.GetType().Name+")."); }
         }
         void Transmit() {

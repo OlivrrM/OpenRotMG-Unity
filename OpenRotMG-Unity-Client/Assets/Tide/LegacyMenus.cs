@@ -34,8 +34,9 @@ namespace Tide {
         bool poseLeft;
         bool UsesSunset {
             get {
-                return c.Legacy&&(page==Page.Classes||page==Page.Roster&&!manageRoster||
-                    page==Page.Title&&options.EarlyMenus&&!moreTitle)&&c.LoadSelector();
+                return (page==Page.Classes&&options.Early(Options.CreateMenu)||
+                    page==Page.Roster&&!manageRoster&&options.Early(Options.SelectMenu)||
+                    page==Page.Title&&options.Early(Options.HomeMenu)&&!moreTitle)&&c.LoadSelector();
             }
         }
         bool BackArrow() {
@@ -75,7 +76,11 @@ namespace Tide {
             OldButton(299,360,1,MenuFocus(1,servers));
             EndSunset();
             c.Label("Play",400,292,36,0xffffff,true,true,210,true,44f/36);
+#if UNITY_WEBGL && !UNITY_EDITOR
+            c.Label("Tutorial",400,385,30,0xffffff,true,true,166,true,32f/30);
+#else
             c.Label("Servers",400,385,30,0xffffff,true,true,166,true,32f/30);
+#endif
             bool more=Hover(674,544,126,56);
             if(more||TouchDeck.Mobile||controls.Pad||keyboardFocus)
                 c.Label(controls.Pad?"Y  More":"more",740,562,18,more?Amber:0xffffff,true,true,105);
@@ -88,7 +93,11 @@ namespace Tide {
                 moreTitle=true;selected=0;return;
             }
             if(playNow) { if(offline) Solo();else Go(Page.Online); }
+#if UNITY_WEBGL && !UNITY_EDITOR
+            else if(list) BeginPortable(true);
+#else
             else if(list) Go(Page.Servers);
+#endif
         }
         void LegacyCharacters() {
             int n=account.Characters.Count,total=n+(n<account.Capacity?1:0);

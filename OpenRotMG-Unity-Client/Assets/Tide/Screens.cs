@@ -21,6 +21,13 @@ namespace Tide {
         }
         void HomeScreen() {
             Speaker();
+#if UNITY_WEBGL && !UNITY_EDITOR
+            Traverse(4);
+            if(Link(0,"play",400,36,520,true)) { Solo();return; }
+            if(Link(1,"tutorial",510)) { BeginPortable(true);return; }
+            if(Link(2,"credits",625)) { Go(Page.Credits);return; }
+            if(Link(3,"options",276)) { back=Page.Title;optionsTab=0;Go(Page.Options); }
+#else
             if(Ready) {
                 int move=controls.Side!=0?controls.Side:controls.Step;
                 if(move!=0) { selected=(selected+move+7)%7; keyboardFocus=true; }
@@ -33,6 +40,7 @@ namespace Tide {
             if(Link(5,"credits",211)) { Go(Page.Credits);return; }
             if(Link(6,"servers",306)) { Go(Page.Servers);return; }
             if(offline) c.Label(SoloLabel,742,584,12,Silver,false,true);
+#endif
         }
         void OtherScreen() {
             if(page==Page.Quit) {

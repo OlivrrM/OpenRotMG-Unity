@@ -17,16 +17,18 @@ namespace Tide {
         static readonly Vector2 left=new Vector2(40,247),right=new Vector2(600,247);
         readonly Rect[] keys={ new Rect(5,304,70,48),new Rect(565,304,70,48),
             new Rect(5,126,33,37),new Rect(42,126,33,37),new Rect(565,126,33,37),new Rect(602,126,33,37),
-            new Rect(5,7,70,34),new Rect(5,48,70,34),new Rect(565,7,70,34),new Rect(565,48,70,34),
-            new Rect(5,89,70,30),new Rect(565,89,70,30) };
-        readonly string[] names={"NEXUS","ABILITY","<",">","-","+","CHAT","POTION","OPTIONS","USE","RESET","MAP"};
+            new Rect(5,7,70,34),new Rect(5,47,34,36),new Rect(565,7,70,34),new Rect(565,48,70,34),
+            new Rect(5,89,70,30),new Rect(565,89,70,30),new Rect(41,47,34,36) };
+        readonly string[] names={"NEXUS","ABILITY","<",">","-","+","CHAT","HP","OPTIONS","USE","RESET","MAP","MP"};
+        static readonly string[] totals={"0","1","2","3","4","5","6","7","8"};
         Vector2 spellStart;
-        bool release,dragged,reset,overStick;
+        bool release,dragged,reset,overStick,cancel;
+        float hpPressed,mpPressed;
         public bool Aborted;
         public bool Chat;
         public void Clear() {
             for(int j=0;j<owner.Length;j++) { owner[j]=-1;values[j]=Vector2.zero; }
-            release=dragged=false;
+            release=dragged=cancel=overStick=false;
         }
         public void Begin(Controls pad) {
             Aborted=Chat=reset=release=false;
@@ -49,11 +51,12 @@ namespace Tide {
                                 case 3: slot=TurnRight;break;
                                 case 4: case 5: options.ZoomCamera(k==4?-1:1);break;
                                 case 6: Chat=true;break;
-                                case 7: pad.Quick=true;break;
+                                case 7: pad.Quick=true;hpPressed=Time.unscaledTime+.14f;break;
                                 case 8: pad.Pause=true;break;
                                 case 9: pad.Interact=true;break;
                                 case 10: reset=true;break;
                                 case 11: pad.MapPeople=true;break;
+                                case 12: pad.QuickMana=true;mpPressed=Time.unscaledTime+.14f;break;
                             }
                             break;
                         }
@@ -62,7 +65,7 @@ namespace Tide {
                 if(slot<0||owner[slot]>=0) return;
                 owner[slot]=id;
                 if(slot==Point) pad.Click=true;
-                if(slot==Spell) { spellStart=pos;dragged=overStick=false;values[Spell]=Vector2.zero; }
+                if(slot==Spell) { spellStart=pos;cancel=dragged=overStick=false;values[Spell]=Vector2.zero; }
             }
             if(slot<0) return;
             bool end=phase==TouchPhase.Ended||phase==TouchPhase.Canceled;
@@ -74,9 +77,14 @@ namespace Tide {
                 values[slot]=end?Vector2.zero:Controls.Stick(d,.105f);
             } else if(slot==Spell) {
                 if((pos-right).sqrMagnitude<35*35) overStick=true;
+                // Return a dragged cast to its own button to abort. A tap still
+                // casts at the current target, including while firing.
+                cancel=overStick&&keys[1].Contains(pos);
                 Vector2 v=overStick?(pos-right)/31:(pos-spellStart)/32;
-                if(v.magnitude>.12f) { values[Spell]=Vector2.ClampMagnitude(v,1);dragged=true; }
-                if(end) release=phase==TouchPhase.Ended;
+                if(!cancel&&(overStick||v.sqrMagnitude>.0361f)) {
+                    values[Spell]=Vector2.ClampMagnitude(v,1);dragged=true;
+                }
+                if(end) release=phase==TouchPhase.Ended&&!cancel;
             }
             if(end) owner[slot]=-1;
         }
@@ -88,7 +96,8 @@ namespace Tide {
             pad.Move=Controls.Rotate(confused?Controls.Confuse(values[Walk]):values[Walk],-pad.Rotation);
             pad.Precision=owner[Spell]>=0;
             Vector2 aim=(pad.Precision||release)&&dragged?values[Spell]:values[Fire];
-            if(aim.sqrMagnitude>.001f) {
+            if((pad.Precision||release)&&dragged&&aim.sqrMagnitude<=.001f) pad.Reach=0;
+            else if(aim.sqrMagnitude>.001f) {
                 pad.ScreenAim=aim.normalized;
                 pad.Reach=Mathf.Lerp(.2f,Controls.AimLimit(pad.ScreenAim,opt.Scale,false,pad.CenterY),aim.magnitude);
             } else pad.Reach=Mathf.Min(pad.Reach,Controls.AimLimit(pad.ScreenAim,opt.Scale,false,pad.CenterY));
@@ -111,7 +120,7 @@ namespace Tide {
             Ring(c,p,12,color,210);
             c.BoxAt(p.x-1.3f,p.y-1.3f,2.6f,2.6f,0xffffff);
         }
-        public void Draw(Canvas2D c) {
+        public void Draw(Canvas2D c,Net.Actor hero,bool online) {
             c.TouchRails=true;
             for(int j=0;j<2;j++) {
                 float x=j==0?0:560;
@@ -119,13 +128,24 @@ namespace Tide {
                 c.BoxAt(x+(j==0?79:0),0,1,360,0x424a57);
             }
             for(int j=0;j<keys.Length;j++) {
+                if(!online&&(j==6||j==11)) continue;
                 Rect r=keys[j];
-                int color=j==0?0xffb99c:j==1?0x72efe2:0xdce3ed;
-                bool pressed=j==1&&owner[Spell]>=0||j==2&&owner[TurnLeft]>=0||j==3&&owner[TurnRight]>=0;
+                bool abort=j==1&&owner[Spell]>=0&&cancel;
+                int color=j==7||abort?0xff9591:j==12?0x8ebdff:j==0?0xffb99c:j==1?0x72efe2:0xdce3ed;
+                bool pressed=j==1&&owner[Spell]>=0||j==2&&owner[TurnLeft]>=0||j==3&&owner[TurnRight]>=0||
+                    j==7&&hpPressed>Time.unscaledTime||j==12&&mpPressed>Time.unscaledTime;
                 c.BoxAt(r.x,r.y,r.width,r.height,pressed?color:j<2?color:0x3a4251,pressed?218:151);
                 c.BoxAt(r.x+1,r.y+1,r.width-2,r.height-2,j==0?0x452b2b:j==1?0x183637:0x171e29,pressed?100:235);
+                if(j==7||j==12) {
+                    int n=0;
+                    if(hero!=null) for(int k=12;k<20;k++) if(hero.Stat[k]==(j==7?0xa22:0xa23)) n++;
+                    float x=(r.center.x-c.Origin)/.6f;
+                    c.Label(names[j],x,(r.y+4)/.6f,21,color,true,true,48,false);
+                    c.Label(totals[n],x,(r.y+18)/.6f,20,n>0?0xffffff:0x8494aa,true,true,48,false);
+                    continue;
+                }
                 int font=j>=2&&j<=5?26:j<2?22:18;
-                c.Label(names[j],(r.center.x-c.Origin)/.6f,r.center.y/.6f-font*.5f,font,color,true,true,(r.width-4)/.6f,false);
+                c.Label(abort?"CANCEL":names[j],(r.center.x-c.Origin)/.6f,r.center.y/.6f-font*.5f,font,color,true,true,(r.width-4)/.6f,false);
             }
             c.Label("MOVE",(40-c.Origin)/.6f,298,16,0xf1bd69,true,true,110,false);
             c.Label("FIRE",(600-c.Origin)/.6f,298,16,0x72efe2,true,true,110,false);

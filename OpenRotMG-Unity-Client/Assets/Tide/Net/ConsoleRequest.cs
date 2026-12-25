@@ -46,6 +46,9 @@ namespace Tide.Net {
         }
         const int Limit=1048576;
         public volatile bool isDone;
+        public volatile string Phase="Starting secure login";
+        public string Timeout { get { return Phase+" timed out. "+(Phase.StartsWith("TLS")?
+            "Check the console clock and TLS connection.":"Check console internet access and TCP 443."); } }
         public string text="",error="";
         volatile bool stopped;
         volatile TcpClient socket;
@@ -76,19 +79,29 @@ namespace Tide.Net {
                 new RNGCryptoServiceProvider().GetBytes(seed);
                 tls=TlsOpen(seed,(int)(now.Ticks/TimeSpan.TicksPerDay)+366,(int)now.TimeOfDay.TotalSeconds);
                 if(tls==IntPtr.Zero) { error="Unable to start secure login.";return; }
-                IPAddress route=LoginRoute();
+                // A failed DNS request on some releases of Mono can block a worker for
+                // longer than the connection deadline. Reuse a verified route first.
+                Phase="Login DNS";
+                IPAddress route=authenticated??LoginRoute();
+                Phase="Login TCP 443";
                 TcpClient s=new TcpClient(AddressFamily.InterNetwork); socket=s;
                 if(stopped) return;
-                s.Connect(route,443);
+                // Apply a separate connect deadline. SendTimeout only takes effect
+                // once the socket is connected.
+                IAsyncResult connect=s.BeginConnect(route,443,null,null);
+                if(!connect.AsyncWaitHandle.WaitOne(9500,false)) { error=Timeout;return; }
+                s.EndConnect(connect);
+                if(stopped) return;
+                Phase="TLS handshake";
                 s.SendTimeout=s.ReceiveTimeout=12000;
                 using(NetworkStream stream=s.GetStream()) Exchange(stream,tls);
                 if(!stopped&&error==""&&text.Length>0) authenticated=route;
             } catch(SocketException ex) {
-                error="Cannot reach login server on port 443 ("+ex.ErrorCode+").";
+                error=Phase+" failed ("+ex.ErrorCode+"). Check console network access.";
             } catch(DllNotFoundException) { error="Missing TideTls. Extract the entire Media folder."; }
               catch(EntryPointNotFoundException) { error="Update both TideTls files in Media/Plugins."; }
               catch(CryptographicException) { error="Secure random source unavailable."; }
-              catch(Exception e) { error="Login connection interrupted ("+e.GetType().Name+")."; }
+              catch(Exception e) { error=Phase+" failed ("+e.GetType().Name+")."; }
             finally {
                 Close(); Array.Clear(seed,0,seed.Length);Array.Clear(request,0,request.Length);
                 if(tls!=IntPtr.Zero) TlsRelease(tls);
@@ -117,7 +130,7 @@ namespace Tide.Net {
                         if(Decode(reply.GetBuffer(),(int)reply.Length,false)) return;
                     } else if((state&8)!=0&&!sent) {
                         if(TlsWrite(tls,1,request,request.Length)!=request.Length) throw new IOException();
-                        sent=true;
+                        sent=true;Phase="Roster response";
                     } else if((state&4)!=0) {
                         if(pending==0) pending=stream.Read(net,0,net.Length);
                         if(pending<=0) throw new EndOfStreamException();

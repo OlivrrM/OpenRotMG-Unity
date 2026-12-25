@@ -41,7 +41,9 @@ namespace Tide {
                 if(dial[y][x]!='.') Paint(119,x,y,swatch[dial[y][x]-'0']);
             Catalog.CompassArt(new Frame { X=19*Step+2,Y=4*Step+10,W=8,H=8 });
             Shader coast=Resources.Load<Shader>("Tide");
-#if UNITY_ANDROID && !UNITY_EDITOR
+#if UNITY_WEBGL && !UNITY_EDITOR
+            Compact=true;
+#elif UNITY_ANDROID && !UNITY_EDITOR
             Compact=SystemInfo.graphicsShaderLevel<30||!coast.isSupported;
 #elif UNITY_STANDALONE_WIN && !UNITY_EDITOR
             Compact=System.Array.IndexOf(System.Environment.GetCommandLineArgs(),"-tide-compact")>=0;

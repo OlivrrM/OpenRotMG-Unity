@@ -96,7 +96,7 @@ namespace Tide {
 
         string heroName="";
         readonly int[] carouselOrder=new int[classes.Length];
-        readonly float[] carouselX=new float[classes.Length],carouselDepth=new float[classes.Length];
+        readonly Vector3[] poses=new Vector3[classes.Length];
         int lastLegacyClass=2;
         void BeginSelector() {
             selected=lastLegacyClass;turn=queuedTurn=0;
@@ -109,25 +109,35 @@ namespace Tide {
             sounds.Carousel(10);
         }
         int Around(int delta) {return (selected+classes.Length+delta)%classes.Length;}
-        // Each class owns one position for the entire turn. A wider angular
-        // spacing near the viewer leaves the selected hero clear of its neighbours.
+        // Fit the thirteen projected portraits to the 800 x 600 stage. The far
+        // arc has eight seats. Leave a full silhouette between their centres.
+        // Coordinates describe horizontal offset, top and height in Flash pixels.
+        static readonly Vector3[] ring={
+            new Vector3(0,253,222), new Vector3(186,264,167), new Vector3(321,243,125),
+            new Vector3(343,159,89),new Vector3(249,150,81),new Vector3(150,145,77),new Vector3(50,143,74),
+            new Vector3(-50,143,74),new Vector3(-150,145,77),new Vector3(-249,150,81),new Vector3(-343,159,89),
+            new Vector3(-321,243,125),new Vector3(-186,264,167)
+        };
+        static Vector3 RingPose(float seat) {
+            // Periodic Catmull-Rom keeps velocity continuous across the wrap.
+            int n=ring.Length,i=Mathf.FloorToInt(seat);
+            float u=seat-i;
+            i=(i+n*2)%n;
+            Vector3 a=ring[(i+n-1)%n],b=ring[i],d=ring[(i+1)%n],e=ring[(i+2)%n];
+            return b+.5f*u*(d-a+u*(2*a-5*b+4*d-e+u*(3*(b-d)+e-a)));
+        }
         void DrawCarousel(float offset) {
             for(int j=0;j<classes.Length;j++) {
-                float angle=(j-selected-offset)*2*Mathf.PI/classes.Length;
-                float t=angle+.48f*Mathf.Sin(angle);
-                float z=Mathf.Cos(t);
-                carouselDepth[j]=z;
-                carouselX[j]=49*Mathf.Sin(t);
+                poses[j]=RingPose(j-selected-offset);
                 int k=j;
-                while(k>0&&carouselDepth[carouselOrder[k-1]]>z) {carouselOrder[k]=carouselOrder[k-1];k--;}
+                while(k>0&&poses[carouselOrder[k-1]].z>poses[j].z) {carouselOrder[k]=carouselOrder[k-1];k--;}
                 carouselOrder[k]=j;
             }
             for(int j=0;j<classes.Length;j++) {
                 int k=carouselOrder[j];
-                float z=carouselDepth[k],far=(1-z)*.5f;
-                float scale=561.51f/(100-24*z+32*far*far);
-                float w=30*scale*104/93;
-                c.SelectorArt(k+5,400+carouselX[k]*scale-w*.5f,180+10*scale-68*far*far,w,30*scale,Missing(classes[k])!="");
+                Vector3 p=poses[k];
+                float w=p.z*104/93;
+                c.SelectorArt(k+5,400+p.x-w*.5f,p.y,w,p.z,Missing(classes[k])!="");
             }
         }
         void SelectorDescription(string text) {

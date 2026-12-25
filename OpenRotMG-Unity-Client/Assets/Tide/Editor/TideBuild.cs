@@ -91,6 +91,15 @@ namespace Tide {
         public static void Windows() { Build(BuildTarget.StandaloneWindows, "Windows/"+Harbour.GameName+".exe"); }
         [MenuItem("OpenRotMG-Unity/Build Windows x64")]
         public static void Windows64() { Build(BuildTarget.StandaloneWindows64, "Windows64/"+Harbour.GameName+".exe"); }
+        [MenuItem("OpenRotMG-Unity/Build WebGL")]
+        public static void Web() {
+            var settings=new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
+            var memory=settings.FindProperty("webGLMemorySize");
+            if(memory!=null) memory.intValue=256;
+            settings.ApplyModifiedProperties();
+            PlayerSettings.bundleVersion="0.5.0";
+            Build(BuildTarget.WebGL,"Web");
+        }
         public static void Targets() {
             // Unity 5.4 keeps the two checks used by its Build Settings window internal.
             var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static;
@@ -144,8 +153,8 @@ namespace Tide {
         [MenuItem("OpenRotMG-Unity/Build Android")]
         public static void Android() {
             PlayerSettings.bundleIdentifier="org.openrotmg.unityclient";
-            PlayerSettings.bundleVersion="0.4.9";
-            PlayerSettings.Android.bundleVersionCode=409;
+            PlayerSettings.bundleVersion="0.5.0";
+            PlayerSettings.Android.bundleVersionCode=500;
             PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel9;
             PlayerSettings.Android.targetDevice=AndroidTargetDevice.ARMv7;
             PlayerSettings.Android.forceInternetPermission=true;

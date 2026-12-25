@@ -99,7 +99,7 @@ namespace Tide {
             tallyStart=Mathf.Max(tallyStart,Time.unscaledTime);
         }
         void DeathBackdrop() {
-            if(options.EarlyMenus) {
+            if(options.Early(Options.DeathMenu)) {
                 if(world!=null&&world.Me!=null) painter.WorldView(world,options,controls);
                 else painter.Title();
                 c.BoxAt(0,0,640,360,0,154);
@@ -115,7 +115,7 @@ namespace Tide {
             }
         }
         void DeathScreen() {
-            if(options.EarlyMenus) { LegacyDeath();return; }
+            if(options.Early(Options.DeathMenu)) { LegacyDeath();return; }
             float now=Time.unscaledTime,t=now-deathStart;
             if(t<.6f||report==null) return;
             float entry=Mathf.SmoothStep(0,1,(t-.6f)/.76f);

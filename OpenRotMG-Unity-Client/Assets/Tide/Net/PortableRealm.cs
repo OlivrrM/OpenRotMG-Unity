@@ -270,7 +270,7 @@ namespace Tide.Net {
             } else if(hero.Type==0x310||hero.Type==0x31f) {
                 hero.Life=Math.Min(hero.Stat[0],hero.Life+100);Label(hero,"Heal",0x71ff70);
             } else if(hero.Type==0x31d) {
-                hero.Stat[29]|=1<<19;berserk=4;
+                ApplyConditions(hero,hero.Stat[29]|1<<19);berserk=4;
             } else {
                 bool hit=false;
                 foreach(Actor a in targets) {

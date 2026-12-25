@@ -67,7 +67,15 @@ namespace Tide {
         }
 
         void Awake() {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            offline=true;
+            WebGLInput.captureAllKeyboardInput=false;
+#endif
+#if UNITY_WEBGL && !UNITY_EDITOR
+            Application.targetFrameRate=-1;
+#else
             Application.targetFrameRate=60;
+#endif
 #if UNITY_ANDROID && !UNITY_EDITOR
             Input.simulateMouseWithTouches=false;
             Input.multiTouchEnabled=true;
@@ -96,6 +104,10 @@ namespace Tide {
 #endif
         }
         void Go(Page destination) {
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if(destination==Page.Online||destination==Page.LoginChoice||destination==Page.Login||destination==Page.Servers||destination==Page.Quit)
+                destination=Page.Title;
+#endif
             touch.Clear();
 #if UNITY_ANDROID && !UNITY_EDITOR
             if(input!=null) { input.active=false;input=null; }
@@ -105,11 +117,11 @@ namespace Tide {
             if(destination==Page.Pause&&!controls.Pad) { back=Page.Playing; destination=Page.Options; }
             editing=-1; tapOwner=null;
             drag=-1; dragOwner=null; holder=null; page=destination; selected=destination==Page.Classes?2:0; blocked=true; slot=-1; changed=Time.frameCount;
-            legacySettings=false;
+            legacySettings=menuDetails=false;
             if(page==Page.Title) moreTitle=false;
             if(page==Page.Roster) { manageRoster=false;poseStart=-1; }
             if(page==Page.Roster) legacySlot=Mathf.Max(0,lastHero);
-            if(page==Page.Classes&&options.Values[Options.Legacy]) BeginSelector();
+            if(page==Page.Classes&&options.Early(Options.CreateMenu)) BeginSelector();
             if(destination==Page.Bag&&world!=null&&world.Me!=null) OpenInventory();
             if(destination!=Page.Playing) Cursor.visible=true;
         }
@@ -206,7 +218,11 @@ namespace Tide {
                 request.redirectLimit=0;
                 request.Send();
 #endif
+#if UNITY_XBOX360 && !UNITY_EDITOR
+                deadline=Time.realtimeSinceStartup+35;
+#else
                 deadline=Time.realtimeSinceStartup+18;
+#endif
             } catch(Exception) { Fail(localGame?"Cannot contact the local server.":"HTTPS is unavailable on this device."); }
         }
         void Connect(int id,int destination,int stamp,byte[] ticket) {
@@ -224,7 +240,18 @@ namespace Tide {
         }
         void Network() {
             if(page==Page.Finish) { PollReport(); return; }
-            if(page==Page.Waiting && Time.realtimeSinceStartup>deadline) { Fail("Server timed out. Check your connection."); return; }
+            if(page==Page.Waiting) {
+#if UNITY_XBOX360 && !UNITY_EDITOR
+                if(request!=null) status=request.Phase;
+#endif
+                if(link!=null) status=link.Phase;
+                if(Time.realtimeSinceStartup>deadline&&(request==null||!request.isDone)) {
+#if UNITY_XBOX360 && !UNITY_EDITOR
+                    if(request!=null) { Fail(request.Timeout);return; }
+#endif
+                    Fail(status+" timed out. Check your connection."); return;
+                }
+            }
             if(localGame&&localKey==null) { PollLocal(); return; }
             if(request!=null && request.isDone) {
 #if UNITY_XBOX360 && !UNITY_EDITOR
@@ -318,7 +345,7 @@ namespace Tide {
             Network();
             float dt=Mathf.Min(.1f,Time.unscaledDeltaTime);
             bool accepting=focused&&!review;
-            if(accepting && page==Page.Playing && controls.Lost&&controls.Pad) Go(Page.Pause);
+            if(accepting && page==Page.Playing && controls.Lost) { controls.AutoFire=false;Go(Page.Pause); }
             if(accepting && page==Page.Playing && controls.Pause) { back=Page.Playing; Go(Page.Options); }
             if(accepting && page==Page.Playing && controls.Bag) Go(Page.Bag);
             if(page==Page.Playing && remote!=null && accepting && (Input.GetKeyDown(KeyCode.P)||controls.People))
@@ -359,7 +386,7 @@ namespace Tide {
                     }
                     if(controls.Interact) { Interact(); if(world==null) return; }
                     if(controls.QuickSlot>=0) Quick(world.Me,controls.QuickSlot);
-                    if(controls.Quick||controls.Press(25)) {
+                    if(controls.Quick||controls.QuickMana) {
                         int potion=controls.Quick?0xa22:0xa23;
                         for(int i=4;i<12;i++) if(world.Me.Stat[8+i]==potion) { Quick(world.Me,i); break; }
                     }
@@ -390,7 +417,7 @@ namespace Tide {
                 c.Icon(dragItem,controls.Pointer.x-12,controls.Pointer.y-12,24);
             if(showPerformance&&page==Page.Playing&&world!=null&&world.Me!=null) Performance();
             if((page==Page.Playing||page==Page.Roster)&&Time.unscaledTime<loadingFadeUntil) Loading(Mathf.SmoothStep(0,1,(loadingFadeUntil-Time.unscaledTime)*2));
-            if(page==Page.Playing && (TouchDeck.Mobile&&!controls.Pad||previewDeck)) touch.Draw(c);
+            if(page==Page.Playing && world!=null && (TouchDeck.Mobile&&!controls.Pad||previewDeck)) touch.Draw(c,world.Me,remote!=null||previewDeck);
             if(profile.Saving) c.Text("SAVING",5,5,1,C.Gold);
             if(page==Page.Title && profile.Temporary) c.Text("TEMPORARY SESSION  /  SAVES UNAVAILABLE",280,339,1,C.Gold);
             post.Select(cam,page==Page.Playing&&world!=null&&world.Me!=null&&options.Values[0],c.Wide);
@@ -626,6 +653,20 @@ namespace Tide {
             touch.Finger(9,new Vector2(578,241),TouchPhase.Ended,true,controls,options);
             touch.Apply(controls,options,true,false,.016f);
             if(!controls.Cast||controls.Shoot||controls.ScreenAim.x>=0) throw new InvalidOperationException("Touch cast target");
+            touch.Begin(controls);
+            touch.Finger(9,new Vector2(603,319),TouchPhase.Began,true,controls,options);
+            touch.Finger(9,new Vector2(618,250),TouchPhase.Moved,true,controls,options);
+            touch.Finger(9,new Vector2(601,326),TouchPhase.Ended,true,controls,options);
+            touch.Apply(controls,options,true,false,.016f);
+            if(controls.Cast||controls.Move.sqrMagnitude==0) throw new InvalidOperationException("Touch cancel while moving");
+            controls.Quick=controls.QuickMana=false;
+            touch.Finger(1,new Vector2(58,65),TouchPhase.Began,true,controls,options);
+            if(!controls.QuickMana||controls.Quick) throw new InvalidOperationException("Touch MP");
+            controls.QuickMana=false;
+            touch.Finger(2,new Vector2(21,65),TouchPhase.Began,true,controls,options);
+            if(!controls.Quick||controls.QuickMana) throw new InvalidOperationException("Touch HP");
+            controls.Quick=false;
+            Debug.Log("TIDE separate potion targets and touch cast cancel OK");
             Debug.Log("TIDE touch move, fire, release to cast and precision stick OK");
             touch.Clear();controls.TouchAim=previewDeck=false;
             controls.Rotation=0;
@@ -648,7 +689,8 @@ namespace Tide {
             yield return null;yield return new WaitForEndOfFrame(); Capture("SoftShadow");
             controls.Rotation=0;
             if(post.Available&&!post.enabled) throw new InvalidOperationException("Enhanced options");
-            island.Me.Stat[29]|=1<<10;
+            island.ApplyConditions(island.Me,island.Me.Stat[29]|1<<10);
+            island.Fade(.6f);
             yield return null;yield return new WaitForEndOfFrame();Capture("Confused");
             island.Me.Stat[29]&=~(1<<10);
             Go(Page.Options);optionsTab=3;
@@ -835,6 +877,15 @@ namespace Tide {
             Options savedEarly=new Options(migration);
             if(!savedEarly.EarlyMenus||!savedEarly.Enabled(Options.LegacySounds))
                 throw new InvalidOperationException("Saved legacy options");
+            oldOptions.ChangeMenu(Options.CreateMenu);
+            savedEarly=new Options(migration);
+            if(!savedEarly.Mixed||savedEarly.Early(Options.CreateMenu)||!savedEarly.Early(Options.HomeMenu)
+                ||!savedEarly.Early(Options.DeathMenu)||!savedEarly.Early(Options.SelectMenu))
+                throw new InvalidOperationException("Independent menu choices");
+            oldOptions.Toggle(Options.LegacyMenus);
+            oldOptions.Toggle(Options.LegacyMenus);
+            if(!oldOptions.Early(Options.CreateMenu)||oldOptions.Mixed)
+                throw new InvalidOperationException("Menu group reset");
             oldOptions.Toggle(0);
             if(new Options(migration).Enabled(Options.ProjectileGlow))
                 throw new InvalidOperationException("Glow disabled preference");
@@ -921,6 +972,8 @@ namespace Tide {
             yield return null;yield return new WaitForEndOfFrame();Capture("LegacyOptions");
             legacySettings=true;selected=4;
             yield return null;yield return new WaitForEndOfFrame();Capture("LegacySettings");
+            menuDetails=true;
+            yield return null;yield return new WaitForEndOfFrame();Capture("MenuDetails");
             Title();
             yield return null;yield return new WaitForEndOfFrame();Capture("LegacyTitle");
             account=new Account {Name="Hi",Capacity=1};
@@ -938,7 +991,7 @@ namespace Tide {
             if(portrait.X!=cloak.X||portrait.Y!=cloak.Y) throw new InvalidOperationException("Rogue class portrait");
             manageRoster=true;
             yield return null;yield return new WaitForEndOfFrame();Capture("RosterRogue");
-            options.Values[Options.LegacyMenus]=options.Values[Options.FameRanks]=false;
+            options.Values[Options.FameRanks]=false;
             foreach(int id in new int[]{0x300,0x307,0x30e,0x310,0x31e}) account.BestLevel[id]=20;
             choosingLocal=false;browseClasses=false;Go(Page.Classes);heroName="Hi";
             yield return null;yield return new WaitForEndOfFrame();Capture("LegacyClasses");

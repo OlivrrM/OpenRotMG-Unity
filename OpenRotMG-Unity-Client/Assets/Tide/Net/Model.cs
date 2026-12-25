@@ -162,6 +162,8 @@ namespace Tide.Net {
     public sealed class EventLabel {
         public string Text;
         public float X,Y,Time;
+        public float Lifetime=1;
+        public int Condition;
         public Actor Target;
         public int Color;
     }
@@ -200,6 +202,30 @@ namespace Tide.Net {
         public void Label(Actor a,string text,int col) {
             if(Labels.Count>40) Labels.RemoveAt(0);
             Labels.Add(new EventLabel { X=a.X,Y=a.Y,Text=text,Color=col,Time=1f,Target=a });
+        }
+        // Flash damage overlays use effect numbers, while stat 29 is a bit mask.
+        static readonly string[] effects={null,null,"Quiet","Weak","Slowed","Sick","Dazed","Stunned",
+            "Blind","Hallucinating","Drunk","Confused","Immune","Invisible","Paralyzed","Speedy",
+            "Bleeding",null,"Healing","Damaging","Berserk",null,"Stasis","Immune","Invincible",
+            "Invulnerable","Armored","Armor Broken","Hexed"};
+        public void ConditionText(Actor a,int effect,ref float delay) {
+            if(effect<=0||effect>=effects.Length||effects[effect]==null) return;
+            // A damage packet and a status delta may describe the same hit.
+            for(int i=Labels.Count-1;i>=0;i--) {
+                EventLabel prev=Labels[i];
+                if(prev.Target==a&&prev.Condition==effect&&prev.Time>=2.55f) return;
+            }
+            if(Labels.Count>=40) Labels.RemoveAt(0);
+            Labels.Add(new EventLabel { Target=a,X=a.X,Y=a.Y,Text=effects[effect],Color=0xff0000,
+                Lifetime=3,Time=3+delay,Condition=effect });
+            delay+=.5f;
+        }
+        public void ApplyConditions(Actor a,int mask) {
+            int gained=mask&~a.Stat[29];
+            a.Stat[29]=mask;
+            float delay=0;
+            for(int i=1;i<effects.Length&&gained!=0;i++,gained>>=1)
+                if((gained&1)!=0) ConditionText(a,i,ref delay);
         }
         public void Launch(int owner,int number,float x,float y,float angle,Motion m,bool hostile,bool local,int source=-1,int index=0) {
             if(Bolts.Count>=3000) Bolts.RemoveAt(0);

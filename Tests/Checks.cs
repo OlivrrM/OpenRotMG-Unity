@@ -118,6 +118,21 @@ class Checks {
         Check(game.Shoot(0)&&!game.Shoot(0)&&cues==1,"one sound per successful volley");
     }
     static void CombatEffects(Types types) {
+        var conditionWorld=new Session(types,1,delegate(Packet p){}) { Self=1 };
+        var testHero=new Actor(1,0x30e,types.Get(0x30e));
+        conditionWorld.Actors.Add(1,testHero);
+        conditionWorld.Accept(new Writer().Int(1).Byte(2).Byte(11).Byte(4).Short(1).Byte(0).Byte(2).Int(3).End(47));
+        var notes=conditionWorld.Labels;
+        Check(notes.Count==3&&notes[1].Text=="Confused"&&notes[1].Color==0xff0000&&notes[1].Lifetime==3,"Flash condition text");
+        Check(notes[2].Text=="Slowed"&&notes[2].Time-notes[1].Time==.5f,"staggered condition text");
+        conditionWorld.ApplyConditions(testHero,(1<<10)|(1<<3));
+        Check(notes.Count==3,"condition and damage packets do not duplicate");
+        conditionWorld.Fade(4.1f);
+        conditionWorld.ApplyConditions(testHero,1<<10);
+        Check(notes.Count==0,"no repeated label while still confused");
+        conditionWorld.ApplyConditions(testHero,0);
+        conditionWorld.ApplyConditions(testHero,1<<10);
+        Check(notes.Count==1&&notes[0].Text=="Confused","condition can reappear after ending");
         var game=new Session(types,1,delegate(Packet p){}) { Self=1,Width=24,Height=24 };
         var hero=new Actor(1,0x30e,types.Get(0x30e));
         var foe=new Actor(22,0x67e,types.Get(0x67e));
