@@ -5,7 +5,14 @@ namespace Tide {
     // The guest key never enters a diagnostic message or a character save.
     public sealed partial class Profile {
         public string Guest="",Character="";
-        public int Best,Flags;
+        public int Best;
+        public long Flags;
+        internal static bool ReadFlags(string value,out long flags) {
+            if(!long.TryParse(value,out flags)||flags<int.MinValue||flags>=(1L<<Options.Count))return false;
+            // Old LT3 profiles serialized bit 31 (Legacy Menus) as a negative Int32.
+            if(flags<0)flags&=0xffffffffL;
+            return true;
+        }
         public int MenuParts=15;
         public bool Loading,Temporary,Saving,UserChanged;
 #if UNITY_XBOX360 && !UNITY_EDITOR
@@ -66,7 +73,7 @@ namespace Tide {
         void Loaded(X360StorageOpResult result,uint error,byte[] buffer) {
             if(stage!=Stage.Reading||result!=X360StorageOpResult.Success||buffer==null||buffer.Length>4096) { Fail(); return; }
             string[] f=System.Text.Encoding.UTF8.GetString(buffer).Split('|');
-            if(!(f.Length==5&&f[0]=="LT1"||f.Length==6&&f[0]=="LT2"||f.Length==7&&f[0]=="LT3")||!int.TryParse(f[1],out Flags)||!int.TryParse(f[2],out Best)) { Fail(); return; }
+            if(!(f.Length==5&&f[0]=="LT1"||f.Length==6&&f[0]=="LT2"||f.Length==7&&f[0]=="LT3")||!ReadFlags(f[1],out Flags)||!int.TryParse(f[2],out Best)) { Fail(); return; }
             if(f.Length==7&&(!int.TryParse(f[6],out MenuParts)||MenuParts<1||MenuParts>15)) MenuParts=15;
             Guest=f[3]; Character=f[4];sealedLogin=f.Length>=6?f[5]:""; Loading=false; stage=Stage.Ready;
         }
@@ -114,7 +121,7 @@ namespace Tide {
                 Best=PlayerPrefs.GetInt("Tide.Best",0);
                 MenuParts=PlayerPrefs.GetInt("Tide.MenuParts",15);
                 if(MenuParts<1||MenuParts>15) MenuParts=15;
-                for(int i=0;i<Options.Count;i++) if(PlayerPrefs.GetInt("Tide.Option."+i,i==8&&!TouchDeck.Mobile?1:0)!=0) Flags|=1<<i;
+                for(int i=0;i<Options.Count;i++) if(PlayerPrefs.GetInt("Tide.Option."+i,i==8&&!TouchDeck.Mobile?1:0)!=0) Flags|=1L<<i;
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
                 LoadPrevious();
 #endif
@@ -128,7 +135,7 @@ namespace Tide {
                 PlayerPrefs.SetString("Tide.Character",Character);
                 PlayerPrefs.SetInt("Tide.Best",Best);
                 PlayerPrefs.SetInt("Tide.MenuParts",MenuParts);
-                for(int i=0;i<Options.Count;i++) PlayerPrefs.SetInt("Tide.Option."+i,(Flags>>i)&1);
+                for(int i=0;i<Options.Count;i++) PlayerPrefs.SetInt("Tide.Option."+i,(int)((Flags>>i)&1));
                 PlayerPrefs.Save();
             } catch(Exception) { Temporary=true; }
         }

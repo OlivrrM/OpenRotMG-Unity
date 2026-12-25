@@ -7,13 +7,15 @@ using System.IO.Compression;
 using System.Text;
 using System.Xml;
 
-class ImportArt {
+partial class ImportArt {
     class Sheet {
         public int Id,W,H,X,Y;
         public byte[] Data;
     }
     class Tile {
         public int X,Y,W,H,Rows,Poses;
+        public string Source;
+        public int Index;
     }
     static readonly Dictionary<int,Sheet> images=new Dictionary<int,Sheet>();
     static readonly Dictionary<int,string> symbols=new Dictionary<int,string>();
@@ -232,7 +234,7 @@ class ImportArt {
         if(!atlas.TryGetValue(key,out s)) { missing.Add(key); return null; }
         int x=rows==0?index%(s.W/w)*w:0, y=rows==0?index/(s.W/w)*h:index*rows*h;
         if(x<0||y<0||x+w>s.W||y+h>s.H) { missing.Add(file+"."+index); return null; }
-        var result=new Tile { X=s.X+x,Y=s.Y+s.H-y-h,W=w,H=h,Rows=rows };
+        var result=new Tile { X=s.X+x,Y=s.Y+s.H-y-h,W=w,H=h,Rows=rows,Source=key,Index=index };
         // Empty columns are meaningful. Flash substitutes a mirrored step or idle pose.
         if(rows>0 && x+7*w<=s.W && y+rows*h<=s.H) {
             if(file.StartsWith("chars8x8d")||file.StartsWith("chars16x8d")||file.StartsWith("chars16x16d")) result.Poses=1<<24;
@@ -246,6 +248,7 @@ class ImportArt {
     }
     static void TileData(BinaryWriter w,Tile t) {
         if(t==null) t=new Tile();
+        if(t.Source!=null) Referenced(t);
         w.Write((ushort)t.X); w.Write((ushort)t.Y); w.Write((byte)t.W); w.Write((byte)t.H); w.Write((byte)t.Rows);
         if(t.Rows>0) w.Write(t.Poses);
     }
@@ -400,5 +403,8 @@ class ImportArt {
         Console.WriteLine("{0} masked dye and textile icons",dyed.Count);
         foreach(string s in missing) Console.WriteLine("Unresolved sheet: "+s);
     }
-    static void Main(string[] args) { Read(args[0]); Write(args[1]); }
+    static void Main(string[] args) {
+        Read(args[0]); Write(args[1]);
+        if(args.Length==5) WriteExalt(args[2],args[3],args[4]);
+    }
 }

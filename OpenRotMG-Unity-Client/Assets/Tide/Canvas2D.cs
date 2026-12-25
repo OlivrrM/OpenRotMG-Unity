@@ -32,7 +32,11 @@ namespace Tide {
             Paint(0,0,0,0xffffff);
             Alphabet(); Art(); FameInsignia();LoadGrave();
             if(pack==null) Packs();
-            else { Catalog.Load(atlas,pack); Resources.UnloadAsset(pack); }
+            else {
+                Catalog.Load(atlas,pack); Resources.UnloadAsset(pack);
+                exaltPack=Resources.Load<TextAsset>("SuppliedExalt");
+                if(exaltPack!=null&&exaltPack.bytes.Length<=16)exaltPack=null;
+            }
             if(ui!=null) { LoadScreen(ui); Resources.UnloadAsset(ui); }
             // An eight-pixel bronze compass with a north-east ember and a turquoise dial.
             string[] dial={"...44...","..43345.",".4311554","43115514","43152114",".452214.","..4334..","...44..."};
@@ -53,7 +57,7 @@ namespace Tide {
             mat=new Material(Compact?Resources.Load<Shader>("TideCompact"):coast); mat.mainTexture=atlas;
             if(!Compact) BakeSurfaces();
 #if UNITY_XBOX360
-            atlas.Apply(false,true);
+            atlas.Apply(false,!HasExalt);
 #else
             atlas.Apply(false,false);
 #endif

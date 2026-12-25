@@ -15,9 +15,9 @@ namespace Tide {
         static int HeightOf(Color32 p) { return p.a==0?0:48+((p.r*54+p.g*183+p.b*19)>>8); }
         // RG = tangent normal, B = roughness, A = metallic. Keep the original albedo untouched.
         // The importer packs all world sheets into the lower 1024 rows, then the UI above them.
-        void BakeSurfaces() {
+        void BakeMaterials(Color32[] src) {
             int width=atlas.width,height=Mathf.Min(1024,atlas.height);
-            Color32[] src=atlas.GetPixels32(),dst=new Color32[width*height];
+            Color32[] dst=new Color32[width*height];
             for(int j=0;j<dst.Length;j++) {
                 Color32 p=src[j];
 #if !UNITY_XBOX360
@@ -36,11 +36,19 @@ namespace Tide {
                 int gloss=Mathf.Clamp((mid-54)/3+(alloy?100:0),0,206);
                 dst[j]=new Color32((byte)(128+gx/4),(byte)(128+gy/4),(byte)(236-gloss),(byte)(alloy?181:7));
             }
+            Texture2D previous=materialAtlas;
             materialAtlas=new Texture2D(width,height,TextureFormat.RGBA32,false);
             materialAtlas.filterMode=FilterMode.Point;
             materialAtlas.SetPixels32(dst);materialAtlas.Apply(false,true);
             mat.SetTexture("_Surface",materialAtlas);
             mat.SetFloat("_MaterialScale",atlas.height/(float)height);
+            if(previous!=null) {
+                groundPass.SetTexture("_Surface",materialAtlas);
+                Object.Destroy(previous);
+            }
+        }
+        void BakeSurfaces() {
+            BakeMaterials(atlas.GetPixels32());
             waterMask=new Texture2D(64,64,TextureFormat.RGBA32,false);
             waterMask.wrapMode=TextureWrapMode.Repeat;waterMask.filterMode=FilterMode.Bilinear;
             mat.SetTexture("_Terrain",waterMask);

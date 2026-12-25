@@ -1,12 +1,15 @@
-param([string]$Source="Supplied\openrotmg.swf")
+param([string]$Source="Supplied\openrotmg.swf",[switch]$SpritesOnly)
 $ErrorActionPreference="Stop"
 Push-Location (Split-Path $PSScriptRoot)
 try {
     New-Item -ItemType Directory -Force -Path Logs | Out-Null
-    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /out:Logs\ImportArt.exe .\Tools\ImportArt.cs
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /r:System.Drawing.dll /out:Logs\ImportArt.exe .\Tools\ImportArt.cs .\Tools\ExaltArt.cs
     if($LASTEXITCODE) { throw "Cannot compile importer" }
-    & .\Logs\ImportArt.exe $Source .\OpenRotMG-Unity-Client\Assets\Tide\Resources\SuppliedArt.bytes
+    $resources='.\OpenRotMG-Unity-Client\Assets\Tide\Resources'
+    $exalt=Join-Path (Split-Path -Parent (Resolve-Path -LiteralPath $Source)) 'Exalt-Sprites'
+    & .\Logs\ImportArt.exe $Source "$resources\SuppliedArt.bytes" $exalt "$resources\SuppliedExalt.bytes" .\Logs\ExaltAligned
     if($LASTEXITCODE) { throw "Cannot import sprite pack" }
+    if($SpritesOnly) { return }
     $theme=Join-Path (Split-Path -Parent (Resolve-Path -LiteralPath $Source)) 'Realm of the Mad God Main Theme.mp3'
     if(Test-Path -LiteralPath $theme) {
         Copy-Item -LiteralPath $theme -Destination .\OpenRotMG-Unity-Client\Assets\Tide\Resources\SuppliedTheme.mp3

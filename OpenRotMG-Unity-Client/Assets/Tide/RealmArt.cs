@@ -95,6 +95,7 @@ namespace Tide {
         public string[] ItemEffects;
         public int[] Palette;
         int accent=-1;
+        public void ResetAccent() { accent=-1; }
         // Favor the colored core over a white tip or black border. Reuse the
         // result across a volley without reading the atlas on the render thread.
         public int ShotColor {
@@ -280,6 +281,38 @@ namespace Tide {
             int face=direction==0?(left?2:0):direction==1?1:3;
             return new Frame { X=vintageX+32*(group%4)+8*face,Y=vintageY-8*(group/4),W=8,H=8 };
         }
+        int maskX,maskY;
+        public void RefreshColors(Texture2D atlas) {
+            pixels.Clear();emitters.Clear();
+            foreach(var entry in definitions) {
+                int type=entry.Key;
+                Definition d=entry.Value;
+                if(d.Tiles.Length==0)continue;
+                d.ResetAccent();
+                Frame tile=d.Tiles[0];
+                if(type>=0&&!d.Dye) {
+                    d.Palette=ReadColors(atlas,tile.Pose(0,0));
+                    foreach(Frame sheet in d.Tiles) {
+                        if(sheet.Rows==0) ReadColors(atlas,sheet);
+                        else for(int row=0;row<sheet.Rows;row++) for(int pose=0;pose<=5;pose++)
+                            if((sheet.Poses&(1<<(7*row+pose)))!=0) ReadColors(atlas,sheet.Pose(row,pose));
+                    }
+                }
+                Color col=Color.black;
+                int samples=0;
+                for(int u=0;u<tile.W;u++) {
+                    Color part=atlas.GetPixel(tile.X+u,tile.Y+(u*3)%tile.H);
+                    if(part.a>.1f) { col+=part;samples++; }
+                }
+                Color32 pixel=col*(1f/Mathf.Max(1,samples));
+                d.Color=samples==0?0xbbbbbb:(pixel.r<<16)|(pixel.g<<8)|pixel.b;
+            }
+            foreach(int type in shots.Values) {
+                Definition bolt=type>=0?Find(type):null;
+                if(bolt!=null) foreach(Frame f in bolt.Tiles) CacheLight(atlas,f);
+            }
+            for(int i=0;i<PlayerMask.Length;i++) PlayerMask[i]=atlas.GetPixel(maskX+i%56,maskY+i/56);
+        }
         public void Load(Texture2D atlas,TextAsset pack) {
             if(pack==null) return;
             using(var r=new BinaryReader(new MemoryStream(pack.bytes))) {
@@ -344,34 +377,11 @@ namespace Tide {
                         d.Prerequisites=new int[prereqs*2];
                         for(int j=0;j<prereqs*2;j++) d.Prerequisites[j]=r.ReadInt32();
                     }
-                    if(d.Tiles.Length>0) {
-                        Frame tile=d.Tiles[0];
-                        if(type>=0&&!d.Dye) {
-                            d.Palette=ReadColors(atlas,tile.Pose(0,0));
-                            foreach(Frame sheet in d.Tiles) {
-                                if(sheet.Rows==0) ReadColors(atlas,sheet);
-                                else for(int row=0;row<sheet.Rows;row++) for(int pose=0;pose<=5;pose++)
-                                    if((sheet.Poses&(1<<(7*row+pose)))!=0) ReadColors(atlas,sheet.Pose(row,pose));
-                            }
-                        }
-                        Color col=Color.black;
-                        int samples=0;
-                        for(int u=0;u<tile.W;u++) {
-                            Color part=atlas.GetPixel(tile.X+u,tile.Y+(u*3)%tile.H);
-                            if(part.a>.1f) { col+=part;samples++; }
-                        }
-                        Color32 pixel=col*(1f/Mathf.Max(1,samples));
-                        d.Color=samples==0?0xbbbbbb:(pixel.r<<16)|(pixel.g<<8)|pixel.b;
-                    }
-                }
-                foreach(int type in shots.Values) {
-                    Definition bolt=type>=0?Find(type):null;
-                    if(bolt!=null) foreach(Frame f in bolt.Tiles) CacheLight(atlas,f);
                 }
                 PlayerX=r.ReadInt32();PlayerY=r.ReadInt32();
-                int maskX=r.ReadInt32(),maskY=r.ReadInt32();
+                maskX=r.ReadInt32();maskY=r.ReadInt32();
                 PlayerMask=new Color32[56*360];
-                for(int i=0;i<PlayerMask.Length;i++) PlayerMask[i]=atlas.GetPixel(maskX+i%56,maskY+i/56);
+                RefreshColors(atlas);
                 for(int i=r.ReadInt32();i>0;i--) {
                     int code=r.ReadInt32();
                     Cloth[code]=new Frame { X=r.ReadInt32(),Y=r.ReadInt32(),W=5,H=5 };

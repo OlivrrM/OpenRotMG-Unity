@@ -223,7 +223,7 @@ namespace Tide {
 
     public sealed class Options {
         public readonly string[] Names={"Enhanced Graphics","Wide View","","Health Bars","Large Reticle","Stick Fires","Swap Sticks","Play Sound Effects","Allow Camera Rotation","Show Chat","Play Weapon Sounds","Play Music","","Draw Shadows","Text Bubbles","Show Quest Portraits",
-            "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts","","","","Legacy UI","Projectile Glow","Maxed Stats","Classic Chat","Legacy Rankings","Legacy Sounds","Legacy Menus"};
+            "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts","","","","Legacy UI","Projectile Glow","Maxed Stats","Classic Chat","Legacy Rankings","Legacy Sounds","Legacy Menus","Exalt Sprites"};
         public readonly string[] Help={
             "Lighting, reflections, shadows and color grading",
             "See more of the surrounding terrain",
@@ -246,10 +246,11 @@ namespace Tide {
             "Show yellow system messages and old-style chat names without changing the HUD.",
             "Use 2011 badges based on each character's current fame. Shop rules stay the same.",
             "Play the original effects where available. Keep newer sounds and music unchanged.",
-            "Use early menus and death screen. Hold Shift and click for individual screen options."
+            "Use early menus and death screen. Hold Shift and click for individual screen options.",
+            "Use Exalt artwork where available. Unmatched sprites keep their original art."
         };
         // Keep the retired graphics bits reserved for existing profiles.
-        public const int Legacy=25,ProjectileGlow=26,Maxed=27,ClassicChat=28,FameRanks=29,LegacySounds=30,LegacyMenus=31,Count=32;
+        public const int Legacy=25,ProjectileGlow=26,Maxed=27,ClassicChat=28,FameRanks=29,LegacySounds=30,LegacyMenus=31,Exalt=32,Count=33;
         public bool EarlyMenus { get { return Values[Legacy]&&Values[LegacyMenus]; } }
         public const int HomeMenu=1,SelectMenu=2,CreateMenu=4,DeathMenu=8;
         public bool Early(int part) { return EarlyMenus&&(profile.MenuParts&part)!=0; }
@@ -271,7 +272,7 @@ namespace Tide {
         readonly Profile profile;
         public Options(Profile p) { profile=p; Reload(); }
         public void Reload() {
-            for(int i=0;i<Values.Length;i++) Values[i]=i!=2&&i!=12&&(i<22||i>=Legacy)&&(profile.Flags&(1<<i))!=0;
+            for(int i=0;i<Values.Length;i++) Values[i]=i!=2&&i!=12&&(i<22||i>=Legacy)&&(profile.Flags&(1L<<i))!=0;
             ZoomSteps=0;
         }
         public void Toggle(int i) {
@@ -282,7 +283,7 @@ namespace Tide {
         }
         void SaveOptions() {
             profile.Flags=0;
-            for(int j=0;j<Values.Length;j++) if(Values[j]) profile.Flags|=1<<j;
+            for(int j=0;j<Values.Length;j++) if(Values[j]) profile.Flags|=1L<<j;
             profile.Save();
         }
     }

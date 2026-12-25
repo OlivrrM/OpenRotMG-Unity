@@ -12,9 +12,9 @@ namespace Tide {
 #endif
             new int[]{20,-10,28,29,30,31,32,-15},
 #if (UNITY_XBOX360 || UNITY_ANDROID || UNITY_WEBGL) && !UNITY_EDITOR
-            new int[]{-1,-14,-16,-99,-1-Options.ProjectileGlow},
+            new int[]{-1,-1-Options.Exalt,-14,-16,-99,-1-Options.ProjectileGlow},
 #else
-            new int[]{-98,-1,-14,-16,-99,-1-Options.ProjectileGlow},
+            new int[]{-98,-1,-1-Options.Exalt,-14,-16,-99,-1-Options.ProjectileGlow},
 #endif
             new int[]{-12,-8,-11,-1-Options.LegacySounds},
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -151,7 +151,7 @@ namespace Tide {
                     name=key==0?"Move":key==1?"Aim":"Fire";
                     if(key<2&&options.Values[6]) val=gamepad[1-key];
                 }
-                bool limited=c.Compact&&index==0;
+                bool limited=c.Compact&&index==0||index==Options.Exalt&&!c.HasExalt;
                 if(limited) val=index==0?"Classic":"N/A";
                 if(key>=0&&editing==key) val="Press key";
                 c.Bevel(x,y,124,32,on?0x999999:0x666666,4);
@@ -164,7 +164,7 @@ namespace Tide {
                 if(on&&controls.Pad&&key>=12&&key<20) tip="Open the inventory with Y, select a slot, then press X";
                 if(on&&controls.Pad&&key==25) tip="Tap B for mana. While aiming with LT, B cancels the cast instead.";
                 if(limited) {
-                    if(on) tip=c.Compact?"This graphics chip uses the lightweight classic renderer.":"This effect is unavailable on this graphics chip.";
+                    if(on) tip=index==Options.Exalt?"This build has no matching Exalt sprites.":"This graphics chip uses the lightweight classic renderer.";
                     continue;
                 }
                 if(pressed) {

@@ -332,6 +332,7 @@ namespace Tide {
             if(profile.UserChanged) {
                 Title(); profile.UserChanged=false; options.Reload(); best=0;
             }
+            c.SetExalt(options.Enabled(Options.Exalt));
 #if !UNITY_XBOX360
             if(WorkshopUpdate())return;
 #endif
@@ -475,6 +476,7 @@ namespace Tide {
             }
             Debug.Log("TIDE 1080 controller aim limits OK");
             Array.Clear(options.Values,0,options.Values.Length);
+            if(c.HasExalt) yield return StartCoroutine(ReviewExalt());
             if(c.Compact) {
                 Solo(); previewDeck=true;
                 yield return new WaitForSeconds(.3f);
