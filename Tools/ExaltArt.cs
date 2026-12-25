@@ -108,12 +108,23 @@ partial class ImportArt {
         }
         var players=new Dictionary<int,Grid>();
         var offsets=new Dictionary<int,Point>();
-        FindPlayers(sources,players,offsets);
+        var aligned=new SortedDictionary<string,Grid>(StringComparer.Ordinal);
+        string chartPath=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(folder)),"Exalt-Classes.png");
+        int charts=0;
+        if(File.Exists(chartPath)) {
+            Grid masks=Grid.Classic("playerMasks");
+            Grid body=ClassPoses(chartPath,masks);
+            aligned["playerMasks"]=masks;
+            for(int id=0;id<13;id++) {
+                players[id]=body;
+                offsets[id]=new Point(0,id*24);
+            }
+            charts=1;
+        } else FindPlayers(sources,players,offsets);
         Icons("lofiInterfaceBig",16,3,4,5,6,7,8,9);
         Icons("lofiInterface2",8,0,1,2,4,5,6,16,17,32,34,39,41,42,43,44,45,46,47,49,50,53,55);
         Icons("lofiObj3",8,224,225,423,504,505,506,507);
         for(int i=0;i<32;i++)Icons("lofiChar",8,464+i);
-        var aligned=new SortedDictionary<string,Grid>(StringComparer.Ordinal);
         var usedSources=new HashSet<string>();
         var report=new List<string>{"destination,index,pose,width,height,source,x,y,result"};
         int equal=0,changed=0,missingPoses=0;
@@ -193,6 +204,6 @@ partial class ImportArt {
             }
         }
         Console.WriteLine("Exalt: {0}/{1} PNGs contributed, {2} aligned sheets, {3} changed frames, {4} identical, {5} empty poses retained, {6} changed pixels.",
-            usedSources.Count,paths.Length,sheets,changed,equal,missingPoses,pixels);
+            usedSources.Count,paths.Length+charts,sheets,changed,equal,missingPoses,pixels);
     }
 }

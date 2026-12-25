@@ -94,6 +94,10 @@ namespace Tide.Net {
             a.Moved(a.X==x?0:dx,a.Y==y?0:dy); a.TargetX=a.X; a.TargetY=a.Y;
         }
         void Enemy(Actor a,float dt) {
+            if(Portable&&IsLairTrap(a.Type)) {
+                if(a.Distance2(hero.X,hero.Y)<=25&&!hero.Condition(13)) Detonate(a);
+                return;
+            }
             float d=(float)Math.Sqrt(a.Distance2(hero.X,hero.Y));
             if(Survival) { Chase(a,dt,d); return; }
             bool king=a.Type==King,melee=a.Type<=0x601;
@@ -155,6 +159,7 @@ namespace Tide.Net {
                 if(Story!=null)StoryStep(dt,tile);else
 #endif
                 ServerTick(dt,tile);
+                if(spentTraps.Count>0) RetireTraps();
                 if(Ended)return;
             } else foreach(Actor a in Actors.Values) if(a.Kind.Enemy) Enemy(a,dt);
             for(int i=Bolts.Count-1;i>=0&&!Ended;i--) {

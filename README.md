@@ -6,7 +6,7 @@ Play solo in your browser or download the client for **Windows (32-bit and 64-bi
 
 **[Play in your browser](https://olivrrm.github.io/OpenRotMG-Unity/)** · Play solo, try the tutorial or build a world in Workshop.
 
-**[Latest release](https://github.com/OlivrrM/OpenRotMG-Unity/releases/latest)** &nbsp; [Windows 64-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.2/OpenRotMG-Unity-Windows64.zip) · [Windows 32-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.2/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.2/OpenRotMG-Unity.apk) · [Xbox 360](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.2/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
+**[Latest release](https://github.com/OlivrrM/OpenRotMG-Unity/releases/latest)** &nbsp; [Windows 64-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.3/OpenRotMG-Unity-Windows64.zip) · [Windows 32-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.3/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.3/OpenRotMG-Unity.apk) · [Xbox 360](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.3/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
 
 <table>
 <tr>
@@ -30,7 +30,7 @@ Play solo in your browser or download the client for **Windows (32-bit and 64-bi
 ### Setup and help
 
 - **[Workshop](GUIDE.md#workshop)** — Select Workshop on the title screen or press F2. Use a mouse and keyboard. Export a room as .wmap or the whole project as .realm. Workshop is offline and unavailable on Xbox 360.
-- **Graphics** — In Options → Graphics, turn on **Exalt Sprites** for updated item, creature and environment art where available. Try the Priest tomes for a clear comparison. **Enhanced Graphics** adds lighting and reflections. For the class carousel, open Legacy and enable both **Legacy UI** and **Legacy Menus**.
+- **Graphics** — In Options → Graphics, switch on **Exalt Sprites** for [new animations for all 13 classes](Docs/ExaltClasses.gif) and updated art for some items, enemies and terrain. **Enhanced Graphics** adds lighting and reflections. For the class carousel, open Legacy and enable both **Legacy UI** and **Legacy Menus**.
 - **Getting started** — Move with WASD, aim and fire with the mouse, and press Space to use your ability. Esc opens Options. Online death is permanent, so try the tutorial first.
 - **[Guilds and vaults](GUIDE.md#guilds-and-vaults)** — Type `/guildmenu` in online chat to manage your guild. Approach a locked vault chest to see its price.
 - **Saves and multiplayer** — The browser saves progress in your current browser profile. Clearing site data erases it. Download the client for online play.

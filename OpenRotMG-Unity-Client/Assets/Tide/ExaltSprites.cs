@@ -11,6 +11,23 @@ namespace Tide {
             }
             return value;
         }
+        uint[] PlayerFrames() {
+            var hashes=new System.Collections.Generic.List<uint>();
+            foreach(int type in classes) {
+                Frame sheet=c.Catalog.Find(type).Tiles[0];
+                for(int dir=0;dir<3;dir++)for(int step=0;step<=5;step++) {
+                    if((sheet.Poses&(1<<(dir*7+step)))==0)continue;
+                    Frame f=sheet.Pose(dir,step);
+                    uint hash=2166136261;
+                    for(int y=0;y<f.H;y++)for(int x=0;x<f.W;x++) {
+                        Color32 pixel=c.Sheet.GetPixel(f.X+x,f.Y+y);
+                        unchecked {hash=(hash^(uint)(pixel.a<<24|pixel.r<<16|pixel.g<<8|pixel.b))*16777619;}
+                    }
+                    hashes.Add(hash);
+                }
+            }
+            return hashes.ToArray();
+        }
         System.Collections.IEnumerator ReviewExalt() {
             var p=new Profile {Temporary=true};
             if(!Profile.ReadFlags("-2147483648",out p.Flags)||new Options(p).Enabled(Options.Exalt))
@@ -22,6 +39,7 @@ namespace Tide {
                 throw new System.InvalidOperationException("Sprite setting did not round-trip independently");
             yield return null;
             uint hash=AtlasFingerprint();
+            uint[] classic=PlayerFrames();
             Solo();
             freezeScene=true;
             int[] items={0xa31,0xad7,0xb25,0xc09,0xc1e};
@@ -30,6 +48,25 @@ namespace Tide {
             options.Values[Options.Exalt]=true;
             yield return null;yield return new WaitForEndOfFrame();Capture("ExaltOn");
             if(!c.ExaltActive||AtlasFingerprint()==hash)throw new System.InvalidOperationException("Missing sprite changes");
+            uint[] swapped=PlayerFrames();
+            int changed=0;
+            for(int i=0;i<swapped.Length;i++)if(swapped[i]!=classic[i])changed++;
+            Debug.Log("TIDE Exalt player frames "+changed+"/"+classic.Length);
+            // Exercise the normal world renderer, including mirrored long weapons and dyes.
+            var hero=island.Me;
+            island.Actors.Clear();island.Actors.Add(hero.Id,hero);island.Quest=-1;
+            controls.Rotation=0;
+            for(int j=0;j<classes.Length;j++) {
+                var a=new Net.Actor(4000+j,classes[j],types.Get(classes[j]));
+                a.Place(hero.X+2*(j%5-2)+(j>=10?2:0),hero.Y+(j/5-1)*2.1f-1);
+                a.FaceX=1;island.Actors.Add(a.Id,a);
+            }
+            yield return null;yield return new WaitForEndOfFrame();Capture("ExaltClasses");
+            foreach(var a in island.Actors.Values) {
+                a.Aim(Mathf.PI,.4f);a.Attack=.1f;
+                if(a!=hero){a.Stat[32]=0x0143bcae;a.Stat[33]=0x01e1682d;}
+            }
+            yield return null;yield return new WaitForEndOfFrame();Capture("ExaltDyes");
             options.Values[0]=!c.Compact;
             Go(Page.Options);optionsTab=3;selected=System.Array.IndexOf(rows[3],-1-Options.Exalt);
             yield return null;yield return new WaitForEndOfFrame();Capture("ExaltOptions");

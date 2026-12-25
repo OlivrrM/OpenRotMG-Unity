@@ -12,6 +12,7 @@ namespace Tide.Net {
         WorldPack.MapData scene;
         readonly WorldPack.Tile[] cells=new WorldPack.Tile[256];
         readonly List<Actor> targets=new List<Actor>();
+        readonly List<Actor> spentTraps=new List<Actor>();
         readonly List<int> remove=new List<int>();
         readonly HashSet<int> loaded=new HashSet<int>(),cleared=new HashSet<int>();
         readonly Dictionary<int,byte[]> chart=new Dictionary<int,byte[]>();
@@ -197,7 +198,7 @@ namespace Tide.Net {
             foreach(Actor a in Actors.Values) if(a.Kind.Enemy&&a.Life>0) {
                 targets.Add(a);
                 float d=a.Distance2(hero.X,hero.Y);
-                if(!a.Kind.Solid&&d<best) {Quest=a.Id;best=d;}
+                if(!a.Kind.Solid&&!IsLairTrap(a.Type)&&d<best) {Quest=a.Id;best=d;}
             }
         }
         void Populate() {
@@ -216,13 +217,44 @@ namespace Tide.Net {
             }
             RebuildTargets();
         }
-        void LocalKill(Actor victim,int x,int y) {
+        const int LairBurst=0xda2,LairBlast=0xda3;
+        static bool IsLairTrap(int type) { return type==LairBurst||type==LairBlast; }
+        void Detonate(Actor trap) {
+            // 123.5.1 Explode is centered on east, independent of the player's bearing.
+            int count=trap.Type==LairBlast?6:1;
+            Motion redFire=types.Shot(trap.Type,0);
+            float gap=count==1?0:(Tau/4)/(count-1);
+            for(int i=0;i<count;i++) {
+                float angle=(i-(count-1)*.5f)*gap;
+                Launch(trap.Id,bullet++,trap.X,trap.Y,angle,redFire,true,false,trap.Type);
+            }
+            trap.Life=0;
+            EnemyHit(trap,null,true);
+            spentTraps.Add(trap);
+        }
+        void RetireTraps() {
+            // Wait until AI finishes iterating targets. A detonation removes the
+            // map spawn without awarding kill credit or rolling for loot.
+            foreach(Actor trap in spentTraps) {
+                Actors.Remove(trap.Id);
+#if !UNITY_XBOX360
+                int key;
+                if(Story!=null&&positions.TryGetValue(trap.Id,out key)) gone.Add(Global(key));
+#endif
+                RemoveLocalTarget(trap);
+            }
+            spentTraps.Clear();
+        }
+        void RemoveLocalTarget(Actor victim) {
             int pos;
             if(origins.TryGetValue(victim.Id,out pos)) {
                 cleared.Add(pos);origins.Remove(victim.Id);
                 blocked.Remove(pos);walls.Remove(pos);cover.Remove(pos);
             }
             targets.Remove(victim);if(Quest==victim.Id) Quest=-1;
+        }
+        void LocalKill(Actor victim,int x,int y) {
+            RemoveLocalTarget(victim);
             if(victim.Kind.Solid||Tutorial) return;
             bool boss=victim.Type==King||victim.Type==0xd90||victim.Type==0x1740;
             hero.Stat[57]=Score/1000;

@@ -345,9 +345,65 @@ class Checks {
             Check(rejected,"reject malformed or unrelated receipt");
         }
     }
+    static void LairTraps(Types types,WorldPack pack) {
+        // Use the actual dungeon, including the block unload / reload path.
+        foreach(int type in new int[]{0xda2,0xda3}) {
+            var w=new Island(types,pack,"",0x30e,false,42);
+            var door=new Actor(200000,0x71a,types.Get(0x71a));
+            door.Place(w.Me.X,w.Me.Y);w.Actors[door.Id]=door;w.Enter();
+            float x=type==0xda2?14.5f:33.5f,y=type==0xda2?20.5f:13.5f;
+            w.Me.Place(x-6,y);w.Step(.05f,0,0);
+            Actor trap=null;
+            foreach(Actor a in w.Actors.Values) {
+                if(a.Type==type&&a.Distance2(x,y)<.1f)trap=a;
+                else if(a.Kind.Enemy)a.Life=0;
+            }
+            Check(trap!=null&&trap.Life>0,"trap loaded "+type);
+            w.Bolts.Clear();
+            for(int i=0;i<50;i++)w.Step(.05f,0,0);
+            Check(trap.X==x&&trap.Y==y&&w.Bolts.Count==0,"trap stays put outside range "+type);
+            w.Me.Place(x-5,y);w.Me.Stat[29]|=1<<12;
+            w.Step(.05f,0,0);
+            Check(w.Actors.ContainsKey(trap.Id)&&w.Bolts.Count==0,"invisible player ignored");
+            w.Me.Stat[29]=0;
+            int before=w.Actors.Count,xp=w.Me.Stat[6];
+            w.Step(.05f,0,0);
+            int count=type==0xda2?1:6;
+            Check(w.Bolts.Count==count&&!w.Actors.ContainsKey(trap.Id),"single trap volley "+type);
+            Check(w.Kills==0&&w.Score==0&&w.Me.Stat[6]==xp&&w.Actors.Count==before-1,"no detonation rewards");
+            for(int i=0;i<count;i++) {
+                var b=w.Bolts[i];
+                Check(b.Hostile&&b.Owner==trap.Id&&b.Source==type&&b.Index==0&&b.StartX==x&&b.StartY==y&&
+                    b.Pattern.High==100&&b.Pattern.Low==100&&b.Pattern.Life==1&&b.Pattern.Speed==8&&
+                    Math.Abs(b.Angle-(count==1?0:(i-2.5)*Math.PI/10))<.00001,"Red Fire pattern "+type);
+            }
+            for(int i=0;i<50;i++)w.Step(.05f,0,0);
+            Check(w.Bolts.Count==0&&w.Me.Life>0,"no second trap volley");
+            w.Me.Place(110.5f,90.5f);w.Step(.01f,0,0);
+            w.Me.Place(x-6,y);w.Step(.01f,0,0);
+            bool missing=true;
+            foreach(var a in w.Actors.Values)if(a.Type==type&&a.Distance2(x,y)<.1f)missing=false;
+            Check(missing,"spent trap stays gone after block reload");
+        }
+        var doc=new Adventure();
+        var room=new Adventure.Zone("Trap test",32,32,72){X=12,Y=12};
+        doc.Rooms.Add(room);
+        room.Put(9,12,new Adventure.Stamp(Adventure.Enemy,0xda2));
+        room.Put(12,9,new Adventure.Stamp(Adventure.Enemy,0xda3));
+        room.Put(18,12,new Adventure.Stamp(Adventure.Enemy,0xda4));
+        var trial=new Island(types,pack,doc,0);
+        int life=trial.Me.Life;
+        trial.Step(.05f,0,0);
+        Check(trial.Bolts.Count==7&&trial.Actors.Count==2,"simultaneous triggers leave only hero and Reaper");
+        for(int i=0;i<7;i++)trial.Step(.05f,0,0);
+        Check(trial.Me.Life<life,"trap projectile still hits after owner vanishes");
+        Check(trial.Quest!=-1&&trial.Actors[trial.Quest].Type==0xda4&&trial.Actors[trial.Quest].X<18.5f,
+              "nearby Reaper still pursues hero");
+    }
     static void PortableChecks(Types types) {
         var pack=new WorldPack(File.ReadAllBytes("OpenRotMG-Unity-Client/Assets/Tide/Resources/PortableWorld.bytes"));
         Check(pack.Heroes.Count==13,"starter catalog");
+        LairTraps(types,pack);
         Workshop(types,pack);
         Check(FameRank.Minimum.Length==36&&FameRank.Of(int.MaxValue)==36,"all four fame tiers");
         for(int i=0;i<36;i++) {

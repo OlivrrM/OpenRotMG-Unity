@@ -3,7 +3,7 @@ $ErrorActionPreference="Stop"
 Push-Location (Split-Path $PSScriptRoot)
 try {
     New-Item -ItemType Directory -Force -Path Logs | Out-Null
-    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /r:System.Drawing.dll /out:Logs\ImportArt.exe .\Tools\ImportArt.cs .\Tools\ExaltArt.cs
+    & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /r:System.Drawing.dll /out:Logs\ImportArt.exe .\Tools\ImportArt.cs .\Tools\ExaltArt.cs .\Tools\ExaltPoses.cs
     if($LASTEXITCODE) { throw "Cannot compile importer" }
     $resources='.\OpenRotMG-Unity-Client\Assets\Tide\Resources'
     $exalt=Join-Path (Split-Path -Parent (Resolve-Path -LiteralPath $Source)) 'Exalt-Sprites'
