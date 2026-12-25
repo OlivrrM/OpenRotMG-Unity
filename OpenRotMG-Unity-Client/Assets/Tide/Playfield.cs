@@ -119,7 +119,12 @@ namespace Tide {
             }
             Firewatch(w);
             if(w.Map=="Tutorial") FloorNotes(w,pad);
-            c.GroundDepth(groundOverlays,focusY,pivot.z-.9f);
+            float overlayDepth=pivot.z-.9f;
+            c.GroundDepth(groundOverlays,focusY,overlayDepth);
+            // Even a faint glow or shadow writes depth. Keep the entire floor stack
+            // behind the wall foot, including when there is no tile under the wall.
+            // Shift actors and shots together to preserve their relative depth.
+            pivot.z=overlayDepth-Canvas2D.OverlayDepthSpan-.1f;
             pointedMerchant=null;
             inspectMerchants=MapHover&&w is Session&&!pad.Pad&&!pad.TouchAim&&InventoryIndex<0&&HeldIndex<0&&
                 pad.Pointer.x>=left&&pad.Pointer.x<right&&pad.Pointer.y>=0&&pad.Pointer.y<360;

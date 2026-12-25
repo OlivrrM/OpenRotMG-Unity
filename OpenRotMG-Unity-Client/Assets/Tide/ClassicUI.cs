@@ -210,11 +210,12 @@ namespace Tide {
         public void CriticalFrom(int start) {
             for(int i=start*4;i<count;i++) modes[i].x-=16;
         }
+        public const float OverlayDepthSpan=3f;
         // Conform text and translucent overlays to the same projected plane as the floor.
         public void GroundDepth(int start,float foot,float depth) {
             // Separate successive translucent quads to prevent the shadow under
             // each glyph (or a nearby actor) from rejecting parts of the next quad.
-            float step=Mathf.Min(.01f,3f/Mathf.Max(1,QuadCount-start));
+            float step=Mathf.Min(.01f,OverlayDepthSpan/Mathf.Max(1,QuadCount-start));
             for(int i=start*4;i<count;i++) vertices[i].z=depth+.5f*(vertices[i].y-(360-foot))-(i/4-start)*step;
         }
         public void FadeFrom(int start,float opacity) {

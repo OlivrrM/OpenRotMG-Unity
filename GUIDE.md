@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.6)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.7)
 
 ## Start playing
 
@@ -178,7 +178,7 @@ The following changes use the supplied Flash file and object data. The original 
 | Motion | Parameters, Player | The start and reset projection uses the Flash angle of 7π/4. Rotation is 3 radians per second. Confusion swaps and reverses movement axes before camera rotation and reverses turning. Slowed sets movement to 4 tiles per second before terrain modifiers, even with Speedy active. |
 | Lava and bridges | Square, Player, object properties | Bare lava causes sinking and damage. Partial Red Floor and catwalks protect against both. The client checks the destination square after moving and tracks the 500 ms damage interval separately for each square. |
 | Conditions and combat | ConditionEffect, GameObject.damage, HitEffect, ExplosionEffect | Animated status icons, rising damage numbers and fragments sampled from the current sprite. The data can override individual colors with BloodProb and BloodColor. A hit emits 10 fragments, a death 30 and a stopped projectile 3. |
-| Spells | ShowEffect message 56 and the supplied server ability handlers | Potion, teleport, throw, nova, burst, line, area blast, ring and lightning particles. Some effects and exact particle timing still differ. Trails sample the path at fixed time intervals. Projectiles, their trails and glows use the scene depth so walls can hide them as the camera turns. |
+| Spells | ShowEffect message 56 and the supplied server ability handlers | Potion, teleport, throw, nova, burst, line, area blast, ring and lightning particles. Some effects and exact particle timing still differ. Trails sample the path at fixed time intervals. Walls hide projectiles, trails and glows as the camera turns. Reflected light and shadows stay on the floor behind the base of the wall. |
 | Inventory | EquipmentToolTip and slot handlers | Descriptions, tier, damage, range, bonuses, binding hints and restrictions come from the imported objects. Dragging from nearby bags and Shift-clicking consumables work with the ordinary double-click actions. The server confirms inventory changes. |
 | Sound | ObjectProperties, Projectile, Player, Character, Container and inventory handlers | Local weapon volleys use the first projectile’s OldSound at 75% volume. The Energy Staff uses magicShoot. Consumables use use_potion. Indexed sounds come from packet 44. The supplied music loops at 30% volume. |
 

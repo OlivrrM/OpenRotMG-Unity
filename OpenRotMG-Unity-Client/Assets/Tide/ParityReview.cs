@@ -15,6 +15,19 @@ namespace Tide {
             Color32[] pixels=t.GetPixels32();Destroy(t);
             return pixels;
         }
+        int WallFootGaps() {
+            // At the 1280x720 review resolution sample the wall edge to the right
+            // of the impact. The black outlines on individual sparks are deliberate.
+            Vector2 offset=Controls.Rotate(new Vector2(2,0),controls.Rotation)*options.Scale;
+            Texture2D patch=new Texture2D(22,29,TextureFormat.RGB24,false);
+            patch.ReadPixels(new Rect(Mathf.Round(2*(260+offset.x))+8,Screen.height-Mathf.Round(2*(controls.CenterY+offset.y))-48,22,29),0,0,false);
+            patch.Apply();
+            int gaps=0;
+            foreach(Color32 color in patch.GetPixels32())
+                if(color.r<60&&color.g<60&&color.b<60) gaps++;
+            Destroy(patch);
+            return gaps;
+        }
         IEnumerator ReviewDepth() {
             // Two fixed bolts straddling a wall. Turning the camera must swap which one is visible.
             for(int i=0;i<3;i++) {
@@ -47,6 +60,25 @@ namespace Tide {
                     if(visible<20||hidden>12) passed=false;
                 }
             }
+            // Nexus walls can have no terrain underneath. Exercise a pair of shots
+            // with one striking the wall and the next one's light reaching its foot.
+            for(int i=0;i<3;i++) world.Actors.Remove(100+i);
+            remote.Accept(new Writer().Short(0).Short(1).Short(0x1c5).Int(120).Real(52.5f).Real(50.5f).Short(0).Short(0).End(26));
+            world.Tiles.Remove(World.Cell(52,50));
+            for(int pass=0;pass<2;pass++) for(int view=0;view<2;view++) {
+                controls.Rotation=view*Mathf.PI/4;
+                options.Values[0]=pass==1;
+                world.Bolts.Clear();world.Impacts.Clear();
+                world.Launch(1,5,52.4f,51.09f,-Mathf.PI/2,new Tide.Net.Motion { Speed=12 },false,true,0xa99);
+                world.Step(.01f,0,0);
+                world.Launch(1,6,52.5f,51.02f,-Mathf.PI/2,new Tide.Net.Motion { Speed=0 },false,true,0xa99);
+                yield return null;yield return new WaitForEndOfFrame();
+                int gaps=WallFootGaps();
+                Debug.Log("TIDE white wall impact "+pass+"/"+view+" gaps="+gaps);
+                Capture("WallImpact"+pass+view);
+                if(gaps!=0||world.Impacts.Count!=1||world.Bolts.Count!=1) passed=false;
+            }
+            world.Impacts.Clear();
             Time.timeScale=savedTimeScale;
             world.Bolts.Clear();
             options.Values[0]=false;
