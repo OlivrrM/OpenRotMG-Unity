@@ -109,6 +109,11 @@ namespace Tide {
             if(review) StartCoroutine(Review());
 #endif
         }
+        void QuickPotion(bool mana) {
+            Actor hero=world.Me;
+            int slot=types.Potions(hero,mana).Slot;
+            if(slot>=0) Quick(hero,slot);
+        }
         void Go(Page destination) {
 #if UNITY_WEBGL && !UNITY_EDITOR
             if(destination==Page.Quit||destination==Page.Servers||offline&&(destination==Page.Online||destination==Page.LoginChoice||destination==Page.Login))
@@ -405,10 +410,7 @@ namespace Tide {
                     }
                     if(controls.Interact) { Interact(); if(world==null) return; }
                     if(controls.QuickSlot>=0) Quick(world.Me,controls.QuickSlot);
-                    if(controls.Quick||controls.QuickMana) {
-                        int potion=controls.Quick?0xa22:0xa23;
-                        for(int i=4;i<12;i++) if(world.Me.Stat[8+i]==potion) { Quick(world.Me,i); break; }
-                    }
+                    if(controls.Quick||controls.QuickMana) QuickPotion(!controls.Quick);
                     if(controls.Home) world.Home();
                 }
                 int steps=Mathf.Max(1,Mathf.CeilToInt(dt*60));
@@ -439,7 +441,7 @@ namespace Tide {
                 c.Icon(dragItem,controls.Pointer.x-12,controls.Pointer.y-12,24);
             if(showPerformance&&page==Page.Playing&&world!=null&&world.Me!=null) Performance();
             if((page==Page.Playing||page==Page.Roster)&&Time.unscaledTime<loadingFadeUntil) Loading(Mathf.SmoothStep(0,1,(loadingFadeUntil-Time.unscaledTime)*2));
-            if(page==Page.Playing && world!=null && (TouchDeck.Mobile&&!controls.Pad||previewDeck)) touch.Draw(c,world.Me,remote!=null||previewDeck);
+            if(page==Page.Playing && world!=null && (TouchDeck.Mobile&&!controls.Pad||previewDeck)) touch.Draw(c,types,world.Me,remote!=null||previewDeck);
             if(profile.Saving) c.Text("SAVING",5,5,1,C.Gold);
             if(page==Page.Title && profile.Temporary) c.Text("TEMPORARY SESSION  /  SAVES UNAVAILABLE",280,339,1,C.Gold);
             post.Select(cam,page==Page.Playing&&world!=null&&world.Me!=null&&options.Values[0],c.Wide);

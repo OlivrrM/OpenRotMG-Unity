@@ -304,8 +304,7 @@ namespace Tide {
                 Stat(58,337,"VIT",26,51); Stat(144,337,"WIS",27,52);
             }
             if(slotOptions.Values[21]) for(int i=0;i<2;i++) {
-                int amount=0;
-                for(int j=12;j<20;j++) if(player.Stat[j]==0xa22+i) amount++;
+                int amount=types.Potions(player,i==1).Doses;
                 c.Label(amount.ToString(),179,c.Legacy?251+i*17:257+i*24,12,0xffffff,true,true,16);
             }
             int hover=InventoryIndex>=0?(InventoryIndex<12?InventoryIndex:-1):pad.Pad?-1:PointSlot(pad.Pointer,left==0,c.Legacy);

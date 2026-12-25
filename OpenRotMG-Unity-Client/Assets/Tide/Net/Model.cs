@@ -22,7 +22,15 @@ namespace Tide.Net {
         public byte Flags;
         public float Speed=10, Life=1.6f, Amplitude, Frequency=1, Magnitude=3;
     }
+    public sealed class Potion {
+        public bool Mana,Shared;
+        public int Amount,Doses=1,Next=-1;
+    }
+    public struct PotionSelection {
+        public int Slot,Doses;
+    }
     public sealed class Kind {
+        public Potion Restore;
         public bool Enemy, Solid, Full, Cover, Consumable, Player, Portal, Bag, ShootAbility;
         public const byte StopsSink=2, StopsDamage=4;
         public byte FloorFlags;
@@ -70,6 +78,10 @@ namespace Tide.Net {
                     if((traits&32)!=0) {
                         k.PetType=r.ReadUInt16();k.PetSize=r.ReadByte();k.PetCooldown=r.ReadByte();
                     }
+                    if((traits&64)!=0) {
+                        k.Restore=new Potion { Mana=r.ReadBoolean(),Shared=r.ReadBoolean(),Amount=r.ReadUInt16(),
+                            Doses=r.ReadByte(),Next=r.ReadInt32() };
+                    }
                     while(projectiles-->0) {
                         int index=r.ReadByte();
                         patterns[n*256+index]=new Motion { Flags=r.ReadByte(),Speed=r.ReadSingle(),Life=r.ReadSingle(),
@@ -80,6 +92,31 @@ namespace Tide.Net {
             }
         }
         public Kind Get(int type) { Kind k; return known.TryGetValue(type,out k)?k:empty; }
+        // The sidebar, touch buttons and shortcuts all see the same eight slots.
+        public PotionSelection Potions(Actor hero,bool mana) {
+            var result=new PotionSelection { Slot=-1 };
+            if(hero==null) return result;
+            int standard=mana?0xa23:0xa22;
+            int bestPriority=3,bestAmount=Int32.MaxValue;
+            for(int slot=4;slot<12;slot++) {
+                int item=hero.Stat[8+slot];
+                if(item<0) continue;
+                Potion p=Get(item).Restore;
+                if(p==null||p.Mana!=mana) continue;
+                result.Doses+=p.Doses;
+                // Use regular potions first, then smaller restores. Save group
+                // potions for last. Equal choices keep backpack order.
+                int priority=item==standard?0:p.Shared?2:1;
+                if(priority<bestPriority||priority==bestPriority&&p.Amount<bestAmount) {
+                    result.Slot=slot;bestPriority=priority;bestAmount=p.Amount;
+                }
+            }
+            // Keep the counts visible even when a shortcut would waste a dose.
+            int stat=mana?4:1;
+            if(hero.Stat[stat]>=hero.Stat[stat-1]||hero.Condition(mana?2:5)||hero.Condition(21))
+                result.Slot=-1;
+            return result;
+        }
         public Motion Shot(int type,int index) { Motion m; return patterns.TryGetValue(type*256+index,out m)?m:normal; }
     }
 

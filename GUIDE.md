@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.8)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.9)
 
 ## Start playing
 
@@ -22,7 +22,7 @@ The portable simulation reads the supplied Nexus, Vault, 2048×2048 Realm, Pirat
 
 **Android** — Install the signed APK on a device that can run 32-bit ARMv7 apps. This Unity 5.4.1f1 build declares API 9 as its minimum and targets API 26. ARM64-only systems are incompatible. Test a guest first. Compatibility with individual devices, old HTTPS stacks and recent Android releases still needs testing. Older GPUs use the lightweight classic renderer. Touch controls occupy the side margins in landscape.
 
-Move with the left stick and shoot with the right stick. HP and MP show how many health and mana potions you have. Tap one to drink it.
+Move with the left stick and shoot with the right stick. The HP and MP buttons show how many doses you have left. Tap one to use a dose.
 
 Tap **Ability** to cast at the crosshair. To aim somewhere else, keep your finger on **Ability** and slide it up into the circular **Fire** control. Move around inside the circle to set the direction and distance. Lift your finger to cast. To cancel, slide back onto **Ability** before lifting.
 
@@ -93,6 +93,10 @@ Stand near a closed vault chest to see the server price. Select Buy and confirm 
 | Menu | Start | Esc |
 | Select and go back | D-pad, A and B | Arrows, Enter and Esc |
 
+**HP and MP shortcuts** use regular potions first, then other backpack items that restore only the matching resource. This includes Healing Ichor for HP. Smaller restores go first within each group, with backpack order breaking ties. Group restores such as Snake Oil and Pollen Powder come last. Items with extra effects, including Coral Juice and Holy Water, require manual use.
+
+The shortcut skips a full bar, HP while Sick and MP while Quiet. Potion Counts and the mobile buttons include all remaining elixir doses. These rules apply to keyboard, controller and touch shortcuts. Use a specific backpack slot to pick an item yourself.
+
 **Dragging an item onto the playfield drops it without a prompt.** This applies to the online and Windows singleplayer sessions. The client ignores releases on the black borders and unused sidebar space. In the inventory, X takes, equips or uses an item. In the text keyboard it deletes a character.
 
 Long messages such as the roster from `/who` wrap across chat lines. Use Page Up and Page Down to read the full list.
@@ -141,7 +145,7 @@ The upper-right toolbar icon opens options in the Nexus and Vault and returns yo
 
 Press Esc or Start to open Options. The six tabs are Controls, Hot Keys, Chat, Graphics, Sound and QoL. Esc and Start remain fixed. Switch tabs with the mouse, arrow keys or controller bumpers. Select a key on Windows to reassign it. Esc cancels rebinding. R resets the view to the diagonal camera. New desktop settings start with Allow Camera Rotation off, following the supplied Flash defaults. Turn it on under Controls for Q and E or controller bumpers. Existing saved rotation preferences carry over. On the console, controller rotation defaults to on. Assign Toggle Centering of Player in Controls. Assigning a key removes its previous action. F3 toggles a frame-time graph, frame rate, network traffic, tick rate, world coordinates, object counts, managed memory and camera information. Graphics includes Draw Shadows and Show Quest Portraits. Chat includes Text Bubbles. Losing focus releases input and clears autofire. It leaves the current screen open and the world running. F11 is retained as a Windows shortcut. Using a controller switches the settings to controller bindings and opens a controller keyboard for text entry. Mouse or keyboard input restores the desktop interface. The game continues online while menus are open.
 
-Damage Flash defaults to on. Other QoL options default to off. Saved preferences carry over. Item Tiers adds T0 and higher or UT to equipment. Mana Bar shows MP at your feet. Bag Previews uses only known item slots within five tiles. Potion Counts shows backpack totals on the HP and MP bars.
+Damage Flash defaults to on. Other QoL options default to off. Saved preferences carry over. Item Tiers adds T0 and higher or UT to equipment. Mana Bar shows MP at your feet. Bag Previews uses only known item slots within five tiles. Potion Counts shows the number of doses available to each shortcut on the HP and MP bars.
 
 * **Maxed Stats** highlights capped attributes in gold and adds an X/8 count next to your name. The count stays white until all eight are maxed, when it turns gold. HP and MP count too. Equipment bonuses are subtracted before comparing each stat with your class limit.
 

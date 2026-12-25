@@ -120,7 +120,7 @@ namespace Tide {
             Ring(c,p,12,color,210);
             c.BoxAt(p.x-1.3f,p.y-1.3f,2.6f,2.6f,0xffffff);
         }
-        public void Draw(Canvas2D c,Net.Actor hero,bool online) {
+        public void Draw(Canvas2D c,Net.Types types,Net.Actor hero,bool online) {
             c.TouchRails=true;
             for(int j=0;j<2;j++) {
                 float x=j==0?0:560;
@@ -137,11 +137,10 @@ namespace Tide {
                 c.BoxAt(r.x,r.y,r.width,r.height,pressed?color:j<2?color:0x3a4251,pressed?218:151);
                 c.BoxAt(r.x+1,r.y+1,r.width-2,r.height-2,j==0?0x452b2b:j==1?0x183637:0x171e29,pressed?100:235);
                 if(j==7||j==12) {
-                    int n=0;
-                    if(hero!=null) for(int k=12;k<20;k++) if(hero.Stat[k]==(j==7?0xa22:0xa23)) n++;
+                    int n=types.Potions(hero,j==12).Doses;
                     float x=(r.center.x-c.Origin)/.6f;
                     c.Label(names[j],x,(r.y+4)/.6f,21,color,true,true,48,false);
-                    c.Label(totals[n],x,(r.y+18)/.6f,20,n>0?0xffffff:0x8494aa,true,true,48,false);
+                    c.Label(n<totals.Length?totals[n]:n.ToString(),x,(r.y+18)/.6f,20,n>0?0xffffff:0x8494aa,true,true,48,false);
                     continue;
                 }
                 int font=j>=2&&j<=5?26:j<2?22:18;

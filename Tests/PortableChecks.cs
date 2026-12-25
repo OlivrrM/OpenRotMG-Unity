@@ -147,6 +147,23 @@ namespace Tide.Net {
             var resumed=new Island(t,p,next.Save(),0x310,false,7);
             Expect(resumed.hero.Stat[7]==20,"high XP character can reload");
         }
+        static void PotionTests(Types t,WorldPack pack) {
+            var w=Make(t,pack);var h=w.hero;
+            h.Stat[0]=h.Stat[3]=400;h.Life=h.Mana=25;
+            h.Stat[12]=0x707;h.Stat[13]=0xaec;
+            w.Use(t.Potions(h,false).Slot,0,0);
+            Expect(h.Life==175&&h.Mana==25&&h.Stat[12]==-1,"Ichor restores 150 HP");
+            w.Use(t.Potions(h,true).Slot,0,0);
+            Expect(h.Mana==225&&h.Life==175&&h.Stat[13]==-1,"Greater Magic restores 200 MP");
+            h.Stat[12]=0xb14;h.Stat[13]=0xb18;
+            for(int left=7;left>0;left--) {
+                h.Life=350;h.Mana=100;
+                w.Use(t.Potions(h,false).Slot,0,0);w.Use(t.Potions(h,true).Slot,0,0);
+                Expect(h.Life==400&&h.Mana==225&&t.Potions(h,false).Doses==left-1&&t.Potions(h,true).Doses==left-1,
+                    "elixirs cap recovery and spend only one dose");
+            }
+            Expect(h.Stat[12]==-1&&h.Stat[13]==-1,"elixirs leave empty slots after final dose");
+        }
         static void InventoryAndEffects(Types t,WorldPack pack) {
             var w=Make(t,pack);
             var h=w.hero;
@@ -246,6 +263,7 @@ namespace Tide.Net {
             var t=new Types(File.ReadAllBytes(root+"Types.bytes"));
             var p=new WorldPack(File.ReadAllBytes(root+"PortableWorld.bytes"));
             CompanionTests(t,p);
+            PotionTests(t,p);
             FameTests(t,p);
             CombatTests(t,p);
             TravelTests(t,p);

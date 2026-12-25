@@ -99,7 +99,7 @@ namespace Tide {
             var exceptions=settings.FindProperty("webGLExceptionSupport");
             if(exceptions!=null)exceptions.intValue=1; // Allow invalid Workshop imports to be caught.
             settings.ApplyModifiedProperties();
-            PlayerSettings.bundleVersion="0.6.8";
+            PlayerSettings.bundleVersion="0.6.9";
             Build(BuildTarget.WebGL,"Web");
         }
         public static void Targets() {
@@ -155,8 +155,8 @@ namespace Tide {
         [MenuItem("OpenRotMG-Unity/Build Android")]
         public static void Android() {
             PlayerSettings.bundleIdentifier="org.openrotmg.unityclient";
-            PlayerSettings.bundleVersion="0.6.8";
-            PlayerSettings.Android.bundleVersionCode=608;
+            PlayerSettings.bundleVersion="0.6.9";
+            PlayerSettings.Android.bundleVersionCode=609;
             PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel9;
             PlayerSettings.Android.targetDevice=AndroidTargetDevice.ARMv7;
             PlayerSettings.Android.forceInternetPermission=true;

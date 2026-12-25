@@ -352,7 +352,22 @@ namespace Tide {
                 me.Stat[12]!=0x152d||me.Stat[13]!=0x1541||drag>=0)
                 throw new InvalidOperationException("Reusable pet input");
             Debug.Log("TIDE Elf double-click and Snowman shift-click use backpack items OK");
-            me.Stat[12]=0xa22;me.Stat[13]=-1;
+            me.Stat[12]=0xc12;me.Stat[13]=0xc21;me.Stat[14]=0x707;me.Stat[15]=0xaec;
+            me.Life=me.Stat[0];me.Mana=me.Stat[3];
+            QuickPotion(false);QuickPotion(true);
+            if(sent.Count!=before+7) throw new InvalidOperationException("Potion shortcut at full HP or MP");
+            me.Life--;me.Mana--;
+            QuickPotion(false);QuickPotion(true);
+            if(sent.Count!=before+9) throw new InvalidOperationException("Missing potion request");
+            for(int i=0;i<2;i++) {
+                Packet use=sent[before+7+i];
+                var body=new Reader(use.Body);body.Int();
+                if(use.Id!=30||body.Int()!=me.Id||body.Byte()!=6+i||body.Short()!=(i==0?0x707:0xaec))
+                    throw new InvalidOperationException("Wrong potion shortcut target");
+            }
+            Debug.Log("TIDE Healing Ichor and Greater Magic shortcuts, mixed item and full bar protection OK");
+            me.Life=me.Stat[0];me.Mana=me.Stat[3];
+            me.Stat[12]=0xa22;me.Stat[13]=me.Stat[14]=me.Stat[15]=-1;
             Go(Page.Pause);
             if(page!=Page.Options || back!=Page.Playing) throw new InvalidOperationException("Keyboard session menu");
             Go(Page.Playing);

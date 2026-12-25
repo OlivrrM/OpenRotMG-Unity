@@ -222,6 +222,42 @@ class Checks {
     static Packet Effect(int kind,int who,float x,float y) {
         return new Writer().Byte(kind).Int(who).Real(x).Real(y).Real(0).Real(0).Int(unchecked((int)0xffaacaee)).End(56);
     }
+    static void PotionChecks(Types types) {
+        var h=new Actor(1,0x30e,types.Get(0x30e));
+        h.Stat[0]=h.Stat[3]=400;h.Life=h.Mana=25;
+        h.Stat[8]=0xa22; // Equipment and mixed effects must never be picked.
+        h.Stat[12]=0xc12;h.Stat[13]=0xc21;h.Stat[14]=0xa1f;h.Stat[15]=0x152d;
+        Check(types.Potions(h,false).Slot==-1&&types.Potions(h,true).Slot==-1,"skip mixed, cures, stat boosts and pets");
+        h.Stat[16]=0x707;h.Stat[17]=0xb35;h.Stat[18]=0xa22;h.Stat[19]=0xa23;
+        Check(types.Potions(h,false).Slot==10&&types.Potions(h,true).Slot==11,"prefer ordinary potions");
+        h.Stat[18]=0xa3f;h.Stat[19]=0xc1a;
+        Check(types.Potions(h,false).Slot==8&&types.Potions(h,true).Slot==9,"prefer personal to group potions");
+        h.Stat[16]=h.Stat[17]=-1;
+        Check(types.Potions(h,false).Slot==10&&types.Potions(h,true).Slot==11,"pure group restores count");
+        h.Stat[16]=0xb14;h.Stat[17]=0xb18;
+        Check(types.Potions(h,false).Doses==8&&types.Potions(h,true).Doses==8,"elixir counts include each dose");
+        h.Stat[29]=1<<4;
+        Check(types.Potions(h,false).Slot==-1&&types.Potions(h,true).Slot==9,"Sick only blocks HP");
+        h.Stat[29]=1<<1;
+        Check(types.Potions(h,true).Slot==-1&&types.Potions(h,false).Slot==8,"Quiet only blocks MP");
+        h.Stat[29]=0;h.Life=h.Mana=400;
+        Check(types.Potions(h,false).Slot==-1&&types.Potions(h,true).Slot==-1&&types.Potions(h,true).Doses==8,"full bars preserve doses");
+        h.Life=h.Mana=25;
+        for(int slot=12;slot<20;slot++) h.Stat[slot]=0xb14;
+        Check(types.Potions(h,false).Doses==56&&types.Potions(h,false).Slot==4,"eight full elixirs and stable tie order");
+        h.Stat[19]=0xab0;
+        Check(types.Potions(h,false).Slot==11,"prefer smaller fallback");
+        int health=0,mana=0;
+        for(int item=0;item<=65535;item++) {
+            Kind k=types.Get(item);Potion p=k.Restore;
+            if(p==null) continue;
+            if(p.Mana) mana++;else health++;
+            Check(k.Consumable&&p.Amount>0&&p.Doses>=1,"only positive consumables restore");
+            Potion next=types.Get(p.Next).Restore;
+            Check(p.Doses==1?p.Next==-1:next!=null&&next.Mana==p.Mana&&next.Doses==p.Doses-1,"valid potion dose chain");
+        }
+        Check(health==17&&mana==16,"pure HP and MP definitions");
+    }
     static void SpellChecks(Types types) {
         var sent=new List<Packet>();
         var game=new Session(types,1,sent.Add) { Self=1,Width=24,Height=24 };
@@ -590,12 +626,14 @@ class Checks {
         var personal=new Types(File.ReadAllBytes("OpenRotMG-Unity-Client/Assets/Tide/Resources/Types.bytes"));
         var privatePack=new WorldPack(File.ReadAllBytes("OpenRotMG-Unity-Client/Assets/Tide/Resources/PortableWorld.bytes"));
         var tonic=new Adventure.Design {Name="Ice",Source=0xa22};tonic.Values[9]=3;tonic.Values[10]=12;
-        data.Designs.Add(tonic);data.Gear[6]=Adventure.First+2;
+        data.Designs.Add(tonic);data.Gear[5]=-1;data.Gear[6]=Adventure.First+2;
         personal.Custom(data,privatePack);
         var battle=new Island(personal,privatePack,data,0);
         Check(!types.Get(Adventure.First).Enemy&&personal.Get(Adventure.First).Enemy,"offline only");
         Check(battle.Me.Stat[8]==Adventure.First+1&&battle.Shoot(0)&&battle.Bolts.Count==3,"custom staff");
-        battle.Me.Mana=0;battle.Use(6,0,0);Check(battle.Me.Mana==12&&battle.Me.Stat[14]==-1,"custom potion");
+        battle.Me.Mana=0;
+        Check(personal.Potions(battle.Me,true).Slot==6,"custom MP potion uses its designed effect");
+        battle.Use(6,0,0);Check(battle.Me.Mana==12&&battle.Me.Stat[14]==-1,"custom potion");
         int bats=0;foreach(var actor in battle.Actors.Values)if(actor.Type==Adventure.First){bats++;actor.Life=40;actor.Delay=0;}
         Check(bats==2,"custom enemy");
         for(int i=0;i<15;i++)battle.Step(.016f,0,0);
@@ -630,6 +668,7 @@ class Checks {
         GroundAndSpeed(types);
         FieldChecks(types);
         CombatEffects(types);
+        PotionChecks(types);
         SpellChecks(types);
         Contacts(types);
         Check(types.Get(0x30e).Player && types.Get(0xa97).Shots==2,"type mapping");

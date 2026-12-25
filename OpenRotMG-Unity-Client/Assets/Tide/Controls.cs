@@ -239,7 +239,7 @@ namespace Tide {
             "Draw shadows beneath objects and characters","Show speech above characters","Show the quest target at the edge of the screen",
             "Mark equipment icons with their tier or UT", "Show mana beneath your character",
             "Preview known contents of nearby loot bags","Flash red briefly when you take damage",
-            "Strengthen the controller guide or show it with a mouse","Show health and mana potions remaining in your backpack",
+            "Strengthen the controller guide or show it with a mouse","Show available HP and MP doses, including elixirs",
             "","","","Pixel lettering, vintage portraits, compact bars and inventory panel",
             "Light around shots and on the ground. Physical attacks give off a faint glow.",
             "Show maxed stats in gold and count them out of eight. Gear bonuses don't count.",

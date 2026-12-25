@@ -85,7 +85,10 @@ namespace Tide.Net {
             for(int i=0;i<doc.Designs.Count;i++){
                 int id=i+Adventure.First;var d=doc.Designs[i];var k=Get(d.Source);int[] v=d.Values;
                 if(known.ContainsKey(id)||d.Monster&&!k.Enemy||!d.Monster&&k.Slot==0&&!k.Consumable)throw new FormatException("Invalid template for "+d.Name);
-                known.Add(id,new Kind {Enemy=d.Monster,Slot=k.Slot,Shots=v[1],Arc=v[2]*.01745329f/(v[2]==360?v[1]:Math.Max(1,v[1]-1)),
+                // The design's selected action overrides its template.
+                Potion restore=k.Consumable&&!d.Monster&&(v[9]==2||v[9]==3)
+                    ?new Potion { Mana=v[9]==3, Amount=v[10] } : null;
+                known.Add(id,new Kind {Restore=restore,Enemy=d.Monster,Slot=k.Slot,Shots=v[1],Arc=v[2]*.01745329f/(v[2]==360?v[1]:Math.Max(1,v[1]-1)),
                     Hp=v[13],Defense=v[14],Cost=v[7],Cooldown=.001f*v[8],Rate=.01f*v[6],Consumable=k.Consumable,ShootAbility=k.ShootAbility});
                 patterns[id*256]=d.Projectile(v[0]);
                 if(!d.Monster&&v[12]!=0)pack.Bonuses[id]=new int[]{Adventure.StatKeys[v[11]],v[12]};

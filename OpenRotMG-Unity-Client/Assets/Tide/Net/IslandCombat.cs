@@ -71,12 +71,13 @@ namespace Tide.Net {
         public void Drink(Actor owner,int index) {
             if(Ended||!Fits(owner,index,-1))return;
             int item=owner.Stat[8+index];
-            if(item!=0xa22&&item!=0xa23)return;
-            int i=item==0xa22?1:4;
-            int gain=Math.Min(100,hero.Stat[i-1]-hero.Stat[i]);
-            if(gain<=0||i==1&&hero.Condition(5)||i==4&&hero.Condition(2))return;
+            Potion p=types.Get(item).Restore;
+            if(p==null||hero.Condition(21)||hero.Condition(p.Mana?2:5)) return;
+            int i=p.Mana?4:1;
+            int gain=Math.Min(p.Amount,hero.Stat[i-1]-hero.Stat[i]);
+            if(gain<=0) return;
             Cue(-1,8);
-            hero.Stat[i]+=gain;owner.Stat[8+index]=-1;Dirty=true;
+            hero.Stat[i]+=gain;owner.Stat[8+index]=p.Next;Dirty=true;
             Label(hero,"+"+gain,i==1?0x6aff66:0x77bbff);
             if(owner!=hero)RemoveEmptyBag(owner);
         }

@@ -15,6 +15,25 @@ def flags(e, tags):
 def val(e,key,default=1):
     return float(e.findtext(key, str(default)))
 
+def potion(e, by_name):
+    # Only a single resource restore qualifies. The Potion tag alone also
+    # includes mixed drinks, buffs and cleanses.
+    actions = e.findall('Activate')
+    if e.find('Consumable') is None or len(actions) != 1:
+        return None
+    action = actions[0]
+    if action.text not in ('Heal', 'Magic', 'HealNova', 'MagicNova'):
+        return None
+    amount = int(action.get('amount', '0'))
+    if amount <= 0:
+        return None
+    mana = action.text.startswith('Magic')
+    shared = action.text.endswith('Nova')
+    doses = int(e.findtext('Doses', '1'))
+    successor = e.findtext('SuccessorId')
+    next_id = int(by_name[successor].get('type'), 0) if successor else -1
+    return mana, shared, amount, doses, next_id
+
 with out.open('wb') as f:
     def row(fmt,*values):
         f.write(struct.pack('<'+fmt,*values))
@@ -41,6 +60,8 @@ with out.open('wb') as f:
         traits = int(e.findtext('Activate')=='Shoot') | (flags(e,'ProtectFromSink ProtectFromGroundDamage InvUse VaultItem') << 1)
         pet=e.find('Activate') if e.findtext('Activate')=='PermaPet' else None
         if pet is not None: traits |= 32
+        restore = potion(e, by_name)
+        if restore is not None: traits |= 64
         if not bits and not traits and not shots and role!='Equipment': continue
         row('HBBBffBB',code,bits,int(val(e,'SlotType',0)),int(val(e,'NumProjectiles')),
             val(e,'RateOfFire'),val(e,'ArcGap',11.25),traits,len(shots))
@@ -50,6 +71,8 @@ with out.open('wb') as f:
         if pet is not None:
             target=by_name[pet.attrib['objectId']]
             row('HBB',int(target.attrib['type'],0),int(val(target,'Size',100)),int(pet.get('cooldown','0')))
+        if restore is not None:
+            row('??HBi', *restore)
         for p in shots:
             row('BBfffff',int(p.get('id','0')),flags(p,'PassesCover MultiHit Boomerang Wavy Parametric ArmorPiercing'),
                 val(p,'Speed')/10,val(p,'LifetimeMS')/1000,val(p,'Amplitude',0),val(p,'Frequency'),val(p,'Magnitude',3))
