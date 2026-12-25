@@ -29,11 +29,11 @@ Play solo in your browser or download the client for **Windows (32-bit and 64-bi
 
 ### Setup and help
 
-- **[Workshop](GUIDE.md#workshop)** — Press **F2** on the title screen to open the level and pixel editor. Click inside the game first in a browser. The editor requires a keyboard and is unavailable on Xbox 360.
 - **Graphics** — In Options → Graphics, turn on **Enhanced Graphics** for lighting and reflections. For the class carousel, open Legacy and enable both **Legacy UI** and **Legacy Menus**.
 - **Getting started** — Move with WASD, aim and fire with the mouse, and press Space to use your ability. Esc opens Options. Online death is permanent, so try the tutorial first.
 - **[Guilds and vaults](GUIDE.md#guilds-and-vaults)** — Type `/guildmenu` in online chat to manage your guild. Approach a locked vault chest to see its price.
 - **Saves and multiplayer** — The browser saves progress in your current browser profile. Clearing site data erases it. Download the client for online play.
+- **[Workshop](GUIDE.md#workshop)** — Press **F2** on the title screen to open the offline level and pixel editor. In a browser, click the game first. Export a room as `.wmap` or a whole project as `.realm`. The editor requires a mouse and keyboard and is unavailable on Xbox 360.
 
 ### Technical notes
 

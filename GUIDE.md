@@ -97,6 +97,8 @@ Stand near a closed vault chest to see the server price. Select Buy and confirm 
 
 Long messages such as the roster from `/who` wrap across chat lines. Use Page Up and Page Down to read the full list.
 
+Hover over a merchant’s item in the world or the purchase panel to see the item description, stats, class restrictions, price and required rank. Hovering never starts a purchase.
+
 When the server supplies your account lists, select another player to lock or ignore them. Locked players take priority in the nearby list. Ignore suppresses their chat and speech bubbles. The server saves these changes. Use Unlock or Unignore from the same menu to reverse them.
 
 The controller keyboard uses A to type, Y to change case, RB for symbols, X to delete and Start to submit. The trade window highlights offered items. Review the exchange with Y or Tab before accepting. Changes to either offer reset the confirmation.

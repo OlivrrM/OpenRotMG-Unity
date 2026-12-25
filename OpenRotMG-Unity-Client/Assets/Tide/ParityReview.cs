@@ -367,6 +367,17 @@ namespace Tide {
             vendorTest.Stat[34]=0x1019;
             yield return null;yield return new WaitForEndOfFrame();Capture("DyeFront");
             controls.Rotation=0;
+            int beforeHover=sent.Count;
+            vendorTest.Stat[34]=0xa97;vendorTest.Stat[45]=7;
+            reviewPointer=new Vector2((options.Values[1]?520:440)+14,317);
+            yield return null;yield return new WaitForEndOfFrame();Capture("ShopPanel");
+            vendorTest.Stat[34]=0xa22;vendorTest.Stat[45]=0;
+            vendorTest.Place(me.X+2,me.Y);
+            reviewPointer=new Vector2(260+options.Scale*2,controls.CenterY-options.Scale*.4f);
+            yield return null;yield return new WaitForEndOfFrame();Capture("ShopWorld");
+            if(sent.Count!=beforeHover||page!=Page.Playing)
+                throw new InvalidOperationException("Merchant hover sent an action");
+            reviewPointer=new Vector2(413,175);
             world.Actors.Remove(99);
             Actor gate=new Actor(106,0x712,types.Get(0x712));gate.Name="Djinn (31/72)";gate.Place(me.X,me.Y-.65f);
             world.Actors[106]=gate;

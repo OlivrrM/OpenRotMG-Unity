@@ -121,6 +121,10 @@ namespace Tide {
             Firewatch(w);
             if(w.Map=="Tutorial") FloorNotes(w,pad);
             c.GroundDepth(groundOverlays,focusY,pivot.z-.9f);
+            pointedMerchant=null;
+            inspectMerchants=MapHover&&w is Session&&!pad.Pad&&!pad.TouchAim&&InventoryIndex<0&&HeldIndex<0&&
+                pad.Pointer.x>=left&&pad.Pointer.x<right&&pad.Pointer.y>=0&&pad.Pointer.y<360;
+            merchantPointer=pad.Pointer;
             foreach(Actor a in visible) {
                 c.Depth=Point(a.X,a.Y).z-size*.35f;
                 DrawActor(w,a,opt);
@@ -338,6 +342,9 @@ namespace Tide {
             }
             if(!drawn&&d.Connected!=0) { ConnectedWall(a,d,f); return; }
             if(!drawn&&d.Cap.W!=0) { Wall(a.X,a.Y,f,d.TopFor(unchecked((int)a.X*7919+(int)a.Y*3137)),Mathf.Max(.4f,a.Stat[2]*.01f),projecting?Connections(a):0,enhanced&&!projecting&&!opt.Values[13]); return; }
+            // Use the final projected sprite bounds, including zoom, rotation and cloth scaling.
+            if(!projecting&&inspectMerchants&&a.Type==0x1ca&&a.Stat[34]>0&&
+                new Rect(sx,foot-sh,sw,sh).Contains(merchantPointer)) pointedMerchant=a;
             int alpha=a.Condition(13)?94:255;
             int first=c.QuadCount;
             c.Outline(f,sx,foot-sh,sw,sh,flip,a.Flash>0?0xff5959:0xffffff,alpha,4,a.Kind.Player&&a.Stat[59]!=-1);

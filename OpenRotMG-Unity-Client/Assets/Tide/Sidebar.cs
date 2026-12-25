@@ -132,7 +132,11 @@ namespace Tide {
             if(line.StartsWith("Magic: ")) line="+"+line.Substring(7);
             TipLine(line,EffectYellow);
         }
-        void ItemTooltip(World w,Controls pad,int item,int hover,float preferredY) {
+        Actor pointedMerchant;
+        bool inspectMerchants;
+        Vector2 merchantPointer;
+        const int ShopPreview=-2;
+        void ItemTooltip(World w,Controls pad,int item,int hover,float preferredY,Actor offer=null) {
             Definition d=c.Catalog.Find(item);
             Kind k=types.Get(item);
             int gear=w.EquipmentSlot(k);
@@ -178,16 +182,21 @@ namespace Tide {
                 }
                 if(k.Consumable) {
                     TipLine("Consumed with use");
-                    TipLine(pad.Pad?(hover<0?"Press X to take":"Press X to use"):
+                    if(offer==null) TipLine(pad.Pad?(hover<0?"Press X to take":"Press X to use"):
                         hover<0?"Double-Click to take & Shift-Click to use":"Double-Click or Shift-Click on item to use",0xffffff);
-                } else if(hover<0) TipLine(pad.Pad?"Press X to take":"Double-Click to take",0xffffff);
+                } else if(offer==null&&hover<0) TipLine(pad.Pad?"Press X to take":"Double-Click to take",0xffffff);
                 else if(hover==1) TipLine("Press ["+(pad.Pad?"LT":Harbour.KeyName(pad.Keys[7]))+"] in world to use",0xffffff);
                 if(tipCount==end+1&&tipText[end]==null) tipCount=end;
             }
             float h=62;
             for(int i=0;i<tipCount;i++) h+=tipText[i]==null?20:17;
-            float y=Mathf.Clamp(preferredY,5,595-h);
-            const float x=-254;
+            if(offer!=null) h+=21+(offer.Stat[45]>0?17:0);
+            float y=Mathf.Clamp(preferredY,5,Mathf.Max(5,595-h));
+            float x=-254;
+            if(offer!=null&&pad.Pointer.x<right) {
+                float cursor=(pad.Pointer.x-right)/.6f;
+                x=cursor+270<=-4?cursor+20:cursor-270;
+            }
             c.PanelShadow(x,y,250,h);
             c.Bevel(x,y,250,h,unusable?0xa75045:0x9b9b9b,5);
             c.Bevel(x+1,y+1,248,h-2,unusable?0x442222:Dark,4);
@@ -216,6 +225,13 @@ namespace Tide {
                     } else c.Label(line,x+10,y,14,tipColor[i],false,false,230,false);
                     y+=17;
                 }
+            }
+            if(offer!=null) {
+                int cost=offer.Stat[36],rank=offer.Stat[45];
+                string price=offer.Stat[42]<=0?"Sold out":cost<=0?"Unavailable":
+                    cost+(offer.Stat[40]==0?" Gold":" Fame");
+                c.Label(price,x+10,y+4,14,EffectYellow,true,false,230);
+                if(rank>0) c.Label("Rank Required: "+rank,x+10,y+21,14,player.Stat[30]<rank?0xff7979:Gray,true,false,230);
             }
         }
         void VintageBar(int y,int color,string label,int value,int maximum,bool hover) {
@@ -301,6 +317,8 @@ namespace Tide {
             }
             Actor portal=w.Near(true),bag=w.Near(false);
             int loot=InventoryIndex>=0?InventoryIndex-12:pad.Pad?-1:LootIndex(px,py);
+            Actor shop=pointedMerchant;
+            Actor service=bag==null&&portal==null&&w is Session?w.Service():null;
             if(bag!=null) {
                 for(int i=0;i<8;i++) Slot(14+i%4*44,508+i/4*44,-1,bag.Stat[8+i],i==loot,i+12==HeldIndex);
             } else if(portal!=null) {
@@ -308,10 +326,16 @@ namespace Tide {
                 int width=pad.Pad?92:56;
                 c.Bevel(100-width/2,561,width,28,0xffffff,4);
                 c.Label(pad.Pad?"Enter [A]":"Enter",100,566,16,0x292929,true,true,width-5,false);
-            } else if(w is Session&&w.Service()!=null) ServicePanel(w.Service(),pad);
+            } else if(service!=null) {
+                ServicePanel(service,pad);
+                if(MapHover&&!pad.Pad&&!pad.TouchAim&&InventoryIndex<0&&HeldIndex<0&&
+                    service.Type==0x1ca&&service.Stat[34]>0&&px>=8&&px<194&&py>=505&&py<595)
+                    shop=service;
+            }
             else Closest(w);
             int item=hover>=0?player.Stat[8+hover]:loot>=0&&bag!=null?bag.Stat[8+loot]:-1;
             if(item>=0) ItemTooltip(w,pad,item,hover,InventoryIndex>=0?322+44*(InventoryIndex/4):py-50);
+            else if(shop!=null) ItemTooltip(w,pad,shop.Stat[34],ShopPreview,py-50,shop);
             c.Origin=80;
         }
     }
