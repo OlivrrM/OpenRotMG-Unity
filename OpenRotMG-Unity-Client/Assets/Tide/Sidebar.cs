@@ -249,8 +249,11 @@ namespace Tide {
             bool hover=!pad.Pad&&px>56&&px<184&&py>=232&&py<282;
             bool fame=player.Stat[7]>=20;
             c.Label("LV."+player.Stat[7],60,234,11,0xffffff,true,false,38,false);
+            int current=player.Stat[57],goal=player.Stat[58];
+            if(goal==0) goal=Account.NextFameGoal(current);
             c.RectAt(100,235,80,8,0x202020);
-            c.RectAt(100,235,80*Mathf.Clamp01((float)player.Stat[fame?57:6]/Mathf.Max(1,player.Stat[fame?58:5])),8,0x79ba00);
+            c.RectAt(100,235,80*Mathf.Clamp01((float)(fame?current:player.Stat[6])/Mathf.Max(1,fame?goal:player.Stat[5])),8,0x79ba00);
+            if(hover) c.Label(current+"/"+(goal<0?"MAX":goal.ToString()),140,233,11,0xffffff,true,true,78);
             VintageBar(253,0xcd101a,"HP:",player.Life,player.Stat[0],hover);
             VintageBar(270,0x3931fc,"MP:",player.Mana,player.Stat[3],hover);
             VintageStat(17,293,"ATT",20);VintageStat(103,293,"DEF",21);

@@ -12,6 +12,20 @@ namespace Tide.Net {
         WorldPack.MapData scene;
         readonly WorldPack.Tile[] cells=new WorldPack.Tile[256];
         readonly List<Actor> targets=new List<Actor>();
+        // Remember dynamic drops and doors while their map block is inactive.
+        // Object references keep partially looted slots intact. Never reuse across maps.
+        readonly List<Actor> loose=new List<Actor>();
+        Actor Leave(int type,int x,int y,string name) {
+            if(loose.Count>=128) {
+                int evict=loose.FindIndex(delegate(Actor a) {return a.Kind.Bag;});
+                if(evict<0)evict=0;
+                Actors.Remove(loose[evict].Id);
+                loose.RemoveAt(evict);
+            }
+            Actor spawned=Add(type,x,y,name);
+            loose.Add(spawned);
+            return spawned;
+        }
         readonly List<Actor> spentTraps=new List<Actor>();
         readonly List<int> remove=new List<int>();
         readonly HashSet<int> loaded=new HashSet<int>(),cleared=new HashSet<int>();
@@ -34,14 +48,15 @@ namespace Tide.Net {
 
         // Save progress separately from the character so death cannot erase the Vault.
         public static int LocalRoster(string save,Account a) {
+            if(String.IsNullOrEmpty(save))return 0;
             if(save.StartsWith("2,")) return 0x30e;
             string[] f=save.Split(';');
             if((f.Length!=6&&f.Length!=7)||f[0]!="3") return 0;
             int type;
-            if(!int.TryParse(f[1],out type)) return 0;
+            if(!int.TryParse(f[1],out type)) type=0;
             foreach(string pair in f[4].Split(',')) {
                 string[] kv=pair.Split('=');int id,level;
-                if(kv.Length==2&&int.TryParse(kv[0],out id)&&int.TryParse(kv[1],out level)) a.BestLevel[id]=level;
+                if(kv.Length==2&&int.TryParse(kv[0],out id)&&int.TryParse(kv[1],out level)&&level>=1&&level<=20) a.BestLevel[id]=level;
             }
             return type;
         }
@@ -52,7 +67,7 @@ namespace Tide.Net {
             hero.Name=training?"Student":"Adventurer";
             hero.HasFame=true;
             for(int i=0;i<8;i++) store[i]=-1;
-            if(training) saved="";
+            if(training||saved==null) saved="";
             var a=new Account();int previous=LocalRoster(saved,a);
             foreach(var p in a.BestLevel) records[p.Key]=p.Value;
             if(saved.StartsWith("3;")) {
@@ -60,10 +75,12 @@ namespace Tide.Net {
                 if(fields.Length!=6&&fields.Length!=7) throw new FormatException();
                 string[] items=fields[3].Split(',');
                 for(int i=0;i<8;i++) {
-                    int item=int.Parse(items[i]);
+                    int item;
+                    if(i>=items.Length||!int.TryParse(items[i],out item))continue;
                     if(item>=0&&item!=Compass&&types.Get(item).Slot>0) store[i]=item;
                 }
-                banked=int.Parse(fields[5]);saved=fields[2];
+                if(!int.TryParse(fields[5],out banked)||banked<0)banked=0;
+                saved=fields[2];
                 if(fields.Length==7&&ValidHeroName(fields[6])) hero.Name=fields[6];
             }
             if(previous!=hero.Type||!Load(saved)) {
@@ -87,7 +104,7 @@ namespace Tide.Net {
             foreach(var p in records) levels.Add(p.Key+"="+p.Value);
             string[] items=new string[8];for(int j=0;j<8;j++) items[j]=store[j].ToString();
             return "3;"+(Ended?0:hero.Type)+";"+SaveHero()+";"+String.Join(",",items)+";"+
-                String.Join(",",levels.ToArray())+";"+(banked+(Ended?hero.Stat[57]:0))+
+                String.Join(",",levels.ToArray())+";"+(Math.Min(int.MaxValue,(long)banked+(Ended?hero.Stat[57]:0)))+
                 (!Ended&&ValidHeroName(hero.Name)?";"+hero.Name:"");
         }
         void LocalStats() {
@@ -107,7 +124,7 @@ namespace Tide.Net {
                     s[WorldPack.Boosts[index]]+=bonus[j+1];
                 }
             }
-            s[5]=50+100*(s[7]-1);s[39]=banked;s[58]=20;
+            s[5]=50+100*(s[7]-1);s[39]=banked;s[58]=Account.NextFameGoal(s[57]);
             hero.Life=Math.Min(hero.Life,s[0]);hero.Mana=Math.Min(hero.Mana,s[3]);
         }
         void Visit(int map) {
@@ -117,7 +134,10 @@ namespace Tide.Net {
             Actors.Clear();Actors.Add(Self,hero);Tiles.Clear();Bolts.Clear();Labels.Clear();Impacts.Clear();
             dead.Clear();blocked.Clear();walls.Clear();cover.Clear();origins.Clear();cleared.Clear();
             loaded.Clear();chart.Clear();targets.Clear();Quest=-1;counter=10;think=spawnClock=fireDelay=Hurt=0;
-            Messages.Clear();ChatLog.Clear();Scroll=0;concealed=0;
+            Messages.Clear();ChatLog.Clear();Scroll=0;
+            conditions.Clear();loose.Clear();spentTraps.Clear();SpellPixels.Clear();
+            concealed=berserk=hazardClock=0;
+            hero.Stat[29]=0;hero.Flash=0;hero.LevelTime=0;
             int start=scene.Starts[map==WorldPack.Land?random.Next(scene.Starts.Length):0];
             hero.Place((start&65535)+.5f,(start>>16)+.5f);hero.FaceX=1;hero.FaceY=0;
             Stats();
@@ -191,6 +211,8 @@ namespace Tide.Net {
                     if(a.Type==0x806) a.Stat[8]=0xa4f;
                 }
             }
+            foreach(Actor a in loose)
+                if(loaded.Contains(Cell((int)a.X>>4,(int)a.Y>>4)))Actors[a.Id]=a;
             RebuildTargets();
         }
         void RebuildTargets() {
@@ -198,7 +220,7 @@ namespace Tide.Net {
             foreach(Actor a in Actors.Values) if(a.Kind.Enemy&&a.Life>0) {
                 targets.Add(a);
                 float d=a.Distance2(hero.X,hero.Y);
-                if(!a.Kind.Solid&&!IsLairTrap(a.Type)&&d<best) {Quest=a.Id;best=d;}
+                if(!a.Kind.Solid&&!IsLairTrap(a.Type)&&!TutorialGun(a.Type)&&d<best) {Quest=a.Id;best=d;}
             }
         }
         void Populate() {
@@ -217,6 +239,7 @@ namespace Tide.Net {
             }
             RebuildTargets();
         }
+        static bool TutorialGun(int type) { return type==0x802||type==0x804||type==0x805; }
         const int LairBurst=0xda2,LairBlast=0xda3;
         static bool IsLairTrap(int type) { return type==LairBurst||type==LairBlast; }
         void Detonate(Actor trap) {
@@ -249,6 +272,8 @@ namespace Tide.Net {
             int pos;
             if(origins.TryGetValue(victim.Id,out pos)) {
                 cleared.Add(pos);origins.Remove(victim.Id);
+            } else pos=Cell((int)victim.X,(int)victim.Y);
+            if(victim.Kind.Solid) {
                 blocked.Remove(pos);walls.Remove(pos);cover.Remove(pos);
             }
             targets.Remove(victim);if(Quest==victim.Id) Quest=-1;
@@ -258,8 +283,9 @@ namespace Tide.Net {
             if(victim.Kind.Solid||Tutorial) return;
             bool boss=victim.Type==King||victim.Type==0xd90||victim.Type==0x1740;
             hero.Stat[57]=Score/1000;
+            hero.Stat[58]=Account.NextFameGoal(hero.Stat[57]);
             if(boss||Kills==1||random.Next(4)==0) {
-                var bag=Add(0x500,x,y,"Loot bag");
+                var bag=Leave(0x500,x,y,"Loot bag");
                 int tier=Math.Min(11,1+hero.Stat[7]/3+(boss?3:0));
                 int index=random.Next(4);
                 bag.Stat[8]=pack.Loot(hero.Kind.Slots[index],index==1||index==3?tier/2:tier,random);
@@ -267,12 +293,12 @@ namespace Tide.Net {
                 if(boss) bag.Stat[10]=pack.Loot(hero.Kind.Slots[0],tier,random);
                 Cue(-1,4);
             }
-            if(boss) {Add(0x71d,x,y,"Nexus");Say("A Nexus portal has opened.");}
+            if(boss) {Leave(0x71d,x,y,"Nexus");Say("A Nexus portal has opened.");}
             if(region!=WorldPack.Land) return;
             realmKills++;
-            if(realmKills%24==0) {Add(0xd7b,x,y,"Oryx's Chamber");Say("Oryx's Chamber has opened!");}
-            else if(victim.Type==0x659||realmKills%12==0) Add(0x71a,x,y,"Undead Lair");
-            else if(victim.Type==0x685||realmKills%5==0) Add(Cave,x,y,"Pirate Cave");
+            if(realmKills%24==0) {Leave(0xd7b,x,y,"Oryx's Chamber");Say("Oryx's Chamber has opened!");}
+            else if(victim.Type==0x659||realmKills%12==0) Leave(0x71a,x,y,"Undead Lair");
+            else if(victim.Type==0x685||realmKills%5==0) Leave(Cave,x,y,"Pirate Cave");
         }
         void ServerTick(float dt,int tile) {
             UpdateBlocks();
@@ -282,40 +308,85 @@ namespace Tide.Net {
                 hazardClock=.5f;hero.Life=Math.Max(0,hero.Life-20);Hurt=.27f;
                 if(hero.Life==0) Ended=Dirty=true;
             }
-            if(think>0) return;
+            if(think>0||Ended) return;
             think+=.05f;
             foreach(Actor a in targets) {
-                if(a.Kind.Solid||a.Life<=0||a.Distance2(hero.X,hero.Y)>121||concealed>0) continue;
+                if(a.Kind.Solid||a.Life<=0||a.Distance2(hero.X,hero.Y)>(TutorialGun(a.Type)?400:121)||concealed>0&&!TutorialGun(a.Type)) continue;
                 Enemy(a,.05f);
+                if(Ended)break;
+            }
+        }
+        // Keep only active effects. A long Realm walk never allocates timers for scenery.
+        struct TimedCondition {
+            public Actor Target;
+            public float End;
+            public int Id;
+        }
+        readonly List<TimedCondition> conditions=new List<TimedCondition>();
+        void Affect(Actor a,int id,float duration) {
+            if(duration<=0||a.Kind.Solid||TutorialGun(a.Type)||id==22&&pack.StasisImmune.Contains(a.Type))return;
+            if(id==2)a.Mana=0;
+            float end=elapsed+duration;
+            for(int i=0;i<conditions.Count;i++) {
+                TimedCondition old=conditions[i];
+                if(old.Target!=a||old.Id!=id)continue;
+                if(old.End>=end)return;
+                conditions.RemoveAt(i);break;
+            }
+            conditions.Add(new TimedCondition {Target=a,Id=id,End=end});
+            ApplyConditions(a,a.Stat[29]|(1<<(id-1)));
+        }
+        void AdvanceConditions() {
+            for(int i=conditions.Count-1;i>=0;i--) {
+                TimedCondition e=conditions[i];
+                if(elapsed<e.End&&Actors.ContainsKey(e.Target.Id))continue;
+                e.Target.Stat[29]&=~(1<<(e.Id-1));
+                conditions.RemoveAt(i);
             }
         }
         bool LocalAbility(int item,float x,float y) {
-            if(hero.Type==0x30e) return false;
-            float angle=(float)Math.Atan2(y-hero.Y,x-hero.X);
-            int slot=types.Get(item).Slot;
-            if(slot==5||slot==15) {
-                int count=slot==5?5:1;
-                for(int i=0;i<count;i++) Launch(Self,bullet++,hero.X,hero.Y,angle+(i-count/2)*.16f,types.Shot(item,0),false,true,item);
-            } else if(hero.Type==0x300) concealed=4;
-            else if(hero.Type==0x324) {
-                if(hero.Distance2(x,y)<115&&Free(x,y)) hero.Place(x,y);
-                concealed=1;
-            } else if(hero.Type==0x310||hero.Type==0x31f) {
-                hero.Life=Math.Min(hero.Stat[0],hero.Life+100);Label(hero,"Heal",0x71ff70);
+            if(hero.Type==0x30e)return false;
+            Kind k=types.Get(item);
+            WorldPack.Power power;
+            pack.Powers.TryGetValue(item,out power);
+            float duration=power.Duration>0?power.Duration:4;
+            if(k.ShootAbility) {
+                float angle=(float)Math.Atan2(y-hero.Y,x-hero.X);
+                for(int i=0;i<k.Shots;i++)Launch(Self,bullet++,hero.X,hero.Y,angle+(i-(k.Shots-1)*.5f)*k.Arc,types.Shot(item,0),false,true,item);
+                hero.Aim(angle);
+            } else if(hero.Type==0x300) {
+                concealed=duration;Affect(hero,13,duration);
+            } else if(hero.Type==0x324) {
+                if(hero.Distance2(x,y)<115&&Free(x,y))hero.Place(x,y);
+                concealed=duration;
+            } else if(hero.Type==0x310) {
+                HealHero(power.Amount>0?power.Amount:100);
+            } else if(hero.Type==0x31f) {
+                Affect(hero,18,duration);Affect(hero,19,duration);
             } else if(hero.Type==0x31d) {
-                ApplyConditions(hero,hero.Stat[29]|1<<19);berserk=4;
+                Affect(hero,20,duration);Affect(hero,15,duration);
             } else {
-                bool hit=false;
+                float radius=power.Radius>0?power.Radius:3.5f;
+                int absorbed=0,hits=0;
                 foreach(Actor a in targets) {
-                    if(a.Kind.Solid||a.Distance2(x,y)>12||a.Life<=0) continue;
-                    if(hero.Type==0x323) {a.Delay+=3;continue;}
-                    int damage=Math.Min(100,a.Life);a.Life-=damage;hit=true;
+                    if(a.Kind.Solid||a.Distance2(x,y)>radius*radius||a.Life<=0||TutorialGun(a.Type)||a.Condition(22))continue;
+                    if(hero.Type==0x323) {Affect(a,22,duration);continue;}
+                    int damage=Math.Min(power.Amount>0?power.Amount:100,a.Life);
+                    a.Life-=damage;absorbed+=damage;
                     Label(a,"-"+damage,0xff5555);EnemyHit(a,null,a.Life==0);
-                    if(a.Life==0) dead.Add(a.Id);
+                    if(a.Life==0)dead.Add(a.Id);
+                    else if(hero.Type==0x322)Affect(a,4,duration);
+                    if(power.Targets>0&&++hits>=power.Targets)break;
                 }
-                if(hero.Type==0x321&&hit) hero.Life=Math.Min(hero.Stat[0],hero.Life+50);
+                if(hero.Type==0x321)HealHero(absorbed);
             }
             return true;
+        }
+        void HealHero(int amount) {
+            int gain=Math.Min(amount,hero.Stat[0]-hero.Life);
+            if(gain<=0||hero.Condition(5))return;
+            hero.Life+=gain;
+            Label(hero,"+"+gain,0x71ff70);
         }
         float berserk;
     }

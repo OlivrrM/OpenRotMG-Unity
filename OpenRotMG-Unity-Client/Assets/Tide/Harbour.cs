@@ -159,7 +159,7 @@ namespace Tide {
             Disconnect();StopLocal();user=password="";account=new Account();browseClasses=false;
             if(training) { StartPortable(0x30e,true);return; }
             int type=Island.LocalRoster(profile.Character,account);
-            if(type!=0) StartPortable(type,false);
+            if(System.Array.IndexOf(classes,type)>=0) StartPortable(type,false);
             else { choosingLocal=true;Go(Page.Classes); }
         }
         void StartPortable(int type,bool training) {
@@ -332,7 +332,7 @@ namespace Tide {
             if(profile.UserChanged) {
                 Title(); profile.UserChanged=false; options.Reload(); best=0;
             }
-            c.SetExalt(options.Enabled(Options.Exalt));
+            if(c.HasExalt)c.SetExalt(options.Enabled(Options.Exalt));
 #if !UNITY_XBOX360
             if(WorkshopUpdate())return;
 #endif
@@ -366,7 +366,7 @@ namespace Tide {
             if(page==Page.Playing && accepting && world!=null && world.Me!=null) {
                 if(controls.Press(33)) { showPerformance=!showPerformance;sampleWorld=null; }
                 if(controls.Press(31)||controls.Press(32)) {
-                    world.Scroll=Mathf.Clamp(world.Scroll+(controls.Press(31)?5:-5),0,Mathf.Max(0,world.ChatLog.Count-7));
+                    painter.ScrollChat(world,controls.Press(31)?5:-5,options.Enabled(Options.ClassicChat));
                     world.Notice=12;
                 }
                 if(controls.Zoom!=0) painter.ZoomMap(world,controls.Zoom);
@@ -477,6 +477,15 @@ namespace Tide {
             Debug.Log("TIDE 1080 controller aim limits OK");
             Array.Clear(options.Values,0,options.Values.Length);
             if(c.HasExalt) yield return StartCoroutine(ReviewExalt());
+            if(!Options.ExaltAvailable) {
+                var saved=new Profile {Temporary=true, Flags=(1L<<Options.Exalt)|(1L<<Options.LegacyMenus)|1L};
+                var restored=new Options(saved);
+                restored.Toggle(Options.Exalt);
+                if(restored.Enabled(Options.Exalt)||!restored.Enabled(0)||!restored.Enabled(Options.LegacyMenus)||
+                        c.HasExalt||System.Array.IndexOf(rows[3],-1-Options.Exalt)>=0)
+                    throw new InvalidOperationException("Disabled graphics option or old profile flags");
+                Debug.Log("TIDE classic sprites and v0.6.3 options migration OK");
+            }
             if(c.Compact) {
                 Solo(); previewDeck=true;
                 yield return new WaitForSeconds(.3f);
@@ -968,6 +977,12 @@ namespace Tide {
             hero.HasFame=true;hero.Stat[57]=190;hero.Stat[58]=400;
             yield return null;yield return new WaitForEndOfFrame();Capture("Legacy");
             if(post.enabled||!c.Legacy) throw new InvalidOperationException("Legacy interface");
+            Vector2 oldHover=reviewPointer;
+            reviewPointer=new Vector2(512,155);
+            yield return null;yield return new WaitForEndOfFrame();Capture("LegacyHP");
+            reviewPointer=new Vector2(512,164);
+            yield return null;yield return new WaitForEndOfFrame();Capture("LegacyMP");
+            reviewPointer=oldHover;
             Color32[] walk=null;
             hero.FaceX=1;hero.FaceY=0;hero.Walk=1;hero.Stride=.15f;hero.AttackPeriod=1;
             for(int pose=0;pose<2;pose++) {

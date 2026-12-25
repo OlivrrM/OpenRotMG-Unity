@@ -50,6 +50,17 @@ namespace Tide.Net {
         internal readonly Dictionary<int,int[]> Bonuses=new Dictionary<int,int[]>();
         readonly Dictionary<int,List<int>> gear=new Dictionary<int,List<int>>();
         internal readonly MapData[] Maps=new MapData[8];
+        internal struct Power {
+            public int Amount,Targets;
+            public float Radius,Duration;
+        }
+        internal struct Effect {
+            public int Id;
+            public float Seconds;
+        }
+        internal readonly Dictionary<int,Power> Powers=new Dictionary<int,Power>();
+        internal readonly Dictionary<int,Effect> OnHit=new Dictionary<int,Effect>();
+        internal readonly HashSet<int> StasisImmune=new HashSet<int>();
         readonly byte[] bytes;
         public WorldPack(byte[] source) {
             bytes=source;
@@ -82,6 +93,17 @@ namespace Tide.Net {
                         r.BaseStream.Position+=n;
                     }
                 }
+                // Older packs stop after the map index.
+                if(r.BaseStream.Position==bytes.Length)return;
+                for(int n=r.ReadUInt16();n>0;n--) {
+                    int key=r.ReadUInt16()*256+r.ReadByte();
+                    OnHit[key]=new Effect { Id=r.ReadByte(),Seconds=r.ReadSingle() };
+                }
+                for(int n=r.ReadUInt16();n>0;n--) {
+                    int key=r.ReadUInt16();
+                    Powers[key]=new Power { Amount=r.ReadUInt16(),Radius=r.ReadSingle(),Duration=r.ReadSingle(),Targets=r.ReadByte() };
+                }
+                for(int n=r.ReadUInt16();n>0;n--)StasisImmune.Add(r.ReadUInt16());
                 if(r.BaseStream.Position!=bytes.Length) throw new InvalidDataException();
             }
         }

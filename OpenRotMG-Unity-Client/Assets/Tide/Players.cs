@@ -112,8 +112,8 @@ namespace Tide {
                 c.Icon(dropItem,297,115,46);
                 Move(2);
                 if(Row(0,"Keep item",190)||Back) Go(controls.Pad?Page.Bag:Page.Playing);
-                if(Row(1,"Drop on ground",223)) { remote.Drop(dropSlot,dropItem); Go(controls.Pad?Page.Bag:Page.Playing); }
-                Hint("OTHER PLAYERS MAY TAKE DROPPED ITEMS");
+                if(Row(1,"Drop on ground",223)) { DropItem(dropSlot,dropItem); Go(controls.Pad?Page.Bag:Page.Playing); }
+                Hint(remote!=null?"OTHER PLAYERS MAY TAKE DROPPED ITEMS":"DROPPED ITEMS ARE LOST WHEN YOU LEAVE THIS MAP");
             } else if(page==Page.Players) {
                 Panel("Players",remote.Map+"    /    NEARBY");
                 bool invite=remote.Invitation!=""&&remote.Clock<remote.Expires;

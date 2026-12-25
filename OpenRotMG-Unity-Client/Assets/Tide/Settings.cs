@@ -11,11 +11,7 @@ namespace Tide {
             new int[]{12,13,14,15,16,17,18,19,21,22,34,35,10,11,25,23},
 #endif
             new int[]{20,-10,28,29,30,31,32,-15},
-#if (UNITY_XBOX360 || UNITY_ANDROID || UNITY_WEBGL) && !UNITY_EDITOR
-            new int[]{-1,-1-Options.Exalt,-14,-16,-99,-1-Options.ProjectileGlow},
-#else
-            new int[]{-98,-1,-1-Options.Exalt,-14,-16,-99,-1-Options.ProjectileGlow},
-#endif
+            GraphicsRows(),
             new int[]{-12,-8,-11,-1-Options.LegacySounds},
 #if UNITY_ANDROID && !UNITY_EDITOR
             new int[]{-4,-5,-17,-18,-19,-20,-21,-22,-1-Options.Maxed}
@@ -77,6 +73,16 @@ namespace Tide {
             if(Link(n,"back",400,36,520)||Back) {
                 legacySettings=false;selected=System.Array.IndexOf(rows[3],-99);
             }
+        }
+        static int[] GraphicsRows() {
+            var entries=new System.Collections.Generic.List<int>();
+#if (!UNITY_XBOX360 && !UNITY_ANDROID && !UNITY_WEBGL) || UNITY_EDITOR
+            entries.Add(-98);
+#endif
+            entries.Add(-1);
+            if(Options.ExaltAvailable)entries.Add(-1-Options.Exalt);
+            entries.AddRange(new int[]{-14,-16,-99,-1-Options.ProjectileGlow});
+            return entries.ToArray();
         }
         // Remove the final row from both rendering and controller navigation.
         int GraphicsCount() { return rows[3].Length-(options.Enabled(0)&&!c.Compact?0:1); }

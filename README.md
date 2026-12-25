@@ -1,21 +1,21 @@
 # OpenRotMG-Unity
 
-This **Unity 5.4.1f1 port of the original [OpenRotMG](https://openrotmg.org/) Flash game** preserves the original look and feel by default. **Exalt Sprites**, **Enhanced Graphics** and the **Legacy** options are independent, optional settings.
+This **Unity 5.4.1f1 port of the original [OpenRotMG](https://openrotmg.org/) Flash game** preserves the original look and feel by default. **Enhanced Graphics** and the **Legacy** settings are optional.
 
 Play solo in your browser or download the client for **Windows (32-bit and 64-bit), Android (ARMv7) and Xbox 360**.
 
-**[Play in your browser](https://olivrrm.github.io/OpenRotMG-Unity/)** · Play solo, try the tutorial or build a world in Workshop.
+**[Play in your browser](https://olivrrm.github.io/OpenRotMG-Unity/)** · Play solo or try the tutorial.
 
-**[Latest release](https://github.com/OlivrrM/OpenRotMG-Unity/releases/latest)** &nbsp; [Windows 64-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.3/OpenRotMG-Unity-Windows64.zip) · [Windows 32-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.3/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.3/OpenRotMG-Unity.apk) · [Xbox 360](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.3/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
+**[Latest release](https://github.com/OlivrrM/OpenRotMG-Unity/releases/latest)** &nbsp; [Windows 64-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.4/OpenRotMG-Unity-Windows64.zip) · [Windows 32-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.4/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.4/OpenRotMG-Unity.apk) · [Xbox 360](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.4/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
 
 <table>
 <tr>
 <td width="50%" valign="top"><img src="Docs/Online.png" alt="Players gathered in the online Nexus"><br><b>Online co-op</b><br>Use the downloadable client to join the same worlds as Flash players. Select a friend on the minimap or click their name in chat to teleport to them.</td>
-<td width="50%" valign="top"><img src="Docs/LocalBattle.png" alt="A Wizard casts a spell in a beach battle"><br><b>Singleplayer</b><br>Explore the Realm with a separate offline character. Scavenge equipment, explore dungeons and take on bosses.</td>
+<td width="50%" valign="top"><img src="Docs/LocalBattle.png" alt="A Wizard casts a spell in a beach battle"><br><b>Singleplayer</b><br>Start a separate offline character, find better equipment in the Realm and take on dungeon bosses.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="Docs/Legacy.gif" alt="Legacy HUD, title, saved Wizard, rotating class selection and gravestone"><br><b>Legacy UI and sounds</b><br>Browse all 13 classes on the rotating Legacy Menus screen. Mix early Flash sounds, pixel lettering and fame badges with your preferred graphics.</td>
-<td width="50%" valign="top"><img src="Docs/Workshop.gif" alt="Editing Ember Coast, drawing Cinderwing, adjusting its projectiles and playing the map"><br><b>Level and pixel editor</b><br>Build connected rooms, draw sprites and design enemies, weapons and loot. Playtest with F5 and share the adventure in one .realm file.</td>
+<td width="50%" valign="top"><img src="Docs/Xbox360.gif" alt="Opening the Xbox Guide over the OpenRotMG title screen on a real Xbox 360"><br><b>Xbox 360</b><br>Play the tutorial and singleplayer offline on a compatible Xbox 360. Save your character and Vault on the console and pick up where you left off, even without a PC.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="Docs/Spellfire.gif" alt="Glowing projectiles over lava and a rippling shoreline in widescreen"><br><b>Enhanced graphics</b><br>Turn on water reflections, moving shadows and glowing spells while keeping the original pixel art. Available in the browser on supported GPUs.</td>
@@ -29,8 +29,8 @@ Play solo in your browser or download the client for **Windows (32-bit and 64-bi
 
 ### Setup and help
 
-- **[Workshop](GUIDE.md#workshop)** — Select Workshop on the title screen or press F2. Use a mouse and keyboard. Export a room as .wmap or the whole project as .realm. Workshop is offline and unavailable on Xbox 360.
-- **Graphics** — In Options → Graphics, switch on **Exalt Sprites** for [new animations for all 13 classes](Docs/ExaltClasses.gif) and updated art for some items, enemies and terrain. **Enhanced Graphics** adds lighting and reflections. For the class carousel, open Legacy and enable both **Legacy UI** and **Legacy Menus**.
+- **[Workshop](GUIDE.md#workshop)** — Press **F2** on the title screen to open the level and pixel editor. Click inside the game first in a browser. The editor requires a keyboard and is unavailable on Xbox 360.
+- **Graphics** — In Options → Graphics, turn on **Enhanced Graphics** for lighting and reflections. For the class carousel, open Legacy and enable both **Legacy UI** and **Legacy Menus**.
 - **Getting started** — Move with WASD, aim and fire with the mouse, and press Space to use your ability. Esc opens Options. Online death is permanent, so try the tutorial first.
 - **[Guilds and vaults](GUIDE.md#guilds-and-vaults)** — Type `/guildmenu` in online chat to manage your guild. Approach a locked vault chest to see its price.
 - **Saves and multiplayer** — The browser saves progress in your current browser profile. Clearing site data erases it. Download the client for online play.

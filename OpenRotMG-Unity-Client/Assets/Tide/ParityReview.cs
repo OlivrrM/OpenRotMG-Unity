@@ -389,6 +389,23 @@ namespace Tide {
             world.Actors.Remove(107);
             world.Actors[talk.Id]=talk;talk.Place(me.X+2,me.Y-2);talk.SpeechLeft=0;
             remote.Clock=24000;
+            string roster="Players online: ";
+            for(int n=0;n<72;n++) roster+=(n>0?", ":"")+"Player"+n+" [bot]";
+            remote.Accept(new Writer().Text("").Int(-1).Int(-1).Byte(0).Text("").Text(roster).End(25));
+            ChatLine who=world.ChatLog[world.ChatLog.Count-1];
+            for(int font=0;font<2;font++) {
+                options.Values[Options.Legacy]=font==1;
+                yield return null;yield return new WaitForEndOfFrame();
+                if(who.Rows==null||who.Rows.Length<8||String.Join(" ",who.Rows)!=roster)
+                    throw new InvalidOperationException("Lost names in long /who");
+                foreach(string part in who.Rows)if(c.Measure(part,14)>480)
+                    throw new InvalidOperationException("Squashed /who line");
+                painter.ScrollChat(world,who.Rows.Length-7,false);
+                yield return null;yield return new WaitForEndOfFrame();Capture(font==0?"Who":"WhoLegacy");
+                world.Scroll=0;
+            }
+            options.Values[Options.Legacy]=false;
+            Debug.Log("TIDE /who all 72 entries wrapped at native glyph width in both fonts");
             remote.Accept(new Writer().Text(talk.Name).Int(talk.Id).Int(18).Byte(0).Text("").Text("Meet me at the portal").End(25));
             reviewPointer=new Vector2(105,345);
             yield return null;yield return new WaitForEndOfFrame();Capture("ChatName");

@@ -251,6 +251,8 @@ namespace Tide {
         };
         // Keep the retired graphics bits reserved for existing profiles.
         public const int Legacy=25,ProjectileGlow=26,Maxed=27,ClassicChat=28,FameRanks=29,LegacySounds=30,LegacyMenus=31,Exalt=32,Count=33;
+        // Keep bit 32 reserved so v0.6.3 profiles still load on every platform.
+        public static readonly bool ExaltAvailable=false;
         public bool EarlyMenus { get { return Values[Legacy]&&Values[LegacyMenus]; } }
         public const int HomeMenu=1,SelectMenu=2,CreateMenu=4,DeathMenu=8;
         public bool Early(int part) { return EarlyMenus&&(profile.MenuParts&part)!=0; }
@@ -272,10 +274,12 @@ namespace Tide {
         readonly Profile profile;
         public Options(Profile p) { profile=p; Reload(); }
         public void Reload() {
+            if(!ExaltAvailable) profile.Flags&=~(1L<<Exalt);
             for(int i=0;i<Values.Length;i++) Values[i]=i!=2&&i!=12&&(i<22||i>=Legacy)&&(profile.Flags&(1L<<i))!=0;
             ZoomSteps=0;
         }
         public void Toggle(int i) {
+            if(i==Exalt&&!ExaltAvailable)return;
             if(i==LegacyMenus) profile.MenuParts=15;
             Values[i]=!Values[i];
             if(i==1) ZoomSteps=0;

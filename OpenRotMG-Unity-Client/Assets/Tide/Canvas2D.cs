@@ -34,7 +34,7 @@ namespace Tide {
             if(pack==null) Packs();
             else {
                 Catalog.Load(atlas,pack); Resources.UnloadAsset(pack);
-                exaltPack=Resources.Load<TextAsset>("SuppliedExalt");
+                if(Options.ExaltAvailable) exaltPack=Resources.Load<TextAsset>("SuppliedExalt");
                 if(exaltPack!=null&&exaltPack.bytes.Length<=16)exaltPack=null;
             }
             if(ui!=null) { LoadScreen(ui); Resources.UnloadAsset(ui); }

@@ -6,6 +6,11 @@ namespace Tide.Net {
         public string Name,To,Body;
         public Actor Speaker;
         public int Stars;
+        // Bounded by the chat history. Reflow only on a change of font or name style.
+        internal string[] Rows=null;
+        internal int LayoutKey=0;
+        internal string Prefix="";
+        internal float Offset=0;
     }
     public sealed class Impact {
         public float X,Y,Age;
@@ -71,7 +76,9 @@ namespace Tide.Net {
         public void Cue(int source,int kind) { if(Sound!=null) Sound(source,kind); }
         protected readonly HashSet<int> walls=new HashSet<int>();
         public void AddMessage(string name,int stars,string recipient,string text,Actor speaker=null) {
-            if(text.Length>512) text=text.Substring(0,512);
+            // A full Realm's /who list can exceed the player-message limit.
+            int limit=name==""||name.StartsWith("*")||name.StartsWith("@")?4096:512;
+            if(text.Length>limit) text=text.Substring(0,limit);
             if(ChatLog.Count>=100) { ChatLog.RemoveAt(0);Messages.RemoveAt(0); }
             ChatLog.Add(new ChatLine { Name=name,Stars=stars,To=recipient,Body=text,Speaker=speaker });
             Messages.Add(name==""?text:name+"  "+text);

@@ -1,10 +1,10 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.3)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.4)
 
 ## Start playing
 
-**Exalt Sprites** — Open Options → Graphics and switch on **Exalt Sprites**. It works with either lighting mode, the compact renderer and Legacy UI. The switch takes effect in the current session and saves with your settings. All [13 playable classes](Docs/ExaltClasses.gif) use the supplied side views with new walking, attack and turning poses drawn for this port. Clothes and dyes follow each pose. The artwork also changes for some enemies, pets, items, walls and terrain. Many changes are subtle color shifts. Switching it off restores the classic sprites.
+The client uses the original sprites. Exalt Sprites is paused while the artwork is being verified. Existing saves and other graphics settings still work.
 
 **[Play in your browser](https://olivrrm.github.io/OpenRotMG-Unity/)** — Use a desktop browser with WebGL enabled. Select Tutorial to learn the controls, or Play to start or resume a character. Progress is local to this browser profile. Clearing site data removes it. Fullscreen is below the game. The web build runs the portable world. Enable **Enhanced Graphics** under Options → Graphics for reflections, shadows and lighting. Classic is the default. If the switch reads “Classic” and cannot be changed, the browser could not use the full shader. Check that hardware acceleration is enabled. For slower devices, turn Enhanced Graphics off. For multiplayer, use a downloaded build. The Flash game socket requires direct TCP and the login service does not allow the GitHub Pages origin.
 
@@ -20,7 +20,7 @@ If there is no verified address yet and the console cannot resolve `game.openrot
 
 The local database and offline guest identity are in `%USERPROFILE%\AppData\LocalLow\OpenRotMG-Unity\OpenRotMG-Unity\Singleplayer`. Back up that whole folder with the game closed. Online and offline identities and progress remain separate. The local client implements the offline game loop from [OpenRotMG Single Player](https://openrotmg.org/single-player/). The desktop launcher’s world hosting, joining friends, and import of live accounts are unavailable here.
 
-**Xbox 360 and Android singleplayer** — Choose Play → Singleplayer. Choose a class for a new character, or resume at the Nexus. Follow the path north to the Realm or go south to the Vault. Items stored in the Vault chest survive death. Quit through Options and let the save finish. Training uses a separate character.
+**Xbox 360, Android and browser singleplayer** — Choose Play → Singleplayer. Choose a class for a new character, or resume at the Nexus. Follow the path north to the Realm or go south to the Vault. Items stored in the Vault chest survive death. Quit through Options and let the save finish. Training uses a separate character.
 
 The portable simulation reads the supplied Nexus, Vault, 2048×2048 Realm, Pirate Cave, Undead Lair and Oryx's Chamber maps. It runs in the client with nine active 16×16 blocks, 20 enemy updates per second and no bots. It has one character slot. The Windows version runs the Rust server. Portable play uses simplified enemy behavior, abilities, equipment progression and loot. Defeat five Realm enemies to open a Pirate Cave, twelve for an Undead Lair and twenty-four for Oryx's Chamber. No online accounts, merchants, guilds or paid currency are used in portable play.
 
@@ -95,6 +95,8 @@ Stand near a closed vault chest to see the server price. Select Buy and confirm 
 
 **Dragging an item onto the playfield drops it without a prompt.** This applies to the online and Windows singleplayer sessions. The client ignores releases on the black borders and unused sidebar space. In the inventory, X takes, equips or uses an item. In the text keyboard it deletes a character.
 
+Long messages such as the roster from `/who` wrap across chat lines. Use Page Up and Page Down to read the full list.
+
 When the server supplies your account lists, select another player to lock or ignore them. Locked players take priority in the nearby list. Ignore suppresses their chat and speech bubbles. The server saves these changes. Use Unlock or Unignore from the same menu to reverse them.
 
 The controller keyboard uses A to type, Y to change case, RB for symbols, X to delete and Start to submit. The trade window highlights offered items. Review the exchange with Y or Tab before accepting. Changes to either offer reset the confirmation.
@@ -103,7 +105,7 @@ The controller aim line is faint by default. Turn on Aim Guide for stronger cont
 
 ## Workshop
 
-On the title screen choose **Workshop** or press **F2**. Use a mouse and keyboard. The editor is in Windows, WebGL and Android builds. For comfortable editing, use a desktop. Xbox 360 omits the editor and custom adventure player.
+Press **F2** at the title screen to open Workshop. In a browser, click inside the game first. On Android, connect a keyboard with an F2 key. Use a mouse and keyboard. The editor is in Windows, WebGL and Android builds. For comfortable editing, use a desktop. Xbox 360 omits the editor and custom adventure player.
 
 Start with **Ember Coast**. Press **F5** to play the current room with a Sunspike staff. Take the northern portal and defeat the captain. F5 returns to the editor. Playtests have their own hero, loot, map state and rules. They cannot modify an online realm or your singleplayer save. To try another starting class or play from the first room, go to **World**.
 
@@ -151,7 +153,7 @@ Enhanced Graphics includes color grading on supported GPUs. The lightweight rend
 
 Open **Options → Graphics → Legacy** to change these settings. Your existing choices carry over. [See the settings](Docs/LegacySettings.png).
 
-* **Legacy UI** switches to pixel lettering, compact bars, an inset inventory and yellow system messages. Enhanced Graphics works with either UI. The pixel alphabet is a recreation. Early portraits are used where available. Other classes and custom outfits use their regular sprites. World movement and attack animations stay the same.
+* **Legacy UI** switches to pixel lettering, compact bars, an inset inventory and yellow system messages. Hover over HP or MP to see current character fame and the next class quest goal inside the green bar, for example `190/400`. After the final goal it shows `MAX` in place of the target. The balance beside the orange icon is your account fame. Enhanced Graphics works with either UI. The pixel alphabet is a recreation. Early portraits are used where available. Other classes and custom outfits use their regular sprites. World movement and attack animations stay the same.
 * **Legacy Menus** appears only when Legacy UI is on and starts off. It switches all four screens together, including the [main menu](Docs/LegacyTitle.png), [saved characters](Docs/EarlyRoster.png), [class carousel](Docs/Carousel.gif) and [gravestone](Docs/EarlyDeath.png). Press Esc or Start for Options on the title. Use Tab, controller Y or More in the lower right for the full menu. Exit on the gravestone returns you to the character flow.
 * **Legacy Rankings** replaces player stars with the 36 Bronze, Steel, Gold and Platinum badges from the [2011 chart](https://www.realmeye.com/wiki/class-quests). Ranks use current character fame for everyone. Your rank stays in the upper left outside the Nexus too. A hollow chevron marks [Unranked](Docs/Unranked.png) when fame is zero or unavailable. Bronze 1 starts at one fame. Class quests, shop requirements and account balances are unchanged.
 * **Classic Chat** uses yellow system messages and a colon after player names with either interface.
@@ -206,7 +208,7 @@ Use images you have permission to reuse. The tool checks HTML, lazy and responsi
 
 Use Windows and Unity 5.4.1f1. The build scripts expect the editor under `C:\Program Files\Unity\Editor`. Xbox builds also require the matching Xbox 360 player module and a configured SDK. The source package omits the SDK, player binaries, imported art, editor caches, private guest state and unrelated starter assets.
 
-For optional Exalt artwork, place your PNG sheets in `Supplied\Exalt-Sprites` beside the supplied Flash file. Keep the sheet names. For the custom player animations, save the supplied 270 × 216 class chart as `Supplied\Exalt-Classes.png`. Place the separate 190 × 190 Knight portrait at `Supplied\Exalt-Knight.png` to use the solid dark shield. The importer uses the first 13 right-facing portraits, with the separate Knight taking precedence, to build 182 poses with matching dye masks. The other four classes are outside the playable roster. Without the chart, it looks for whole player animation blocks in the sheets and keeps the original classes when none match. It also remaps grave tiers and places used frames in the Flash coordinate system. You can inspect the generated sheets and `frames.csv` in `Logs\ExaltAligned`. Only changed pixels enter `SuppliedExalt.bytes`. After changing just the sprite files, run `.\Tools\ImportArt.ps1 -SpritesOnly` and rebuild the player. If there are no matches, the switch shows N/A.
+The art importer currently builds the classic atlas only. The experimental Exalt importer remains in the source tree for future artwork.
 
 From the workspace root, use PowerShell. For original sprites, place your own supplied game file at `Supplied\openrotmg.swf` before importing. Put the Build 100 movie at `Supplied\original-client.swf` beside it to include the selector and legacy effects. `Tools\ImportArt.ps1` runs `Tools\LegacyData.py` when both movies are present. Without the older movie, builds fall back to the class grid and standard effects. The import step needs FFDec in its default Windows installation folder, a JDK with javac and java on PATH, Python 3 and .NET Framework. The importer reads graphics, fonts, XML, sound references, map data and OBJ meshes without running Flash. It also copies the locally supplied file `Supplied\Realm of the Mad God Main Theme.mp3` into Unity Resources if present. The effects importer reads the game directories in `Supplied\Open-RotMG-Server-main\data\sfx` and optional overrides in `Supplied\sfx`. It skips the music folder. Audio event names refer to clips under `Assets/Tide/Resources/SuppliedSfx` in the Unity project. For example, the Energy Staff uses `magicShoot` for firing. The source ZIP excludes supplied graphics and audio. A build without the supplied assets uses fallback icons and lettering.
 

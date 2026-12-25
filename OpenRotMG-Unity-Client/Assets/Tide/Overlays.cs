@@ -235,26 +235,30 @@ namespace Tide {
             Actor target;
             if(!opt.Values[15]&&w.Actors.TryGetValue(w.Quest,out target)&&target!=player) Quest(target,pad);
         }
+        string NextLine(string text,ref int start,bool bold,float limit) {
+            int end=start,space=-1;
+            float used=0;
+            while(end<text.Length&&text[end]!='\n') {
+                char ch=text[end];
+                if(ch==' ') space=end;
+                float advance=c.Advance(ch,14,bold);
+                if(used+advance>limit && end>start) break;
+                used+=advance;end++;
+            }
+            if(end<text.Length&&text[end]!='\n'&&space>start) end=space;
+            string part=text.Substring(start,end-start).TrimEnd();
+            start=end;
+            if(start<text.Length&&text[start]=='\n') start++;
+            while(start<text.Length&&text[start]==' ') start++;
+            return part;
+        }
         int WrapText(string text,bool bold,out float width,float limit) {
             int lines=0,start=0;
             width=0;
             while(start<text.Length&&lines<parts.Length) {
-                int end=start,space=-1;
-                float used=0;
-                while(end<text.Length&&text[end]!='\n') {
-                    char ch=text[end];
-                    if(ch==' ') space=end;
-                    float advance=c.Advance(ch,14,bold);
-                    if(used+advance>limit && end>start) break;
-                    used+=advance;end++;
-                }
-                if(end<text.Length&&text[end]!='\n'&&space>start) end=space;
-                string part=text.Substring(start,end-start).TrimEnd();
+                string part=NextLine(text,ref start,bold,limit);
                 parts[lines++]=part;
                 width=Mathf.Max(width,c.Measure(part,14,bold));
-                start=end;
-                if(start<text.Length&&text[start]=='\n') start++;
-                while(start<text.Length&&text[start]==' ') start++;
             }
             return lines;
         }
@@ -329,30 +333,47 @@ namespace Tide {
             }
             return null;
         }
+        void LayoutChat(ChatLine m,bool classic) {
+            int key=(classic?1:0)|(c.Legacy?2:0);
+            if(m.Rows!=null&&m.LayoutKey==key)return;
+            m.LayoutKey=key;
+            bool npc=m.Name.StartsWith("#"),sys=m.Name==""||m.Name.StartsWith("*")||m.Name.StartsWith("@");
+            m.Prefix=sys?"":classic&&!npc?m.Name+": ":"<"+(npc?m.Name.Substring(1):m.Name)+"> ";
+            m.Offset=Mathf.Min(175,c.Measure(m.Prefix,14));
+            var lines=new System.Collections.Generic.List<string>();
+            int cursor=0;
+            do {
+                lines.Add(NextLine(m.Body,ref cursor,true,lines.Count==0?480-m.Offset:477));
+            } while(cursor<m.Body.Length);
+            m.Rows=lines.ToArray();
+        }
+        public void ScrollChat(World w,int delta,bool classic) {
+            int count=0;
+            foreach(ChatLine m in w.ChatLog) {LayoutChat(m,classic);count+=m.Rows.Length;}
+            w.Scroll=Mathf.Clamp(w.Scroll+delta,0,Mathf.Max(0,count-chatRects.Length));
+        }
         void Messages(World w,Controls pad,bool classic) {
-            int end=w.ChatLog.Count-w.Scroll;
+            int skip=w.Scroll;
             float start=(left-c.Origin)/.6f+5;
-            int row=0;
-            for(int i=end-1;i>=0&&row<7;i--) {
+            int row=0,baseY=c.Legacy?582:568,lineHeight=c.Legacy?16:20;
+            for(int i=w.ChatLog.Count-1;i>=0&&row<chatRects.Length;i--) {
                 ChatLine m=w.ChatLog[i];
+                LayoutChat(m,classic);
+                if(skip>=m.Rows.Length) {skip-=m.Rows.Length;continue;}
                 bool npc=m.Name.StartsWith("#"),sys=m.Name==""||m.Name.StartsWith("*")||m.Name.StartsWith("@");
                 bool tell=m.To!=""&&m.To!="*Guild*";
                 int color=m.To=="*Guild*"?0x66ff66:tell?0x66ffff:0xffffff;
                 if(sys) color=(classic||c.Legacy)&&m.Name!="*Error*"?0xffff00:m.Name=="*Error*"?0xff3333:m.Name=="@ANNOUNCEMENT"?0xffcc00:m.Name=="*Discord*"?0x9999ff:0x1438ff;
-                string prefix=sys?"":classic&&!npc?m.Name+": ":"<"+(npc?m.Name.Substring(1):m.Name)+"> ";
                 bool badge=c.FameRanks?m.Speaker!=null:m.Stars>=0;
                 float x=start+(badge&&!sys&&!npc?18:0);
-                float offset=Mathf.Min(175,c.Measure(prefix,14));
-                int cut=m.Body.Length;
-                if(c.Measure(m.Body,14)>480-offset) {
-                    cut=0;
-                    while(cut<m.Body.Length&&c.Measure(m.Body.Substring(0,cut+1),14)<480-offset) cut++;
-                    int space=m.Body.LastIndexOf(' ',Mathf.Max(0,cut-1));
-                    if(space>0) cut=space;
-                    c.Label(m.Body.Substring(cut).TrimStart(),start+18,(c.Legacy?582:568)-row*(c.Legacy?16:20),14,color,true,false,477);
+                float offset=m.Offset;
+                for(int j=m.Rows.Length-1-skip;j>0&&row<chatRects.Length;j--) {
+                    c.Label(m.Rows[j],start+18,baseY-row*lineHeight,14,color);
                     row++;
                 }
-                float y=(c.Legacy?582:568)-row*(c.Legacy?16:20);
+                skip=0;
+                if(row==chatRects.Length)break;
+                float y=baseY-row*lineHeight;
                 if(x>start) {
                     if(c.FameRanks) c.PlayerRank(m.Speaker,start,y);
                     else c.RankStar(m.Stars,start,y);
@@ -366,9 +387,9 @@ namespace Tide {
                         hover=!pad.Pad&&MapHover&&bounds.Contains(pad.Pointer);
                         if(hover) c.RectAt(x,y+15,bounds.width/.6f,1,0xffffff);
                     }
-                    c.Label(prefix,x,y,14,hover?0xffffff:npc?0xffa500:tell?0x66ffff:0x00ff00,true,false,175);
+                    c.Label(m.Prefix,x,y,14,hover?0xffffff:npc?0xffa500:tell?0x66ffff:0x00ff00,true,false,175);
                 }
-                c.Label(cut==m.Body.Length?m.Body:m.Body.Substring(0,cut),x+offset,y,14,color,true,false,490-offset);
+                c.Label(m.Rows[0],x+offset,y,14,color);
                 row++;
             }
         }

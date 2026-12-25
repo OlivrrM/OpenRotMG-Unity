@@ -65,6 +65,30 @@ for name in maps:
             put('H',len(runs)*3)
             for run in runs:put('HB',run&65535,run>>16)
     print(name,w,h,len(spawns),out.tell())
+# The portable runtime has no server to apply equipment tiers or hit conditions.
+# Append only numeric fields used during simulation. The map index stays unchanged.
+effects={"Quiet":2,"Weak":3,"Slowed":4,"Sick":5,"Dazed":6,"Stunned":7,"Blind":8,
+         "Hallucinating":9,"Drunk":10,"Confused":11,"Paralyzed":14,"Bleeding":16,"Armor Broken":27}
+payload=[]
+for o in objects.values():
+    for shot in o.findall("Projectile"):
+        for effect in shot.findall("ConditionEffect"):
+            if effect.text in effects:
+                payload.append((code(o),int(shot.get("id",0)),effects[effect.text],float(effect.get("duration"))))
+put("H",len(payload))
+for record in payload:put("HBBf",*record)
+powers=[]
+for o in gear:
+    if o.findtext("SlotType") not in ("4","12","13","16","18","19","20","21","22","23"):continue
+    a=o.find("Activate")
+    if a is None:continue
+    powers.append((code(o),int(a.get("amount",a.get("totalDamage","0"))),float(a.get("radius","0")),
+                   float(a.get("duration",a.get("condDuration","0"))),int(a.get("maxTargets","0"))))
+put("H",len(powers))
+for record in powers:put("HHffB",*record)
+immune=[code(o) for o in objects.values() if o.find("StasisImmune") is not None]
+put("H",len(immune))
+for obj in immune:put("H",obj)
 dest=root/'OpenRotMG-Unity-Client/Assets/Tide/Resources/PortableWorld.bytes'
 dest.write_bytes(out.getvalue())
 print('Classes',len(heroes),'gear',len(gear))

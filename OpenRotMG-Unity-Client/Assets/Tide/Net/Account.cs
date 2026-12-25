@@ -30,6 +30,10 @@ namespace Tide.Net {
         public readonly List<string> Tags=new List<string>(),Icons=new List<string>();
         public readonly List<int> Dates=new List<int>();
         public static readonly int[] Goals={20,150,400,800,2000};
+        public static int NextFameGoal(int fame) {
+            foreach(int goal in Goals) if(fame<goal) return goal;
+            return -1; // All class quests complete, as reported by the server.
+        }
         public readonly List<string> News=new List<string>();
         static int Value(XmlNode root,string field) {
             XmlNode item=root.SelectSingleNode(field); int result;

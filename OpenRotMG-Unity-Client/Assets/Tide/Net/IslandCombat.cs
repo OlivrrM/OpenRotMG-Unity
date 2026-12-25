@@ -3,9 +3,7 @@ using System;
 namespace Tide.Net {
     public sealed partial class Island {
         public override bool Shoot(float angle) {
-#if !UNITY_XBOX360
-            if(Story!=null&&hero.Condition(7))return false;
-#endif
+            if(hero.Condition(7)||hero.Condition(21))return false;
             int item=hero.Stat[8];
             if(fireDelay>0||Ended||item<0) return false;
             Kind k=types.Get(item);
@@ -24,6 +22,8 @@ namespace Tide.Net {
             if(Story!=null&&(index==1&&hero.Condition(2)||CustomUse(index,item,x,y)))return;
 #endif
             if(index==1 && item>=0) {
+                if(hero.Condition(2)||hero.Condition(21))return;
+                if(Portable&&(x<0||y<0||x>=Width||y>=Height)) {Cue(-1,9);return;}
                 Kind k=types.Get(item);
                 if(cooldown>0) return;
                 if(hero.Mana<k.Cost) { Cue(-1,5); return; }
@@ -32,26 +32,38 @@ namespace Tide.Net {
                 for(int i=0;i<20;i++) Launch(Self,bullet++,x,y,Tau*i/20,types.Shot(item,0),false,true,item);
                 hero.Aim((float)Math.Atan2(y-hero.Y,x-hero.X));
 
-            } else if(item==0xa22 || item==0xa23) {
-                int i=item==0xa22?1:4;
-                int gain=Math.Min(100,hero.Stat[i-1]-hero.Stat[i]);
-                if(gain<=0) return;
-                Cue(-1,8);
-                hero.Stat[i]+=gain; hero.Stat[8+index]=-1; Dirty=true;
-                Label(hero,"+"+gain,i==1?0x6aff66:0x77bbff);
-            }
+            } else Drink(hero,index);
+        }
+        public void Drink(Actor owner,int index) {
+            if(Ended||!Fits(owner,index,-1))return;
+            int item=owner.Stat[8+index];
+            if(item!=0xa22&&item!=0xa23)return;
+            int i=item==0xa22?1:4;
+            int gain=Math.Min(100,hero.Stat[i-1]-hero.Stat[i]);
+            if(gain<=0||i==1&&hero.Condition(5)||i==4&&hero.Condition(2))return;
+            Cue(-1,8);
+            hero.Stat[i]+=gain;owner.Stat[8+index]=-1;Dirty=true;
+            Label(hero,"+"+gain,i==1?0x6aff66:0x77bbff);
+            if(owner!=hero)RemoveEmptyBag(owner);
         }
         void Kill(Actor a) {
             bool king=a.Type==King,admiral=a.Type==Admiral;
             int gain=king?240:admiral?65:a.Type==0x60a?22:10;
             if(Portable) gain=a.Kind.Solid?0:Math.Min(2000,Math.Max(5,a.Kind.Hp/10));
-            Score+=gain; Kills++; Dirty=true;
-            int[] s=hero.Stat; s[6]+=gain;
-            if(s[7]<20 && s[6]>=s[5]) {
-                s[6]-=s[5]; s[7]++; Stats();
-                hero.Life=s[0]; hero.Mana=s[3];
-                LevelUp(hero);
-            } else Label(hero,"+"+gain+" XP",0x8bf451);
+            if(gain>0) {
+                Score=(int)Math.Min(int.MaxValue,(long)Score+gain);if(Kills<int.MaxValue)Kills++; Dirty=true;
+                int[] s=hero.Stat;
+                if(s[7]<20)s[6]=(int)Math.Min(int.MaxValue,(long)s[6]+gain);
+                int oldLevel=s[7];
+                while(s[7]<20&&s[5]>0&&s[6]>=s[5]) {
+                    s[6]-=s[5];s[7]++;Stats();
+                }
+                if(Portable&&s[7]==20)s[6]=0;
+                if(s[7]>oldLevel) {
+                    hero.Life=s[0];hero.Mana=s[3];
+                    LevelUp(hero);
+                } else Label(hero,"+"+gain+" XP",0x8bf451);
+            }
             Actors.Remove(a.Id);
             int x=(int)a.X,y=(int)a.Y;
 #if !UNITY_XBOX360
@@ -94,6 +106,15 @@ namespace Tide.Net {
             a.Moved(a.X==x?0:dx,a.Y==y?0:dy); a.TargetX=a.X; a.TargetY=a.Y;
         }
         void Enemy(Actor a,float dt) {
+            if(a.Condition(22))return;
+            if(Portable&&TutorialGun(a.Type)) {
+                if((a.Delay-=dt)<=0) {
+                    float direction=a.Type==0x802?Tau/4:a.Type==0x804?0:Tau/2;
+                    Launch(a.Id,bullet++,a.X,a.Y,direction,types.Shot(a.Type,0),true,false,a.Type);
+                    a.Delay=3;
+                }
+                return;
+            }
             if(Portable&&IsLairTrap(a.Type)) {
                 if(a.Distance2(hero.X,hero.Y)<=25&&!hero.Condition(13)) Detonate(a);
                 return;
@@ -104,11 +125,24 @@ namespace Tide.Net {
             if(Portable) {king=king||a.Type==0xd90||a.Type==0x1740;melee=types.Shot(a.Type,0).High<=0;}
             if(d>(king?10:8)) return;
             float angle=(float)Math.Atan2(hero.Y-a.Y,hero.X-a.X);
-            float speed=melee?(d>.85f?2.5f:0):d>4.5f?1.85f:d<2.5f?-.8f:0;
+            if(a.Condition(4))dt*=.5f;
+            // These unarmed actors only wander in the supplied behavior table.
+            if(Portable&&(a.Type>=0x68a&&a.Type<=0x68f||a.Type==0x6af||a.Type==0x6b2||a.Type==0x604)) {
+                float wander=a.Id*1.72f+elapsed*.83f;
+                Move(a,dt*.6f*(float)Math.Cos(wander),dt*.6f*(float)Math.Sin(wander));
+                return;
+            }
+            // Some pirate blades only travel 2.4 tiles. Keep their target within reach.
+            float range=4.5f;
+            if(Portable&&!melee) {
+                var shot=types.Shot(a.Type,0);
+                range=Math.Max(.85f,Math.Min(range,shot.Life*shot.Speed*.78f));
+            }
+            float speed=melee?(d>.85f?2.5f:0):d>range?1.85f:d<range*.55f?-.8f:0;
             float sway=(float)Math.Sin(elapsed*2+a.Id)*(king?1.5f:.6f);
             Move(a,dt*(float)(Math.Cos(angle)*speed-Math.Sin(angle)*sway),
                    dt*(float)(Math.Sin(angle)*speed+Math.Cos(angle)*sway));
-            if((a.Delay-=dt)>0||melee&&d>2) return;
+            if((a.Delay-=dt)>0||a.Condition(7)||melee&&d>2) return;
             if(Portable&&melee) {
                 if(d<1.2f) {
                     hero.Life=Math.Max(0,hero.Life-Math.Max(2,Math.Min(50,a.Kind.Hp/15)-hero.Stat[21]));
@@ -127,31 +161,42 @@ namespace Tide.Net {
             a.Delay=king?(a.Life<350?.63f:.94f):melee?.8f:a.Type==Admiral?1.33f:1.7f;
         }
         void Damage(Actor a,Bolt b) {
+            if(Portable&&(TutorialGun(a.Type)||a.Condition(22)))return;
             Motion p=b.Pattern;
             int baseDamage=random.Next(p.Low,Math.Max(p.Low,p.High)+1);
-            if(b.Local && (Portable||types.Get(b.Source).Slot==17))
-                baseDamage=(int)(baseDamage*(.5f+hero.Stat[20]/50f));
-            int damage=Math.Max((baseDamage+6)/7,baseDamage-a.Stat[21]);
+            // Scale weapon damage by attack. Ability shots use the item's listed damage.
+            if(b.Local && types.Get(b.Source).Slot==(Portable?(int)hero.Kind.Slots[0]:17))
+                baseDamage=(int)(baseDamage*(hero.Condition(3)?.5f:.5f+hero.Stat[20]/50f)*(hero.Condition(19)?1.5f:1));
+            bool piercing=(p.Flags&32)!=0||a.Condition(27);
+            int damage=piercing?baseDamage:Math.Max((baseDamage+6)/7,baseDamage-a.Stat[21]);
 #if !UNITY_XBOX360
             if(Story!=null&&a==hero)ApplyCustomHit(b);
 #endif
+            WorldPack.Effect effect;
+            if(Portable&&a.Life>damage&&pack.OnHit.TryGetValue(b.Source*256+b.Index,out effect))
+                Affect(a,effect.Id,effect.Seconds);
             a.Life=Math.Max(0,a.Life-damage); a.Flash=.11f; EnemyHit(a,b,a.Life==0);
-            Label(a,"-"+damage,0xff5555);
+            if(damage>0)Label(a,"-"+damage,piercing?0x9000ff:0xff5555);
             if(a==hero) { Hurt=.27f; if(hero.Life<=0) Ended=Dirty=true; }
             else if(a.Life==0) dead.Add(a.Id);
         }
         public override void Step(float dt,float dx,float dy) {
             if(Ended) return;
             Fade(dt); elapsed+=dt; fireDelay-=dt; cooldown-=dt;
-            health+=dt*(1+hero.Stat[26]*.12f); mana+=dt*(.5f+hero.Stat[27]*.06f);
+            if(conditions.Count>0)AdvanceConditions();
+            if(!hero.Condition(5))health+=dt*(1+hero.Stat[26]*.12f+(hero.Condition(18)?20:0));
+            if(!hero.Condition(2))mana+=dt*(.5f+hero.Stat[27]*.06f);
             hero.Life=Math.Min(hero.Stat[0],hero.Life+(int)health); health-=(int)health;
             hero.Mana=Math.Min(hero.Stat[3],hero.Mana+(int)mana); mana-=(int)mana;
             int tile=Ground((int)hero.X,(int)hero.Y);
-            float dist=dt*(4+5.6f*hero.Stat[22]/75)*(tile>=0?types.Speed[tile]:1);
-#if !UNITY_XBOX360
-            if(Story!=null)dist*=hero.Condition(14)?0:hero.Condition(4)?.45f:1;
-#endif
-            Move(hero,dx*dist,dy*dist);
+            float speed=hero.Condition(4)?4:(4+5.6f*hero.Stat[22]/75)*(hero.Condition(15)?1.5f:1);
+            if(!hero.Condition(14)&&!hero.Condition(21)) {
+                float dist=dt*speed*(tile>=0?types.Speed[tile]:1);
+                float pushX=Portable&&tile>=0?types.PushX[tile]*dt:0;
+                float pushY=Portable&&tile>=0?types.PushY[tile]*dt:0;
+                Move(hero,dx*dist+pushX,dy*dist+pushY);
+            }
+            if(Portable)tile=Ground((int)hero.X,(int)hero.Y);
             if(Survival) { Explore(); if(Ended) return; }
             if(Portable) {
                 if(berserk>0&&(berserk-=dt)<=0) hero.Stat[29]&=~(1<<19);
@@ -171,15 +216,23 @@ namespace Tide.Net {
                     if(hero.Distance2(b.X,b.Y)<.25f) { Damage(hero,b); Bolts.RemoveAt(i); }
                 } else if(Portable) {
                     foreach(Actor a in targets) {
-                        if(a.Life<1||a.Distance2(b.X,b.Y)>.25f) continue;
-                        Damage(a,b);Bolts.RemoveAt(i);break;
+                        if(a.Life<1||a.Condition(22)||a.Distance2(b.X,b.Y)>.25f) continue;
+                        if(b.Hits!=null&&b.Hits.Contains(a.Id))continue;
+                        Damage(a,b);
+                        if((b.Pattern.Flags&2)==0){Bolts.RemoveAt(i);break;}
+                        if(b.Hits==null)b.Hits=new System.Collections.Generic.List<int>();
+                        b.Hits.Add(a.Id);
                     }
                 } else foreach(Actor a in Actors.Values) {
                     if(!a.Kind.Enemy||a.Life<1||a.Distance2(b.X,b.Y)>.25f) continue;
                     Damage(a,b); Bolts.RemoveAt(i); break;
                 }
             }
-            foreach(int id in dead) Kill(Actors[id]);
+            // Abilities can queue a kill just before a block unload or room transition.
+            foreach(int id in dead) {
+                Actor victim;
+                if(Actors.TryGetValue(id,out victim)&&victim.Life<=0)Kill(victim);
+            }
             dead.Clear();
         }
     }

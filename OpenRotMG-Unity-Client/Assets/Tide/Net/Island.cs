@@ -43,9 +43,9 @@ namespace Tide.Net {
             if(fields.Length!=18 || fields[0]!="2") return false;
             int[] v=new int[18];
             for(int i=1;i<v.Length;i++) if(!Int32.TryParse(fields[i],NumberStyles.Integer,CultureInfo.InvariantCulture,out v[i])) return false;
-            if(v[3]<1||v[3]>20||v[4]<0||v[4]>1000000||v[1]<0||v[2]<0) return false;
+            if(v[3]<1||v[3]>20||v[4]<0||v[5]<0||v[1]<0||v[2]<0) return false;
             for(int i=6;i<18;i++) if(v[i]!=-1 && (v[i]==Compass||types.Get(v[i]).Slot==0)) return false;
-            Score=v[1]; Kills=v[2]; hero.Stat[7]=v[3]; hero.Stat[6]=v[4]; hero.Stat[57]=v[5]; Won=v[5]>0;
+            Score=v[1]; Kills=v[2]; hero.Stat[7]=v[3]; hero.Stat[6]=Portable&&v[3]==20?0:v[4]; hero.Stat[57]=v[5]; Won=v[5]>0;
             for(int i=6;i<18;i++) hero.Stat[i+2]=v[i];
             return true;
         }
@@ -66,7 +66,7 @@ namespace Tide.Net {
         Actor Add(int type,int x,int y,string name="") {
             var a=new Actor(counter++,type,types.Get(type));
             a.Place(x+.5f,y+.5f); a.Name=name;
-            a.Stat[0]=a.Life=a.Kind.Hp;
+            a.Stat[0]=a.Life=Portable&&TutorialGun(type)?200:a.Kind.Hp;
             a.Stat[21]=a.Kind.Defense;
             if(a.Kind.Solid) blocked.Add(Cell(x,y));
             if(a.Kind.Full) walls.Add(Cell(x,y));
@@ -139,12 +139,13 @@ namespace Tide.Net {
             Say("Pirate Cave  /  Defeat Dreadstump");
         }
         bool Free(float x,float y) {
+            if(x<0||y<0||x>=Width||y>=Height)return false;
             int tile=Ground((int)x,(int)y);
-            return tile>=0 && tile!=0xb1 && tile!=0xb2 && (Portable?tile!=255:Area!=Cave||tile!=0x72) &&
+            return tile>=0 && (Portable?tile!=255:tile!=0xb1&&tile!=0xb2&&(Area!=Cave||tile!=0x72)) &&
                  types.Speed[tile]>0 && !blocked.Contains(Cell((int)x,(int)y)) && ClearOfWalls(x,y);
         }
         public override void Enter() {
-            if(Survival) return;
+            if(Survival||Ended) return;
             var door=Near(true);
 #if !UNITY_XBOX360
             if(Story!=null) {StoryEnter(door);return;}
@@ -167,18 +168,43 @@ namespace Tide.Net {
             return item<0||a!=hero||s>=4||EquipmentSlot(types.Get(item))==s;
         }
         public override void Swap(Actor a,int from,Actor b,int to) {
-            if(!Fits(a,from,-1)||!Fits(b,to,-1)) return;
+            if(Ended||!Fits(a,from,-1)||!Fits(b,to,-1)) return;
             int x=a.Stat[8+from],y=b.Stat[8+to];
             if(!Fits(a,from,y)||!Fits(b,to,x)) { Say("This item does not fit"); return; }
             a.Stat[8+from]=y; b.Stat[8+to]=x;
             Cue(-1,7);
             Stats(); Dirty=true;
-            Actor bag=a!=hero?a:b!=hero?b:null;
+            RemoveEmptyBag(a!=hero?a:b!=hero?b:null);
+        }
+        public bool CanDrop {
+            get {
+#if !UNITY_XBOX360
+                if(Story!=null)return false;
+#endif
+                return Portable&&!Ended;
+            }
+        }
+        public void Drop(int index,int expected) {
+            if(!CanDrop||index<0||index>=12||expected<0||hero.Stat[8+index]!=expected)return;
+            Actor bag=Near(false);
+            int slot=8;
+            if(bag!=null&&bag!=chest&&loose.Contains(bag)) {
+                while(slot<16&&bag.Stat[slot]>=0)slot++;
+                if(slot==16) {Say("Move off the full bag to drop another item");return;}
+            } else {
+                bag=Leave(0x500,(int)hero.X,(int)hero.Y,"Loot bag");
+                bag.Place(hero.X,hero.Y);
+            }
+            bag.Stat[slot]=expected;hero.Stat[8+index]=-1;
+            Cue(-1,7);Stats();Dirty=true;
+        }
+        void RemoveEmptyBag(Actor bag) {
             if(bag==null||bag==chest) return;
             for(int i=8;i<16;i++) if(bag.Stat[i]>=0) return;
             int p;
             if(origins.TryGetValue(bag.Id,out p)) {cleared.Add(p);origins.Remove(bag.Id);}
             Actors.Remove(bag.Id);
+            loose.Remove(bag);
         }
     }
 }

@@ -89,18 +89,24 @@ namespace Tide {
                 tapOwner=null;
                 if(owner==world.Me) Quick(owner,index);
                 else if(remote!=null) remote.UseBag(owner,index);
+                else if(island!=null&&island.CanDrop)island.Drink(owner,index);
                 return;
             }
             dragOwner=owner;dragItem=item;drag=index;
+        }
+        bool CanDropItem { get {return remote!=null||island!=null&&island.CanDrop;} }
+        void DropItem(int index,int expected) {
+            if(remote!=null)remote.Drop(index,expected);
+            else if(island!=null)island.Drop(index,expected);
         }
         void Release(Actor owner,int index) {
             Actor from=dragOwner;
             int slotIndex=drag;
             drag=-1;dragOwner=null;
-            if(owner==null&&from==world.Me&&slotIndex>=0&&remote!=null&&!controls.OverPanel&&
+            if(owner==null&&from==world.Me&&slotIndex>=0&&CanDropItem&&!controls.OverPanel&&
                 controls.Pointer.x>=(options.Values[1]?0:80)&&controls.Pointer.x<(options.Values[1]?520:440)&&
                 controls.Pointer.y>=0&&controls.Pointer.y<360) {
-                tapOwner=null;remote.Drop(slotIndex,dragItem);return;
+                tapOwner=null;DropItem(slotIndex,dragItem);return;
             }
             if(from==null||slotIndex<0||from!=world.Me&&from!=world.Near(false)||
                 from.Stat[8+slotIndex]!=dragItem||owner==null||index<0) {
@@ -156,7 +162,7 @@ namespace Tide {
                     }
                 }
             }
-            if(here>=4&&remote!=null&&world.Me.Stat[8+here]>=0&&Input.GetKeyDown(KeyCode.Delete)) {
+            if(here>=4&&CanDropItem&&world.Me.Stat[8+here]>=0&&Input.GetKeyDown(KeyCode.Delete)) {
                 dropItem=world.Me.Stat[8+here];dropSlot=here; Go(Page.Drop);return;
             }
             if(here>=0&&Input.GetMouseButtonDown(1)) Tap(world.Me,here,1);
@@ -232,7 +238,7 @@ namespace Tide {
             if(!Ready) return;
             if(Back&&slot>=0&&controls.Pad) { slot=-1;holder=null;return; }
             if(Back||controls.Bag) { Go(Page.Playing); return; }
-            if(remote!=null && slot<0 && current==world.Me && s>=4 && id>=0) {
+            if(CanDropItem && slot<0 && current==world.Me && s>=4 && id>=0) {
                 if(Input.GetKeyDown(KeyCode.Delete)||Input.GetKeyDown(KeyCode.JoystickButton5)) {
                     dropItem=id; dropSlot=s; Go(Page.Drop); return;
                 }
