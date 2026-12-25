@@ -170,9 +170,6 @@ namespace Tide {
                 }
                 if(a==player||!a.Kind.Player||a.Name.Length==0) continue;
                 Vector2 p=Project(a.X,a.Y);
-                if(c.Legacy) {
-                    c.Label(a.Name,(p.x-c.Origin)/.6f,p.y/.6f+1,14,0xffffff,true,true,120);continue;
-                }
                 float width=Mathf.Min(120,c.Measure(a.Name,16)),x=(p.x-c.Origin)/.6f-(width+20)/2,y=p.y/.6f+5;
                 c.RankStar(a.Stat[30],x,y);
                 c.Label(a.Name,x+20,y,16,NameColor(a),true,false,120);
@@ -286,7 +283,7 @@ namespace Tide {
                 int color=m.To=="*Guild*"?0x66ff66:tell?0x66ffff:0xffffff;
                 if(sys) color=c.Legacy&&m.Name!="*Error*"?0xffff00:m.Name=="*Error*"?0xff3333:m.Name=="@ANNOUNCEMENT"?0xffcc00:m.Name=="*Discord*"?0x9999ff:0x1438ff;
                 string prefix=sys?"":"<"+(npc?m.Name.Substring(1):m.Name)+"> ";
-                float x=start+(!c.Legacy&&m.Stars>=0&&!sys&&!npc?18:0);
+                float x=start+(m.Stars>=0&&!sys&&!npc?18:0);
                 float offset=Mathf.Min(175,c.Measure(prefix,14));
                 int cut=m.Body.Length;
                 if(c.Measure(m.Body,14)>480-offset) {

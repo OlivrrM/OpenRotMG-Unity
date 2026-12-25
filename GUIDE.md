@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the preview](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.4.4-preview)
+[Download the preview](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.4.5-preview)
 
 ## Start playing
 
@@ -88,9 +88,9 @@ Damage Flash defaults to on. Other QoL options default to off. Saved preferences
 
 In **Options → Graphics**, enable Enhanced Graphics for sharp water reflections, gentle ripples and short, color-matched projectile trails. Water stays along the original shoreline. Ambient occlusion adds contact shading around solid objects and along the foot of block walls. Sprite shadows soften as they turn edge-on. The original player skin palette gets a gentler response than metal and cloth.
 
-Enhanced Graphics includes color grading on supported GPUs. The lightweight renderer skips this pass. Projectiles have their own lighting. The glow follows the length and angle of the visible sprite.
+Enhanced Graphics includes color grading on supported GPUs. The lightweight renderer skips this pass. **Projectile Glow** appears when Enhanced Graphics is active. It starts on and remembers your choice. Physical shots use 20% of the magic glow. Weapons determine player shot lighting, and each enemy attack has its own setting. Turning glow off keeps short motion trails.
 
-**Options → Graphics → Legacy UI** switches to bitmap lettering, compact bars, an inset inventory and yellow system messages. It works independently of Enhanced Graphics. The supplied client has Myriad Pro, so the pixel alphabet is a recreation. The early sprite sheet supplies directional art for Rogue, Archer, Wizard, Priest, Warrior, Knight and Paladin. Other classes and custom outfits use their regular sprites. The minimap zoom controls appear on hover or touch.
+**Options → Graphics → Legacy UI** switches to bitmap lettering, compact bars, an inset inventory and yellow system messages. It works independently of Enhanced Graphics. The supplied client has Myriad Pro, so the pixel alphabet is a recreation. The early sprite sheet supplies portraits for Rogue, Archer, Wizard, Priest, Warrior, Knight and Paladin. Other classes and custom outfits use their regular sprites. All characters keep their full movement and attack animations in the world. The Nexus shows your star rank, gold and fame in both interfaces. The minimap zoom controls appear on hover or touch.
 
 During Confused, a purple notice above your character stays visible while movement directions are scrambled.
 

@@ -104,7 +104,8 @@ namespace Tide {
                 c.Soft(p.x,p.y-.7f,1.34f*span,.62f*span,146);
                 c.Soft(p.x,p.y-.36f*span,1.32f*span,1.38f*span,57);
             }
-            if(enhanced) ShotLight(w,true);
+            bool glow=enhanced&&opt.Enabled(Options.ProjectileGlow);
+            if(glow) ShotLight(w,true,true);
             foreach(Actor gate in visible) if(gate.Type==0x712&&gate.Name.Length!=0) {
                 Vector2 p=Project(gate.X,gate.Y);
                 c.Label(gate.Name,(p.x-c.Origin)/.6f,(p.y+3)/.6f,16,0xffffff,true,true,210);
@@ -123,7 +124,7 @@ namespace Tide {
                 if(!LiquidProbe)
 #endif
                     Spray();
-                ShotLight(w,false);
+                ShotLight(w,false,glow);
             }
             foreach(Bolt bolt in w.Bolts) {
                 Vector2 p=Project(bolt.X,bolt.Y);
@@ -149,7 +150,7 @@ namespace Tide {
                 c.Label(label.Text,(p.x-c.Origin)/.6f,y-14,24,label.Color,true,true,360);
             }
             Details(w,pad,opt);
-            if(w.Map=="Nexus"&&!c.Legacy) {
+            if(w.Map=="Nexus") {
                 float rx=(right-c.Origin)/.6f-24,lx=(left-c.Origin)/.6f+6;
                 c.Bevel(lx,6,38,25,0,6,114);
                 c.Label(player.Stat[30].ToString(),lx+10,9,16,Gray,true,true,18);
@@ -210,7 +211,7 @@ namespace Tide {
         float ShotAngle(Bolt b,Definition art) {
             return b.Angle+rotation+art.Correction*.7853982f+(art.Rotation==0?0:Time.time*1000/art.Rotation);
         }
-        void ShotLight(World w,bool ground) {
+        void ShotLight(World w,bool ground,bool glow) {
             int limit=Mathf.Min(192,Mathf.Max(0,(8800-c.QuadCount-w.Bolts.Count)/7));
             if(limit==0) return;
             float density=Mathf.Clamp(45f/Mathf.Max(1,w.Bolts.Count),.34f,1);
@@ -218,13 +219,16 @@ namespace Tide {
                 Vector2 tip=Project(b.X,b.Y);
                 if(tip.x<left-22||tip.x>right+22||tip.y< -22||tip.y>382) continue;
                 Definition art=c.Catalog.Projectile(b.Source,b.Index);
-                int ink=art==null?(b.Hostile?C.Coral:C.Gold):art.ShotColor;
+                float emission=RealmArt.Emission(types.Get(b.Source).Slot,art);
+                if(emission<=0) continue;
+                int ink=art.ShotColor;
                 int high=Mathf.Max(ink>>16,Mathf.Max((ink>>8)&255,ink&255));
-                float intensity=Mathf.Clamp01(high/230f)*density*(b.Hostile?.79f:b.Local?1:.64f);
-                float scale=size*Mathf.Clamp(art==null?.62f:art.Size*.01f,.38f,1.35f);
+                float brightness=Mathf.Clamp01(high/230f)*density*(b.Hostile?.79f:b.Local?1:.64f);
+                float intensity=brightness*emission;
+                float scale=size*Mathf.Clamp(art.Size*.01f,.38f,1.35f);
                 float shape=0,axis=0;
                 Vector2 center=tip;
-                if(art!=null&&art.Tiles.Length>0) {
+                if(glow&&art.Tiles.Length>0) {
                     RealmArt.Footprint light=c.Catalog.LightShape(art.Select(b.Number,0,Time.time));
                     float angle=ShotAngle(b,art),co=Mathf.Cos(angle),si=Mathf.Sin(angle);
                     center+=new Vector2(co*light.X-si*light.Y,si*light.X+co*light.Y)*scale;
@@ -234,7 +238,7 @@ namespace Tide {
                     c.Soft(center.x,center.y+scale*.12f,scale*(1.9f+.18f*shape),scale*(1.23f-.24f*shape),
                         (int)(53*intensity),ink,shape>.35f?axis:0);
                 } else {
-                    c.Soft(center.x,center.y,scale*(1.1f+.48f*shape),scale*(1.1f-.41f*shape),
+                    if(glow) c.Soft(center.x,center.y,scale*(1.1f+.48f*shape),scale*(1.1f-.41f*shape),
                         (int)(76*intensity),ink,shape>0?axis:0);
                     float duration=Mathf.Min(b.Age,Mathf.Min(.086f,.9f/Mathf.Max(1,b.Pattern.Speed)));
                     Vector2 last=tip;
@@ -245,8 +249,9 @@ namespace Tide {
                         if((next-tip).sqrMagnitude>size*size) break;
                         if((next-last).sqrMagnitude<.25f) continue;
                         float width=Mathf.Max(1,scale*(.22f-.052f*j));
-                        c.Stroke(last,next,width,ink,(int)(intensity*(105-27*j)));
-                        if(j==2&&intensity>.45f) {
+                        // Retain the short motion cue even when the halo is disabled.
+                        c.Stroke(last,next,width,ink,(int)(brightness*(.5f+.5f*emission)*(105-27*j)));
+                        if(glow&&j==2&&intensity>.45f) {
                             float tail=Mathf.Max(1,scale*.07f);
                             c.BoxAt(next.x-tail*.5f,next.y-tail*.5f,tail,tail,ink,(int)(intensity*159));
                         }
@@ -306,25 +311,10 @@ namespace Tide {
             a.Orient(fx,fy);
             bool flip;
             Frame f=tile.Animate(a.Facing,a.FacesLeft,a.StepFrame,out flip);
-            bool vintage=false;
-            if(c.Legacy&&a.Kind.Player&&a.Stat[32]==0&&a.Stat[33]==0&&
-                (a!=player||previewClothing==0&&previewTrim==0)) {
-                Frame old=c.Catalog.VintageHero(a.Type,a.Facing,a.FacesLeft,new Frame());
-                if(old.W!=0) { f=old;flip=false;vintage=true; }
-            }
             if(a.Kind.Enemy||a.Kind.Player) a.Palette=c.Catalog.Colors(f,d);
             float sw=f.W*scale,sh=f.H*scale,sx=p.x-sw*.5f;
             if(f.W>tile.W) sx+=(flip?-1:1)*sw*.25f;
             float foot=p.y;
-            // Older heroes have four views and no extra walk or attack columns.
-            // Keep the feet grounded between steps and lean into the release.
-            if(vintage) {
-                if(a.Walk>0) foot-=scale*.42f*Mathf.Abs(Mathf.Sin(a.Stride*Mathf.PI*2));
-                if(a.Attack>0&&a.AttackPeriod>0) {
-                    float lean=scale*.52f*Mathf.Sin(a.Attack/a.AttackPeriod*Mathf.PI);
-                    sx+=lean*fx;foot+=lean*fy;
-                }
-            }
             int ground=w.Ground((int)a.X,(int)a.Y);
             if(!projecting && a.Kind.Player && f.H>2 && Submerged(ground)) {
                 // Atlas Y starts at the bottom of the sprite.

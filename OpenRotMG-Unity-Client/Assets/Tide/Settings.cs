@@ -12,9 +12,9 @@ namespace Tide {
 #endif
             new int[]{20,-10,28,29,30,31,32,-15},
 #if (UNITY_XBOX360 || UNITY_ANDROID) && !UNITY_EDITOR
-            new int[]{-1,-14,-16,-26},
+            new int[]{-1,-14,-16,-26,-1-Options.ProjectileGlow},
 #else
-            new int[]{-98,-1,-14,-16,-26},
+            new int[]{-98,-1,-14,-16,-26,-1-Options.ProjectileGlow},
 #endif
             new int[]{-12,-8,-11},
 #if UNITY_ANDROID && !UNITY_EDITOR
@@ -35,6 +35,8 @@ namespace Tide {
             new string[]{"Wear or use","Double-tap an item","Swap","Drag to another slot","Take loot","Double-tap a bag item","Health potion","Tap Potion","Interact","Tap Use","Return to Nexus","Tap Nexus","Teleport","Tap Map or a minimap marker"}
         };
         int optionsTab,editing=-1;
+        // Remove the final row from both rendering and controller navigation.
+        int GraphicsCount() { return rows[3].Length-(options.Enabled(0)&&!c.Compact?0:1); }
         internal static string KeyName(KeyCode key) {
             if(key==KeyCode.None) return "Not Set";
             string name=key.ToString();
@@ -69,6 +71,7 @@ namespace Tide {
                 if(n==optionsTab) c.RectAt(x-56,99,112,2,0xffffff);
             }
             int[] entries=controls.Pad&&optionsTab<3?padRows[optionsTab]:rows[optionsTab];int count=entries.Length;
+            if(optionsTab==3) count=GraphicsCount();
             bool mobile=TouchDeck.Mobile&&!controls.Pad;
             if(mobile&&optionsTab<2) {
                 string[] hints=touchHelp[optionsTab];count=0;

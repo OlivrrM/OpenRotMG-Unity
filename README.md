@@ -2,7 +2,7 @@
 
 Play [OpenRotMG](https://openrotmg.org/) with friends on the original servers or explore offline. Keep the classic pixel art or turn on enhanced lighting.
 
-**Download the preview** &nbsp; [Windows](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.4-preview/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.4-preview/OpenRotMG-Unity.apk) · [Xbox 360 development kit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.4-preview/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
+**Download the preview** &nbsp; [Windows](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.5-preview/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.5-preview/OpenRotMG-Unity.apk) · [Xbox 360 development kit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.4.5-preview/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
 
 <table>
 <tr>
@@ -18,8 +18,8 @@ Play [OpenRotMG](https://openrotmg.org/) with friends on the original servers or
 <td width="50%" valign="top"><img src="Docs/Quality.png" alt="Optional item tiers, mana bar and bag previews in settings"><br><b>Customize your HUD</b><br>Switch on item tiers, loot previews and a mana bar in Options → QoL.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="Docs/Legacy.png" alt="Pixel lettering, directional heroes and the early character panel"><br><b>Legacy UI</b><br>Choose the pixel font, compact bars and early hero sprites in Graphics.</td>
-<td width="50%" valign="top"><img src="Docs/Shots.png" alt="Arrows and magic lighting the shore"><br><b>Projectile lighting</b><br>Arrows cast a narrow glow that turns with them.</td>
+<td width="50%" valign="top"><img src="Docs/Legacy.png" alt="Pixel lettering, rank stars, gold and fame in the Nexus"><br><b>Legacy UI</b><br>Get pixel lettering and vintage portraits with full character animations.</td>
+<td width="50%" valign="top"><img src="Docs/Shots.png" alt="Physical and magical projectiles above the shore"><br><b>Projectile lighting</b><br>Spells shine brighter than physical shots. Switch off the glow in Graphics.</td>
 </tr>
 </table>
 

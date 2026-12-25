@@ -82,6 +82,7 @@ namespace Tide {
         }
     }
     public sealed class Definition {
+        public float ProjectileEmission;
         public string Name,Action,Sound,WeaponSound,HitSound,DeathSound;
         public int SoundIndex,BloodColor;
         public float BloodProbability;
@@ -161,6 +162,42 @@ namespace Tide {
         }
         public Definition Projectile(int source,int index) {
             int n; return shots.TryGetValue(source*256+index,out n)&&n>=0?Find(n):null;
+        }
+        const float Physical=.20f;
+        // Dagger of Sinister Deeds and Wand of Death both use Green Magic.
+        // Resolve equipment first. Enemy volleys use the specific attack index
+        // returned by Projectile(), since a single enemy can fire blades and spells.
+        public static float Emission(int slot,Definition projectile) {
+            if(projectile==null||projectile.ProjectileEmission==0) return 0;
+            switch(slot) {
+                case 1: case 2: case 3: case 5: case 15: // swords, daggers, bows, shields, quivers
+                    return Physical;
+                case 8: case 11: case 17: // wands, spells, staves
+                    return 1;
+                default: return projectile.ProjectileEmission;
+            }
+        }
+        // Projectile object IDs from the supplied catalog. Resolve once at import,
+        // independent of the projectile's palette or the current language.
+        static float AttackEmission(int id) {
+            if(id==0x96) return 0; // Invisible
+            if((id>=0x02&&id<=0x05) || (id>=0x0e&&id<=0x13) || // magic and elemental bolts
+               (id>=0x15&&id<=0x1a) || (id>=0x1c&&id<=0x29) || // stars and magic missiles
+               (id>=0x44&&id<=0x4b) || (id>=0x52&&id<=0x59) || // spinners, beams, fire and ice
+               (id>=0x61&&id<=0x65) || (id>=0x6d&&id<=0x75) || // Oryx blasts and spirals
+               (id>=0x9b&&id<=0xa0) || (id>=0xb2&&id<=0xba) || // masks, specters and stars
+               (id>=0xbe&&id<=0xc9) || (id>=0xd2&&id<=0xd6) || // planets, orbs, waves and lasers
+               (id>=0xf0&&id<=0xfa)) return 1; // sonic and energy attacks
+            switch(id) {
+                case 0x2f: case 0x34: case 0x35: case 0x36: case 0x38: case 0x3c:
+                case 0x3f: case 0x40: case 0x4e: case 0x5d: case 0x5e: case 0x5f:
+                case 0x7a: case 0x85: case 0x86: case 0x88: case 0x89: case 0x8e:
+                case 0x8f: case 0x93: case 0x97: case 0x98: case 0x99: case 0xa2:
+                case 0xa6: case 0xac: case 0xad: case 0xd9: case 0xda: case 0xdb:
+                case 0xde: case 0xe1: case 0xe4: case 0xe7: case 0xe8: case 0xe9:
+                case 0xea: case 0xed: return 1;
+                default: return Physical;
+            }
         }
         // Keep repeated colors. The original effect samples opaque pixels with replacement.
         readonly Dictionary<long,int[]> pixels=new Dictionary<long,int[]>();
@@ -247,7 +284,7 @@ namespace Tide {
                 int records=r.ReadInt32();
                 for(int i=0;i<records;i++) {
                     int type=r.ReadInt32();
-                    var d=new Definition();
+                    var d=new Definition { ProjectileEmission=AttackEmission(type) };
                     definitions.Add(type,d);
                     d.Name=r.ReadString();
                     d.Tiles=new Frame[r.ReadInt32()];

@@ -217,7 +217,7 @@ namespace Tide {
 
     public sealed class Options {
         public readonly string[] Names={"Enhanced Graphics","Wide View","","Health Bars","Large Reticle","Stick Fires","Swap Sticks","Play Sound Effects","Allow Camera Rotation","Show Chat","Play Weapon Sounds","Play Music","","Draw Shadows","Text Bubbles","Show Quest Portraits",
-            "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts","","","","Legacy UI"};
+            "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts","","","","Legacy UI","Projectile Glow"};
         public readonly string[] Help={
             "Lighting, reflections, shadows and color grading",
             "See more of the surrounding terrain",
@@ -234,11 +234,13 @@ namespace Tide {
             "Mark equipment icons with their tier or UT", "Show mana beneath your character",
             "Preview known contents of nearby loot bags","Flash red briefly when you take damage",
             "Strengthen the controller guide or show it with a mouse","Show health and mana potions remaining in your backpack",
-            "","","","Pixel lettering, vintage class sprites and the early inventory panel"
+            "","","","Pixel lettering, vintage portraits and the early inventory panel",
+            "Light around shots and on the ground. Physical attacks give off a faint glow."
         };
         // Keep the retired graphics bits reserved for existing profiles.
-        public const int Legacy=25,Count=26;
-        public bool Enabled(int i) { return Values[i]^(i>=7&&i<=15||i==19); }
+        public const int Legacy=25,ProjectileGlow=26,Count=27;
+        // Default-on options store the opt-out bit, including on pre-existing profiles.
+        public bool Enabled(int i) { return Values[i]^(i>=7&&i<=15||i==19||i==ProjectileGlow); }
         public readonly bool[] Values=new bool[Count];
         public int ZoomSteps;
         public float Scale { get { return Mathf.Clamp((Values[1]?20:30)+5*ZoomSteps,20,50); } }

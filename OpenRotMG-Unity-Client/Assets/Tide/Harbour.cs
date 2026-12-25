@@ -661,6 +661,24 @@ namespace Tide {
             Title();
             Debug.Log("TIDE review complete"); Application.Quit();
         }
+        float EmissionFor(int source,int index=0) {
+            return RealmArt.Emission(types.Get(source).Slot,c.Catalog.Projectile(source,index));
+        }
+        Color32[] ReviewPose() {
+            // Sample only the player, independently of the HUD, at the review resolution.
+            Texture2D t=new Texture2D(108,68,TextureFormat.RGB24,false);
+            t.ReadPixels(new Rect(466,Screen.height-2*controls.CenterY-4,108,68),0,0,false);
+            t.Apply();
+            Color32[] pixels=t.GetPixels32(); Destroy(t);
+            return pixels;
+        }
+        static int PoseDifference(Color32[] a,Color32[] b) {
+            int n=0;
+            for(int j=0;j<a.Length;j++) {
+                if(Math.Abs(a[j].r-b[j].r)>1||Math.Abs(a[j].g-b[j].g)>1||Math.Abs(a[j].b-b[j].b)>1) n++;
+            }
+            return n;
+        }
         IEnumerator ReviewLighting() {
             island.Me.Place(44.5f,44.5f);
             island.Map="Vault";
@@ -681,12 +699,22 @@ namespace Tide {
             island.Notice=0;options.Values[9]=true;
             freezeScene=true;Time.timeScale=0;
             for(int j=0;j<6;j++) {
-                int item=j<2?0xa1c:j<4?0xa97:0xb08;
+                int item=j<2?0xa1c:j<4?0xa97:0xa04;
                 var motion=types.Shot(item,0);
                 island.Launch(1,j,44.5f,44.5f,-2.51f+j*.48f,motion,false,true,item);
                 island.Bolts[j].Advance((1.62f+.55f*(j%2))/Mathf.Max(1,motion.Speed));
             }
             yield return null;yield return new WaitForEndOfFrame();Capture("Shots");
+            if(!options.Enabled(Options.ProjectileGlow)||GraphicsCount()!=rows[3].Length)
+                throw new InvalidOperationException("Default projectile glow");
+            if(EmissionFor(0xa00)!=.2f||EmissionFor(0xa08)!=.2f||EmissionFor(0xb00)!=.2f||
+                EmissionFor(0xa07)!=1||EmissionFor(0xa97)!=1||EmissionFor(0xa2e)!=1||
+                EmissionFor(0xa1c)!=.2f||EmissionFor(0xa04)!=1||EmissionFor(0xdf0)!=0||
+                EmissionFor(0x932,0)!=1||EmissionFor(0x932,2)!=.2f||EmissionFor(0x932,4)!=1)
+                throw new InvalidOperationException("Projectile light by weapon and enemy attack");
+            options.Values[Options.ProjectileGlow]=true;
+            yield return null;yield return new WaitForEndOfFrame();Capture("NoGlow");
+            options.Values[Options.ProjectileGlow]=false;
             if(post.Available&&!post.enabled) throw new InvalidOperationException("Missing color grading");
             Definition arrow=c.Catalog.Projectile(0xa1c,0);
             if(arrow==null||arrow.Tiles.Length==0||c.Catalog.LightShape(arrow.Tiles[0]).Stretch<=0)
@@ -696,15 +724,23 @@ namespace Tide {
             options.Values[Options.Legacy]=true;
             if(options.Names.Length!=Options.Count||options.Help.Length!=Options.Count)
                 throw new InvalidOperationException("Incomplete settings");
-            var migration=new Profile { Flags=(1<<22)|(1<<23)|(1<<24) };
+            var migration=new Profile { Flags=(1<<22)|(1<<23)|(1<<24), Temporary=true };
             var oldOptions=new Options(migration);
             if(oldOptions.Values[Options.Legacy]||oldOptions.Values[0]) throw new InvalidOperationException("Retired graphics preferences");
+            if(!oldOptions.Enabled(Options.ProjectileGlow)||GraphicsCount()!=rows[3].Length-1)
+                throw new InvalidOperationException("Glow preference migration or visibility");
+            oldOptions.Toggle(Options.ProjectileGlow);
+            oldOptions.Toggle(0);
+            if(new Options(migration).Enabled(Options.ProjectileGlow))
+                throw new InvalidOperationException("Glow disabled preference");
+            island.Map="Nexus";
             island.Bolts.Clear();island.ChatLog.Clear();island.Messages.Clear();island.Say("Rodce has joined the game");
             controls.Rotation=0;
             var hero=island.Me;
             island.Actors.Clear();
             island.Actors[hero.Id]=hero;
             hero.Name="Tyrop";hero.Stat[7]=20;hero.Stat[57]=40;hero.Stat[58]=40;
+            hero.Stat[30]=21;hero.Stat[39]=194;hero.Stat[35]=200;
             hero.Stat[20]=50;hero.Stat[21]=45;hero.Stat[22]=50;hero.Stat[28]=40;hero.Stat[26]=38;hero.Stat[27]=50;
             hero.Stat[10]=0xa5f;hero.Stat[11]=0xa25;
             hero.Stat[13]=0xa23;
@@ -721,6 +757,10 @@ namespace Tide {
                 hero2.Place(44.5f+Mathf.Cos(angle)*radius,44.5f+Mathf.Sin(angle)*radius);
                 hero2.FaceX=-Mathf.Cos(angle);hero2.FaceY=-Mathf.Sin(angle);
                 island.Actors[hero2.Id]=hero2;
+                if(k==0) {
+                    hero2.Name="Wildnub";hero2.Stat[30]=18;hero2.Stat[56]=1;
+                    island.AddMessage(hero2.Name,18,"","Hi!",hero2);
+                }
                 if(k<6&&c.Catalog.VintageHero(id,0,false,new Frame()).W!=8)
                     throw new InvalidOperationException("Legacy class art");
             }
@@ -731,7 +771,22 @@ namespace Tide {
             }
             yield return null;yield return new WaitForEndOfFrame();Capture("Legacy");
             if(post.enabled||!c.Legacy) throw new InvalidOperationException("Legacy interface");
-            Go(Page.Options);optionsTab=3;selected=rows[3].Length-1;
+            Color32[] walk=null;
+            hero.FaceX=1;hero.FaceY=0;hero.Walk=1;hero.Stride=.15f;hero.AttackPeriod=1;
+            for(int pose=0;pose<2;pose++) {
+                hero.Attack=pose==0?0:.2f;
+                options.Values[Options.Legacy]=false;
+                yield return null;yield return new WaitForEndOfFrame();
+                Color32[] normal=ReviewPose();
+                options.Values[Options.Legacy]=true;
+                yield return null;yield return new WaitForEndOfFrame();
+                if(PoseDifference(normal,ReviewPose())!=0) throw new InvalidOperationException("Legacy changed player pose");
+                if(pose==0) walk=normal;
+                else if(PoseDifference(walk,normal)<80) throw new InvalidOperationException("Missing attack pose");
+            }
+            hero.Walk=hero.Attack=0;
+            Debug.Log("TIDE legacy walking and shooting match normal world frames");
+            Go(Page.Options);optionsTab=3;selected=GraphicsCount()-1;
             yield return null;yield return new WaitForEndOfFrame();Capture("LegacyOptions");
             Title();
             yield return null;yield return new WaitForEndOfFrame();Capture("LegacyTitle");
