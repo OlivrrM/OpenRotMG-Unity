@@ -68,6 +68,7 @@ namespace Tide.Net {
             a.Place(x+.5f,y+.5f); a.Name=name;
             a.Stat[0]=a.Life=Portable&&TutorialGun(type)?200:a.Kind.Hp;
             a.Stat[21]=a.Kind.Defense;
+            IndexFloor(a);
             if(a.Kind.Solid) blocked.Add(Cell(x,y));
             if(a.Kind.Full) walls.Add(Cell(x,y));
             if(a.Kind.Cover) cover.Add(Cell(x,y));
@@ -77,7 +78,7 @@ namespace Tide.Net {
         void Travel(int target) {
             Area=target; Actors.Clear(); Actors.Add(Self,hero);
             Quest=-1; Hurt=0; dead.Clear(); Tiles.Clear(); Messages.Clear();
-            walls.Clear();ChatLog.Clear();Impacts.Clear();Scroll=0;
+            walls.Clear();floorFlags.Clear();ChatLog.Clear();Impacts.Clear();Scroll=0;
             Labels.Clear(); Bolts.Clear(); blocked.Clear(); cover.Clear();
             fireDelay=0; hero.Attack=hero.Walk=0; hero.FaceX=0; hero.FaceY=1;
             Stats();

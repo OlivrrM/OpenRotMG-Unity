@@ -7,6 +7,54 @@ using Tide.Net;
 
 namespace Tide {
     public sealed partial class Harbour {
+        Color32[] BoltPixels(float y) {
+            Vector2 offset=Controls.Rotate(new Vector2(2,y),controls.Rotation)*options.Scale;
+            Texture2D t=new Texture2D(14,14,TextureFormat.RGB24,false);
+            t.ReadPixels(new Rect(Mathf.Round(2*(260+offset.x))-7,Screen.height-Mathf.Round(2*(controls.CenterY+offset.y))-7,14,14),0,0,false);
+            t.Apply();
+            Color32[] pixels=t.GetPixels32();Destroy(t);
+            return pixels;
+        }
+        IEnumerator ReviewDepth() {
+            // Two fixed bolts straddling a wall. Turning the camera must swap which one is visible.
+            for(int i=0;i<3;i++) {
+                var wall=new Actor(100+i,0x120,types.Get(0x120));
+                wall.Place(51.5f+i,50.5f);world.Actors.Add(wall.Id,wall);
+            }
+            for(int y=47;y<=54;y++) for(int x=46;x<=55;x++) world.Tiles[World.Cell(x,y)]=0x74;
+            float savedTimeScale=Time.timeScale;
+            Time.timeScale=0;
+            bool passed=true;
+            for(int pass=0;pass<2;pass++) {
+                options.Values[0]=pass==1;
+                for(int view=0;view<3;view++) {
+                    controls.Rotation=view==0?0:view==1?Mathf.PI:-Mathf.PI/4;
+                    float front=view==1?-.8f:.8f;
+                    world.Bolts.Clear();
+                    // Let the camera settle after changing the post-processing pass.
+                    yield return null;yield return null;yield return new WaitForEndOfFrame();
+                    Color32[] near=BoltPixels(front),far=BoltPixels(-front);
+                    for(int side=-1;side<=1;side+=2) {
+                        world.Launch(1,side+2,52.5f,50.5f+front*side,0,new Tide.Net.Motion { Flags=1,Speed=0,Life=10 },false,true,0xa97);
+                        // Sample after the 650 ms launch light. A nearby shot can
+                        // illuminate the wall even when the sprite is occluded.
+                        world.Bolts[world.Bolts.Count-1].Age=1;
+                    }
+                    yield return null;yield return new WaitForEndOfFrame();
+                    int visible=PoseDifference(near,BoltPixels(front)),hidden=PoseDifference(far,BoltPixels(-front));
+                    Debug.Log("TIDE shot depth "+pass+"/"+view+" near="+visible+" far="+hidden);
+                    Capture("Depth"+pass+view);
+                    if(visible<20||hidden>12) passed=false;
+                }
+            }
+            Time.timeScale=savedTimeScale;
+            world.Bolts.Clear();
+            options.Values[0]=false;
+            if(!passed) {
+                Application.Quit();
+                throw new InvalidOperationException("Projectile depth");
+            }
+        }
         IEnumerator ParityReview() {
             Title(); controls.Pad=false;
             controls.Bind(-1,KeyCode.None,false);
@@ -41,6 +89,7 @@ namespace Tide {
                     yield return new WaitForEndOfFrame();Capture("Shore"+i+"b");
                 }
                 options.Values[1]=false;options.ZoomSteps=0;
+                yield return StartCoroutine(ReviewDepth());
                 Title();
             }
             int animated=0,steps=0,missing=0,clips=0;

@@ -98,8 +98,7 @@ namespace Tide {
                 }
                 if(opt.Values[13] || d==null || d.Tiles.Length==0 || c.Models.ContainsKey(a.Type)) continue;
                 float k=Mathf.Clamp(a.Stat[2]*.01f,.4f,2.2f)*size;
-                int ground=w.Ground((int)a.X,(int)a.Y);
-                if(Submerged(ground)&&!a.Kind.Player) continue;
+                if(!a.Kind.Player&&Submerged(w,a)) continue;
                 float span=Mathf.Max(.60f*size,k*Mathf.Clamp(d.Tiles[0].W/8f,.6f,2));
                 if(enhanced) {
                     c.Soft(p.x,p.y-.7f,1.18f*span,.55f*span,113);
@@ -137,8 +136,11 @@ namespace Tide {
                 if(!LiquidProbe)
 #endif
                     Spray();
-                ShotLight(w,false,glow);
             }
+            // Flight effects share a plane above the terrain. Apply depth per vertex
+            // so an oblique wall can hide just part of a bolt or its trail.
+            int flight=c.QuadCount;
+            if(enhanced) ShotLight(w,false,glow);
             foreach(Bolt bolt in w.Bolts) {
                 Vector2 p=Project(bolt.X,bolt.Y);
                 if(p.x<left-30 || p.x>right+30 || p.y< -30 || p.y>390) continue;
@@ -154,6 +156,7 @@ namespace Tide {
                 float bw=f.W*scale,bh=f.H*scale;
                 c.Draw(f,p.x-bw*.5f,p.y-bh*.5f,bw,bh,enhanced?4:0,false,0xffffff,255,false,angle);
             }
+            c.GroundDepth(flight,focusY,pivot.z+cameraUp.z*.5f);
             foreach(EventLabel label in w.Labels) {
                 if(label.Time>label.Lifetime) continue;
                 Actor subject=label.Target;
@@ -297,8 +300,9 @@ namespace Tide {
         void Caption(string text,float x,float y,int tint,int max) {
             c.Text(text,x,y,1,tint,true,max);
         }
-        bool Submerged(int ground) {
-            if(ground<0) return false;
+        bool Submerged(World w,Actor a) {
+            int x=(int)a.X,y=(int)a.Y,ground=w.Ground(x,y);
+            if(ground<0 || w.ProtectedFloor(x,y,Kind.StopsSink)) return false;
             Definition def=c.Catalog.Find(-1-ground);
             return def!=null ? def.Sink : types.Water[ground];
         }
@@ -335,8 +339,7 @@ namespace Tide {
             float sw=f.W*scale,sh=f.H*scale,sx=p.x-sw*.5f;
             if(f.W>tile.W) sx+=(flip?-1:1)*sw*.25f;
             float foot=p.y;
-            int ground=w.Ground((int)a.X,(int)a.Y);
-            if(!projecting && a.Kind.Player && f.H>2 && Submerged(ground)) {
+            if(!projecting && a.Kind.Player && f.H>2 && Submerged(w,a)) {
                 // Atlas Y starts at the bottom of the sprite.
                 f.Y+=2; f.H-=2; sh=f.H*scale;
             }

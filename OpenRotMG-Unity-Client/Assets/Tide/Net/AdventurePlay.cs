@@ -45,7 +45,7 @@ namespace Tide.Net {
             }
             room=Story.Rooms[id];RoomIndex=id;Map=room.Name;Width=room.Width;Height=room.Height;Area=Cave;
             Actors.Clear();Actors[Self]=hero;Tiles.Clear();Bolts.Clear();Impacts.Clear();Labels.Clear();SpellPixels.Clear();
-            blocked.Clear();cover.Clear();walls.Clear();targets.Clear();dead.Clear();artTiles.Clear();positions.Clear();
+            blocked.Clear();cover.Clear();walls.Clear();floorFlags.Clear();targets.Clear();dead.Clear();artTiles.Clear();positions.Clear();
             setup.Clear();nextRule.Clear();roomTime=think=0;roomKills=0;hero.Place(room.X+.5f,room.Y+.5f);
             for(int i=0;i<room.Floor.Length;i++){
                 int tile=room.Floor[i],key=Cell(i%Width,i/Width);
@@ -100,7 +100,7 @@ namespace Tide.Net {
             if(a.Kind.Solid)Unblock(x,y);
             RebuildTargets();
         }
-        void Unblock(int x,int y){int k=Cell(x,y);blocked.Remove(k);walls.Remove(k);cover.Remove(k);}
+        void Unblock(int x,int y){int k=Cell(x,y);blocked.Remove(k);walls.Remove(k);floorFlags.Remove(k);cover.Remove(k);}
         void StoryEnemy(Actor a,Stamp s,float dt) {
             float d=(float)Math.Sqrt(a.Distance2(hero.X,hero.Y));if(d>14||concealed>0)return;
             var recipe=Story.Blueprint(a.Type);
@@ -143,10 +143,10 @@ namespace Tide.Net {
             for(int j=0;j<s.Count&&Bolts.Count<800;j++)
                 Launch(0,bullet++,x+.5f,y+.5f,dir+(j-(s.Count-1)*.5f)*arc,types.Shot(s.Type,0),true,false,s.Type);
         }
-        void StoryStep(float dt,int tile) {
+        void StoryStep(float dt,bool hazardous) {
             for(int i=1;i<timedEffects.Length;i++)if(timedEffects[i]>0&&(timedEffects[i]-=dt)<=0) hero.Stat[29]&=~(1<<(i-1));
             roomTime+=dt;hazardClock-=dt;concealed-=dt;think-=dt;
-            if(tile>=0&&types.Hazard[tile]&&hazardClock<=0){hazardClock=.5f;hero.Life=Math.Max(0,hero.Life-20);Hurt=.27f;}
+            if(hazardous&&hazardClock<=0){hazardClock=.5f;hero.Life=Math.Max(0,hero.Life-20);Hurt=.27f;}
             if(hero.Life<=0){Ended=true;return;}
             if(think>0)return;
             think=.05f;

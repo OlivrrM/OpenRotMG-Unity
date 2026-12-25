@@ -24,6 +24,8 @@ namespace Tide.Net {
     }
     public sealed class Kind {
         public bool Enemy, Solid, Full, Cover, Consumable, Player, Portal, Bag, ShootAbility;
+        public const byte StopsSink=2, StopsDamage=4;
+        public byte FloorFlags;
         public int Slot, Shots=1;
         public int Hp,Defense,Cost;
         public float Cooldown;
@@ -52,8 +54,10 @@ namespace Tide.Net {
                     int n=r.ReadUInt16(), b=r.ReadByte();
                     var k=new Kind { Enemy=(b&1)!=0,Solid=(b&6)!=0,Full=(b&4)!=0,Cover=(b&14)!=0&&(b&1)==0,
                         Consumable=(b&16)!=0,Player=(b&32)!=0,Portal=(b&64)!=0,Bag=(b&128)!=0,
-                        Slot=r.ReadByte(),Shots=r.ReadByte(),Rate=r.ReadSingle(),Arc=r.ReadSingle()*.01745329252f,
-                        ShootAbility=r.ReadByte()!=0 };
+                        Slot=r.ReadByte(),Shots=r.ReadByte(),Rate=r.ReadSingle(),Arc=r.ReadSingle()*.01745329252f };
+                    int traits=r.ReadByte();
+                    k.ShootAbility=(traits&1)!=0;
+                    k.FloorFlags=(byte)(traits&(Kind.StopsSink|Kind.StopsDamage));
                     known[n]=k;
                     int projectiles=r.ReadByte();
                     k.Hp=r.ReadInt32(); k.Defense=r.ReadInt32(); k.Cost=r.ReadInt32(); k.Cooldown=r.ReadSingle();
@@ -137,6 +141,10 @@ namespace Tide.Net {
             for(int i=8;i<20;i++) Stat[i]=-1;
         }
         public void Place(float x,float y) { X=TargetX=x; Y=TargetY=y; Slide=Walk=Attack=Stride=0; }
+        // Slowed overrides Speedy and SPD. Terrain scales the result in both simulations.
+        public float MoveSpeed {
+            get { return Condition(4)?4f:(4f+5.6f*Stat[22]/75f)*(Condition(15)?1.5f:1f); }
+        }
         public bool Condition(int index) { return (Stat[29]&(1<<(index-1)))!=0; }
         public float Distance2(float x,float y) { return (x-X)*(x-X)+(y-Y)*(y-Y); }
     }
@@ -198,6 +206,25 @@ namespace Tide.Net {
         public bool Ended;
         public Actor Me { get { Actor p; Actors.TryGetValue(Self,out p); return p; } }
         public static int Cell(int x,int y) { return (y<<16)|(x&65535); }
+        // A bridge is an object on top of the terrain. Keep the actual ground for rendering.
+        protected readonly Dictionary<int,byte> floorFlags=new Dictionary<int,byte>();
+        protected void IndexFloor(Actor a) {
+            if(a.Kind.FloorFlags==0) return;
+            int cell=Cell((int)a.X,(int)a.Y);
+            byte flags;
+            floorFlags.TryGetValue(cell,out flags);
+            floorFlags[cell]=(byte)(flags|a.Kind.FloorFlags);
+        }
+        public bool ProtectedFloor(int x,int y,byte flag) {
+            byte flags;
+            return floorFlags.TryGetValue(Cell(x,y),out flags)&&(flags&flag)!=0;
+        }
+        public bool HazardUnder(Types types,float x,float y) {
+            if(!(x>=0 && y>=0 && x<Width && y<Height)) return false;
+            int tile=Ground((int)x,(int)y);
+            return tile>=0 && tile<types.Hazard.Length && types.Hazard[tile] &&
+                !ProtectedFloor((int)x,(int)y,Kind.StopsDamage);
+        }
         public int Ground(int x,int y) {
             if(x<0||y<0||x>=Width||y>=Height) return -1;
             int tile;

@@ -11,8 +11,9 @@ namespace Tide.Net {
         float interpolation=.1f;
         readonly HashSet<int> solid=new HashSet<int>(), cover=new HashSet<int>();
         void IndexMap() {
-            solid.Clear(); cover.Clear();walls.Clear();
+            solid.Clear(); cover.Clear();walls.Clear();floorFlags.Clear();
             foreach(Actor a in Actors.Values) {
+                IndexFloor(a);
                 if(a.Kind.Full) walls.Add(Cell((int)a.X,(int)a.Y));
                 if(a.Kind.Solid) solid.Add(Cell((int)a.X,(int)a.Y));
                 if(a.Kind.Cover) cover.Add(Cell((int)a.X,(int)a.Y));
@@ -22,7 +23,7 @@ namespace Tide.Net {
         public string Problem,NextMap="",Killer="";
         public int DeathAccount,DeathCharacter;
         // Native characters start at one. Server-originated volleys use the upper half.
-        int bullet=1, nextFire, nextGround,nextAbility;
+        int bullet=1, nextFire,nextAbility;
         public bool CanTeleport;
         public int Clock,Received,BytesIn;
         public Session(Types definitions,int character,Action<Packet> transmit) {
@@ -249,13 +250,28 @@ namespace Tide.Net {
             return x>=0&&y>=0&&tile>=0&&types.Speed[tile]!=0&&
                 !solid.Contains(Cell((int)x,(int)y))&&ClearOfWalls(x,y);
         }
+        struct GroundHit { public int Cell,Time; }
+        readonly List<GroundHit> groundHits=new List<GroundHit>();
+        void ReportGround(float x,float y) {
+            // Use the exact coordinates going on the wire. The movement tile can be
+            // on the opposite side of a lava edge by the time this packet is sent.
+            if(!HazardUnder(types,x,y)) return;
+            int cell=Cell((int)x,(int)y);
+            for(int i=groundHits.Count-1;i>=0;i--) {
+                GroundHit hit=groundHits[i];
+                if(Clock-hit.Time>500) groundHits.RemoveAt(i);
+                else if(hit.Cell==cell) return;
+            }
+            groundHits.Add(new GroundHit { Cell=cell,Time=Clock });
+            send(new Writer().Int(Clock).Real(x).Real(y).End(64));
+        }
         public override void Step(float dt,float dx,float dy) {
             Fade(dt);
             Actor p=Me;
             if(p==null||Ended) return;
             int tile=Ground((int)p.X,(int)p.Y);
             if(tile>=0 && !p.Condition(21) && !p.Condition(14)) {
-                float speed=p.Condition(4)?4:(4+5.6f*p.Stat[22]/75f)*(p.Condition(15)?1.5f:1);
+                float speed=p.MoveSpeed;
                 float vx=(dx*speed*types.Speed[tile]+types.PushX[tile])*dt;
                 float vy=(dy*speed*types.Speed[tile]+types.PushY[tile])*dt;
                 float px=p.X,py=p.Y;
@@ -263,11 +279,8 @@ namespace Tide.Net {
                 if(vy!=0 && CanStand(p.X,py+vy)) p.Y+=vy;
                 // Facing uses the applied velocity, before large world coordinates round one axis.
                 p.Moved(p.X==px?0:vx,p.Y==py?0:vy);
-                if(types.Hazard[tile] && Clock>=nextGround) {
-                    send(new Writer().Int(Clock).Real(p.X).Real(p.Y).End(64));
-                    nextGround=Clock+500;
-                }
             }
+            if(!p.Condition(21)) ReportGround(p.X,p.Y);
             for(int i=Bolts.Count-1;i>=0;i--) {
                 Bolt b=Bolts[i];
                 float ox=b.X,oy=b.Y;

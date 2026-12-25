@@ -59,6 +59,56 @@ class Checks {
         game.Clock=9999;Check(!game.Teleport(other)&&sent.Count==1,"teleport cooldown");
         game.Clock=10000;Check(game.Teleport(other)&&sent.Count==2,"teleport re-enabled");
     }
+    static void GroundAndSpeed(Types types) {
+        var sent=new List<Packet>();
+        var game=new Session(types,1,sent.Add) { Self=1,Width=12,Height=10,Clock=1000 };
+        var me=new Actor(1,0x30e,types.Get(0x30e));
+        me.Place(2.99f,5.5f);
+        game.Actors.Add(1,me);
+        for(int x=0;x<12;x++) game.Tiles[World.Cell(x,5)]=0x74;
+        game.Tiles[World.Cell(2,5)]=0x70;
+        game.Tiles[World.Cell(1,5)]=0xf4;
+        game.Step(.03f,1,0);
+        Check(me.X>3&&sent.Count==0,"no report when leaving lava");
+        game.Step(.03f,-1,0);
+        Check(me.X<3&&sent.Count==1&&sent[0].Id==64,"immediate report when entering lava");
+        var r=new Reader(sent[0].Body);
+        Check(r.Int()==1000&&r.Real()==me.X&&r.Real()==me.Y&&r.Left==0,"ground packet uses destination");
+        me.Place(1.95f,5.5f);game.Clock=1050;game.Step(.01f,0,0);
+        Check(sent.Count==2,"different square has separate damage clock");
+        me.Place(2.5f,5.5f);game.Clock=1500;game.Step(.01f,0,0);
+        Check(sent.Count==2,"no repeat at exactly 500 ms");
+        game.Clock++;game.Step(.01f,0,0);
+        Check(sent.Count==3,"standing on lava still hurts after 500 ms");
+        foreach(int type in new int[]{0x153,0x18a0,0x18a1,0x18a2}) {
+            game.Accept(new Writer().Short(0).Short(1).Short(type).Int(2).Real(2.5f).Real(5.5f).Short(0).Short(0).End(26));
+            sent.Clear();game.Clock+=600;game.Step(.02f,0,0);
+            Check(sent.Count==0&&game.ProtectedFloor(2,5,Kind.StopsSink)&&!types.Get(type).ShootAbility,
+                "protected floor prevents damage and sinking "+type);
+            game.Accept(new Writer().Short(0).Short(0).Short(1).Int(2).End(26));
+            sent.Clear();game.Step(.02f,0,0);
+            Check(sent.Count==1&&sent[0].Id==64&&!game.ProtectedFloor(2,5,Kind.StopsSink),"removed floor "+type);
+        }
+        Check(!game.HazardUnder(types,4,6)&&!game.HazardUnder(types,-.1f,5)&&
+            !game.HazardUnder(types,float.NaN,5),"unknown and invalid ground");
+        me.Place(4.5f,5.5f);me.Stat[22]=75;
+        int tick=0;
+        foreach(int mask in new int[]{0,8,8|16384,16384,0}) {
+            game.Accept(new Writer().Int(++tick).Int(100).Short(1).Int(1).Real(me.X).Real(me.Y)
+                .Short(1).Byte(29).Int(mask).End(62));
+            float start=me.X;
+            for(int i=0;i<6;i++)game.Step(1f/60,1,0);
+            float actual=(me.X-start)*10;
+            float expected=(mask&8)!=0?4:mask==16384?14.4f:9.6f;
+            Check(Math.Abs(actual-expected)<.001f,"measured speed from server condition mask "+mask);
+        }
+        me.Stat[22]=10;me.Place(4.5f,5.5f);game.Step(.1f,1,0);
+        Check(Math.Abs(me.X-4.974667f)<.0001f,"low SPD baseline");
+        game.ApplyConditions(me,8);me.Place(4.5f,5.5f);game.Step(.1f,1,0);
+        Check(Math.Abs(me.X-4.9f)<.0001f,"low SPD Slowed");
+        game.Tiles[World.Cell(4,5)]=0x72;me.Place(4.5f,5.5f);game.Step(.1f,1,0);
+        Check(Math.Abs(me.X-4.7664f)<.0001f,"water multiplier still applies when Slowed");
+    }
     static void FieldChecks(Types types) {
         var sent=new List<Packet>();
         var game=new Session(types,1,sent.Add) { Self=1,Width=20,Height=20 };
@@ -558,6 +608,7 @@ class Checks {
         FameChecks(types);
         SoloChecks(types); ExpeditionChecks(types);
         MotionAndTeleport(types);
+        GroundAndSpeed(types);
         FieldChecks(types);
         CombatEffects(types);
         SpellChecks(types);

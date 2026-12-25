@@ -71,6 +71,16 @@ namespace Tide.Net {
             int life=h.Life;
             w.Step(.02f,1,0);
             Expect(h.X>=78&&h.Life==life,"leaving lava does not inflict delayed damage");
+            h.Place(77.5f,68.5f);
+            w.Add(0x153,77,68);
+            w.Step(.02f,0,0);
+            Expect(h.Life==life&&w.ProtectedFloor(77,68,Kind.StopsSink),"red floor over lava");
+            w.Tiles[Cell(77,68)]=0x74;
+            w.Affect(h,4,.15f);
+            w.Step(.1f,1,0);
+            Expect(h.Condition(4)&&Math.Abs(h.X-77.9f)<.001f,"portable Slowed displacement");
+            w.Step(.1f,0,0);
+            Expect(!h.Condition(4)&&h.MoveSpeed>4,"portable Slowed expires");
             w.Tiles[Cell(77,68)]=0xb2;
             Expect(w.Free(77.5f,68.5f)&&!w.Free(-.3f,68.5f),"walkable shallows and bounds");
             w.Visit(WorldPack.Hub);

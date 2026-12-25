@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.5)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.6)
 
 ## Start playing
 
@@ -175,9 +175,10 @@ The following changes use the supplied Flash file and object data. The original 
 | --- | --- | --- |
 | Sprites | TextureRedrawer, GameObject, the supplied character and grave definitions | Square one-stage-pixel outline at normal scale with a separate soft edge, darkening near the feet, names on the twelve grave types that request them and shadows on submerged players. The console shader uses fewer samples for the halo. |
 | Speech | Flash speech balloon and network text handler | Regular 14 px Myriad Pro text in a 150 px field with the original grey fill, white border, clipped corners and pointer. NPC, guild, private and merchant speech have distinct colors. |
-| Motion | Parameters, Player | The start and reset projection uses the Flash angle of 7π/4. Rotation is 3 radians per second. Confusion swaps and reverses movement axes before camera rotation and reverses turning. |
+| Motion | Parameters, Player | The start and reset projection uses the Flash angle of 7π/4. Rotation is 3 radians per second. Confusion swaps and reverses movement axes before camera rotation and reverses turning. Slowed sets movement to 4 tiles per second before terrain modifiers, even with Speedy active. |
+| Lava and bridges | Square, Player, object properties | Bare lava causes sinking and damage. Partial Red Floor and catwalks protect against both. The client checks the destination square after moving and tracks the 500 ms damage interval separately for each square. |
 | Conditions and combat | ConditionEffect, GameObject.damage, HitEffect, ExplosionEffect | Animated status icons, rising damage numbers and fragments sampled from the current sprite. The data can override individual colors with BloodProb and BloodColor. A hit emits 10 fragments, a death 30 and a stopped projectile 3. |
-| Spells | ShowEffect message 56 and the supplied server ability handlers | Potion, teleport, throw, nova, burst, line, area blast, ring and lightning particles. Some effects and exact particle timing still differ. Trails sample the path at fixed time intervals. |
+| Spells | ShowEffect message 56 and the supplied server ability handlers | Potion, teleport, throw, nova, burst, line, area blast, ring and lightning particles. Some effects and exact particle timing still differ. Trails sample the path at fixed time intervals. Projectiles, their trails and glows use the scene depth so walls can hide them as the camera turns. |
 | Inventory | EquipmentToolTip and slot handlers | Descriptions, tier, damage, range, bonuses, binding hints and restrictions come from the imported objects. Dragging from nearby bags and Shift-clicking consumables work with the ordinary double-click actions. The server confirms inventory changes. |
 | Sound | ObjectProperties, Projectile, Player, Character, Container and inventory handlers | Local weapon volleys use the first projectile’s OldSound at 75% volume. The Energy Staff uses magicShoot. Consumables use use_potion. Indexed sounds come from packet 44. The supplied music loops at 30% volume. |
 

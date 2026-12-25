@@ -189,21 +189,21 @@ namespace Tide.Net {
             hero.Life=Math.Min(hero.Stat[0],hero.Life+(int)health); health-=(int)health;
             hero.Mana=Math.Min(hero.Stat[3],hero.Mana+(int)mana); mana-=(int)mana;
             int tile=Ground((int)hero.X,(int)hero.Y);
-            float speed=hero.Condition(4)?4:(4+5.6f*hero.Stat[22]/75)*(hero.Condition(15)?1.5f:1);
+            float speed=hero.MoveSpeed;
             if(!hero.Condition(14)&&!hero.Condition(21)) {
                 float dist=dt*speed*(tile>=0?types.Speed[tile]:1);
                 float pushX=Portable&&tile>=0?types.PushX[tile]*dt:0;
                 float pushY=Portable&&tile>=0?types.PushY[tile]*dt:0;
                 Move(hero,dx*dist+pushX,dy*dist+pushY);
             }
-            if(Portable)tile=Ground((int)hero.X,(int)hero.Y);
             if(Survival) { Explore(); if(Ended) return; }
             if(Portable) {
+                bool hazardous=!hero.Condition(21)&&HazardUnder(types,hero.X,hero.Y);
                 if(berserk>0&&(berserk-=dt)<=0) hero.Stat[29]&=~(1<<19);
 #if !UNITY_XBOX360
-                if(Story!=null)StoryStep(dt,tile);else
+                if(Story!=null)StoryStep(dt,hazardous);else
 #endif
-                ServerTick(dt,tile);
+                ServerTick(dt,hazardous);
                 if(spentTraps.Count>0) RetireTraps();
                 if(Ended)return;
             } else foreach(Actor a in Actors.Values) if(a.Kind.Enemy) Enemy(a,dt);

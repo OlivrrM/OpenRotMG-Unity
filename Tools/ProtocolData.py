@@ -36,9 +36,10 @@ with out.open('wb') as f:
         if role in ('Portal','GuildHallPortal'): bits |= 64
         if role=='Container': bits |= 128
         shots=e.findall('Projectile')
-        if not bits and not shots and role!='Equipment': continue
+        traits = int(e.findtext('Activate')=='Shoot') | (flags(e,'ProtectFromSink ProtectFromGroundDamage') << 1)
+        if not bits and not traits and not shots and role!='Equipment': continue
         row('HBBBffBB',code,bits,int(val(e,'SlotType',0)),int(val(e,'NumProjectiles')),
-            val(e,'RateOfFire'),val(e,'ArcGap',11.25),e.findtext('Activate')=='Shoot',len(shots))
+            val(e,'RateOfFire'),val(e,'ArcGap',11.25),traits,len(shots))
         slots=[int(s.strip()) for s in e.findtext('SlotTypes','0,0,0,0').split(',')][:4] if role=='Player' else [0]*4
         row('iiif4B',int(val(e,'MaxHitPoints',0)),int(val(e,'Defense',0)),int(val(e,'MpCost',0)),
             val(e,'Cooldown',.5),*slots)

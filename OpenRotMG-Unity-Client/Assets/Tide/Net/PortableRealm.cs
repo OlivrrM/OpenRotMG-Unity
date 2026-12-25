@@ -132,7 +132,7 @@ namespace Tide.Net {
             chest=null;region=map;Area=map==0?Nexus:map==1?Realm:Cave;
             scene=pack.Maps[map];Width=scene.W;Height=scene.H;Map=WorldPack.Names[map];
             Actors.Clear();Actors.Add(Self,hero);Tiles.Clear();Bolts.Clear();Labels.Clear();Impacts.Clear();
-            dead.Clear();blocked.Clear();walls.Clear();cover.Clear();origins.Clear();cleared.Clear();
+            dead.Clear();blocked.Clear();walls.Clear();floorFlags.Clear();cover.Clear();origins.Clear();cleared.Clear();
             loaded.Clear();chart.Clear();targets.Clear();Quest=-1;counter=10;think=spawnClock=fireDelay=Hurt=0;
             Messages.Clear();ChatLog.Clear();Scroll=0;
             conditions.Clear();loose.Clear();spentTraps.Clear();SpellPixels.Clear();
@@ -179,7 +179,7 @@ namespace Tide.Net {
                 loaded.Remove(k);
                 for(int i=0;i<256;i++) {
                     int p=Cell(((k&65535)<<4)+i%16,((k>>16)<<4)+i/16);
-                    Tiles.Remove(p);walls.Remove(p);blocked.Remove(p);cover.Remove(p);
+                    Tiles.Remove(p);walls.Remove(p);floorFlags.Remove(p);blocked.Remove(p);cover.Remove(p);
                 }
             }
             remove.Clear();
@@ -274,7 +274,7 @@ namespace Tide.Net {
                 cleared.Add(pos);origins.Remove(victim.Id);
             } else pos=Cell((int)victim.X,(int)victim.Y);
             if(victim.Kind.Solid) {
-                blocked.Remove(pos);walls.Remove(pos);cover.Remove(pos);
+                blocked.Remove(pos);walls.Remove(pos);floorFlags.Remove(pos);cover.Remove(pos);
             }
             targets.Remove(victim);if(Quest==victim.Id) Quest=-1;
         }
@@ -300,11 +300,11 @@ namespace Tide.Net {
             else if(victim.Type==0x659||realmKills%12==0) Leave(0x71a,x,y,"Undead Lair");
             else if(victim.Type==0x685||realmKills%5==0) Leave(Cave,x,y,"Pirate Cave");
         }
-        void ServerTick(float dt,int tile) {
+        void ServerTick(float dt,bool hazardous) {
             UpdateBlocks();
             concealed-=dt;think-=dt;spawnClock-=dt;hazardClock-=dt;
             if(spawnClock<=0) { spawnClock=3;RebuildTargets();Populate(); }
-            if(tile>=0&&types.Hazard[tile]&&hazardClock<=0) {
+            if(hazardous&&hazardClock<=0) {
                 hazardClock=.5f;hero.Life=Math.Max(0,hero.Life-20);Hurt=.27f;
                 if(hero.Life==0) Ended=Dirty=true;
             }
