@@ -272,6 +272,14 @@ class Checks {
         Check(types.PlayerArt(hero)==form,"Hexed appearance is stable across condition updates");
         game.ApplyConditions(hero,1<<10);
         Check(types.PlayerArt(hero)==0x30e&&hero.HexForm==0,"clearing Hexed restores the class sprite");
+        var other=new Actor(7,0x600,types.Get(0x600));
+        game.ApplyConditions(other,1<<8);
+        Check(types.Hallucination(hero,other)==-1&&other.Illusion<0,"another actor cannot hallucinate for you");
+        game.ApplyConditions(hero,(1<<8)|(1<<27));
+        int choice=types.Hallucination(hero,other),disguise=types.PlayerArt(hero);
+        Check(choice>=0&&choice<239&&types.Hallucination(hero,other)==choice&&types.Hallucination(hero,hero)>=0,"stable per-object hallucinations");
+        game.ApplyConditions(hero,1<<27);
+        Check(types.Hallucination(hero,other)==-1&&types.PlayerArt(hero)==disguise&&other.Type==0x600,"Hallucinating expires independently of Hexed");
         game.ApplyConditions(hero,0);game.Labels.Clear();
         game.Accept(Effect(1,1,0,0));
         Check(game.SpellPixels.Count==10&&game.SpellPixels[0].Anchor==hero&&game.SpellPixels[0].Color==0xaacaee,"potion follows actor");
@@ -548,6 +556,19 @@ class Checks {
             for(int k=0;k<8;k++) {
                 sheet[WorldPack.Boosts[k]]=1;
                 Check(starter.CountMaxed(sheet,out mask)==7&&(mask&(1<<WorldPack.Stats[k]))==0,"equipment does not count toward cap");
+                Check(WorldPack.BaseStat(sheet,k)==starter.Limit[k]-1,"hover excludes gear below cap");
+                sheet[WorldPack.Stats[k]]+=19;
+                sheet[WorldPack.Boosts[k]]=20;
+                Check(WorldPack.BaseStat(sheet,k)==starter.Limit[k]-1,"equipping gear keeps base stat unchanged");
+                sheet[WorldPack.Stats[k]]++;
+                Check(WorldPack.BaseStat(sheet,k)==starter.Limit[k]&&starter.CountMaxed(sheet,out mask)==8,
+                    "class cap tooltip agrees with highlighted stat");
+                Check(starter.PotionsToMax(sheet,k)==0,"maxed stat needs no more potions");
+                sheet[WorldPack.Stats[k]]-=6;
+                Check(starter.PotionsToMax(sheet,k)==(k<2?2:6),"round up Life and Mana, exclude gear");
+                sheet[WorldPack.Stats[k]]++;
+                Check(starter.PotionsToMax(sheet,k)==(k<2?1:5),"exact potion boundary");
+                sheet[WorldPack.Stats[k]]=starter.Limit[k];
                 sheet[WorldPack.Boosts[k]]=0;
             }
             var hero=new Island(types,pack,"",type,false,2);

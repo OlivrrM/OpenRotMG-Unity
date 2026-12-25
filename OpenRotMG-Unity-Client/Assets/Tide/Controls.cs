@@ -242,7 +242,7 @@ namespace Tide {
             "Strengthen the controller guide or show it with a mouse","Show available HP and MP doses, including elixirs",
             "","","","Pixel lettering, vintage portraits, compact bars and inventory panel",
             "Light around shots and on the ground. Physical attacks give off a faint glow.",
-            "Gold marks maxed stats. Hover over a stat for its class cap. Gear bonuses don't count.",
+            "Gold marks maxed stats. Hover to see base stats, class caps and potions needed for all eight.",
             "Show yellow system messages and old-style chat names without changing the HUD.",
             "Use 2011 badges based on each character's current fame. Shop rules stay the same.",
             "Play the original effects where available. Keep newer sounds and music unchanged.",

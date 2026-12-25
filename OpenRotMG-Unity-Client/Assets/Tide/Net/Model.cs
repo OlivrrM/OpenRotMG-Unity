@@ -107,6 +107,13 @@ namespace Tide.Net {
             if(a.HexForm==0) a.HexForm=Hexable[appearances.Next(Hexable.Length)];
             return a.HexForm;
         }
+        // Flash caches a single lofiChar8x8 frame per GameObject. Only the
+        // camera owner's condition changes the world they see.
+        internal int Hallucination(Actor viewer,Actor subject) {
+            if(!viewer.Condition(Actor.Hallucinating)) return -1;
+            if(subject.Illusion<0) subject.Illusion=appearances.Next(239);
+            return subject.Illusion;
+        }
         // The sidebar, touch buttons and shortcuts all see the same eight slots.
         public PotionSelection Potions(Actor hero,bool mana) {
             var result=new PotionSelection { Slot=-1 };
@@ -139,7 +146,8 @@ namespace Tide.Net {
 #if !UNITY_XBOX360
         public int Look=-1;
 #endif
-        internal const int Hexed=28;
+        internal const int Hallucinating=9,Hexed=28;
+        internal int Illusion=-1;
         internal int HexForm;
         public int Id, Type;
         public bool HasFame;

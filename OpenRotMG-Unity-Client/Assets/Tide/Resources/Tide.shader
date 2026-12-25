@@ -318,15 +318,33 @@ Shader "Tide/Coast" {
       // Slow eddies and effervescent beads are locked to the 8x8 art grid.
       half swirl=smoothstep(.23,.84,waves.z+.29*(waves.w-.5));
       half streak=1-smoothstep(.025,.095,abs(waves.w+.28*waves.z-.61));
-      float2 cell=floor(w*1.6);
-      float seed=frac(dot(cell,float2(.317,.723))+.193*cell.x*cell.y);
-      float age=frac(_Time.y*(.36+seed*.31)+seed*13);
-      float2 offset=frac(w*1.6)-(.32+.36*frac(float2(7,19)*seed));
-      float bead=1-smoothstep(.045,.135,abs(length(offset)-.23*age));
-      bead*=smoothstep(.2,.57,age)*(1-smoothstep(.78,1,age))*step(.45,seed);
       half3 fluid=neon*(.49+.32*swirl+.15*streak+.14*bank.a);
-      fluid+=half3(.46,.57,.39)*(bead+.25*streak*swirl);
-      water=water*.23+fluid;
+      water=water*.23+fluid+half3(.115,.142,.098)*streak*swirl;
+
+      // A dome grows, ruptures and dissolves on the same texel grid as
+      // the eddies. Its broken rim stays in the liquid and turns with it.
+      float2 cell=floor(w/1.5);
+      float2 hash=frac(cell*float2(.3183,.3679)+cell.yx*float2(.741,.163));
+      float seed=frac(dot(hash,hash.yx+float2(5.19,9.23)));
+      float age=frac(_Time.y*.2+seed)*5;
+      if(age<1.32) {
+       float2 delta=w-1.5*cell-(.52+.46*hash);
+       float radius=.225+.103*frac(seed*31);
+       float rise=smoothstep(0,.87,age);
+       float burst=saturate((age-.85)/.47);
+       float dist=length(delta);
+       float edgeDist=dist-radius*(.24+.76*rise)-.21*burst;
+       float rimLight=1-smoothstep(.015,.092,abs(edgeDist));
+       float dome=(1-smoothstep(-.06,.04,edgeDist))*(1-smoothstep(.83,.92,age));
+       float glint=1-smoothstep(.042,.116,length(delta+float2(.094,.108)*rise));
+       float gleam=saturate(.32-1.95*delta.y-1.23*delta.x);
+       float fleck=step(.44,frac(dot(floor(delta*8),float2(.274,.421))+seed));
+       float ring=rimLight*lerp(1,fleck,saturate(burst*3));
+       float life=smoothstep(0,.32,age)*(1-smoothstep(.89,1.32,age));
+       half3 film=water*(1-.26*dome-.17*ring);
+       film+=lerp(neon,half3(1,1,1),.68)*(.39*glint*dome+ring*(.30*gleam+.24*burst));
+       water=lerp(water,film,life*wet);
+      }
      }
      half3 edge=lerp(sand,lerp(half3(.21,.57,.69),neon,vat),bed.r*.76);
      c.rgb=lerp(water,edge,smoothstep(.02,.52,bank.a))+foam*half3(.16,.20,.19);

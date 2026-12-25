@@ -260,20 +260,21 @@ namespace Tide {
             emitters[key]=result;
         }
         // The last two rows of lofiChar contain eight older four-direction heroes.
-        int vintageX,vintageY;
+        int vintageX,vintageY,charTop;
+        internal Frame IllusionFrame(int index) {
+            return new Frame { X=vintageX+8*(index%16),Y=charTop-8*(1+index/16),W=charTop==0?0:8,H=8 };
+        }
         public Frame VintageHero(int type,int direction,bool left,Frame fallback) {
             if(vintageY==0) return fallback;
             int group;
             switch(type) {
                 case 0x307:group=0;break; // archer
-                case 0x31e:group=1;break; // knight
+                case 0x31d:group=1;break; // Warrior in grey armor
                 case 0x30e:group=2;break; // wizard
-                case 0x31d:group=3;break; // warrior
-                case 0x300:
-                    // The fourth red hood is the bandit, not a Rogue. Use the
-                    // green cloak from the player sheet, also used by Build 100.
-                    Definition rogue=Find(type);
-                    return rogue!=null&&rogue.Tiles.Length>0?rogue.Tiles[0].Pose(direction,0):fallback;
+                case 0x31e: // Knight has a closed visor, unlike the open-faced Warrior.
+                case 0x300: // Use the supplied Rogue cloak instead of the old red hood.
+                    Definition hero=Find(type);
+                    return hero!=null&&hero.Tiles.Length>0?hero.Tiles[0].Pose(direction,0):fallback;
                 case 0x31f:group=5;break; // paladin
                 case 0x310:group=6;break; // priest
                 default:return fallback;
@@ -321,7 +322,7 @@ namespace Tide {
                 for(int i=0;i<sheets;i++) {
                     int x=r.ReadInt32(),y=r.ReadInt32(),w=r.ReadInt32(),h=r.ReadInt32();
                     if(x<0 || y<0 || w<=0 || h<=0 || w>atlas.width-x || h>atlas.height-y) throw new IOException("Bad sheet");
-                    if(w==128&&h==248) { vintageX=x;vintageY=y+8; }
+                    if(w==128&&h==248) { vintageX=x;vintageY=y+8;charTop=y+h; }
                     byte[] data=r.ReadBytes(w*h*4);
                     Color32[] pixels=new Color32[w*h];
                     for(int j=0,k=0;j<pixels.Length;j++,k+=4)

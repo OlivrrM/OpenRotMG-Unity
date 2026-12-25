@@ -71,6 +71,12 @@ namespace Tide.Net {
         public void Drink(Actor owner,int index) {
             if(Ended||!Fits(owner,index,-1))return;
             int item=owner.Stat[8+index];
+            if(item==0xa51&&!hero.Condition(21)) { // Magic Mushroom
+                Affect(hero,Actor.Hallucinating,30);
+                Cue(-1,8);owner.Stat[8+index]=-1;Dirty=true;
+                if(owner!=hero)RemoveEmptyBag(owner);
+                return;
+            }
             Potion p=types.Get(item).Restore;
             if(p==null||hero.Condition(21)||hero.Condition(p.Mana?2:5)) return;
             int i=p.Mana?4:1;
@@ -207,9 +213,9 @@ namespace Tide.Net {
 #if !UNITY_XBOX360
             if(Story!=null&&a==hero)ApplyCustomHit(b);
 #endif
-            WorldPack.Effect effect;
-            if(Portable&&a.Life>damage&&pack.OnHit.TryGetValue(b.Source*256+b.Index,out effect))
-                Affect(a,effect.Id,effect.Seconds);
+            System.Collections.Generic.List<WorldPack.Effect> effects;
+            if(Portable&&a.Life>damage&&pack.OnHit.TryGetValue(b.Source*256+b.Index,out effects))
+                foreach(WorldPack.Effect effect in effects) Affect(a,effect.Id,effect.Seconds);
             a.Life=Math.Max(0,a.Life-damage); a.Flash=.11f; EnemyHit(a,b,a.Life==0);
             if(damage>0)Label(a,"-"+damage,piercing?0x9000ff:0xff5555);
             if(a==hero) { Hurt=.27f; if(hero.Life<=0) Ended=Dirty=true; }

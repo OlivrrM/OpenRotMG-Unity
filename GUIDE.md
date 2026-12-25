@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.9)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.10)
 
 ## Start playing
 
@@ -149,12 +149,15 @@ Press Esc or Start to open Options. The six tabs are Controls, Hot Keys, Chat, G
 
 Damage Flash defaults to on. Other QoL options default to off. Saved preferences carry over. Item Tiers adds T0 and higher or UT to equipment. Mana Bar shows MP at your feet. Bag Previews uses only known item slots within five tiles. Potion Counts shows the number of doses available to each shortcut on the HP and MP bars.
 
-* **Maxed Stats** highlights capped attributes in gold and adds an X/8 count next to your name. The count stays white until all eight are maxed, when it turns gold. HP and MP count too. Equipment bonuses are subtracted before comparing each stat with your class limit. Hover over a stat or the HP or MP bar in either HUD to see the maximum for your class. The limit disappears when you move away.
+* **Maxed Stats** highlights capped attributes in gold and adds an X/8 count next to your name. The count stays white until all eight are maxed, when it turns gold. HP and MP count too. Equipment bonuses are subtracted before comparing each stat with your class limit. Hover over a stat in either HUD to see **base stat / class cap**. A Paladin with 45 DEF including 20 from gear sees **Base DEF 25/25**. Hover over HP or MP to compare your base capacity with the class cap. Taking damage or casting a spell leaves that number unchanged. The highlighted row follows your pointer.
+  * The number after **|** on each stat tells you how many standard potions you need at your current level. Life and Mana potions add five points each, so a gap of six takes two potions. Other stat potions add one point each. Moving away restores the usual display, including any HP and MP potion counts.
 * **Fame Guard** starts **Off**. Select it to cycle through **Mundane**, **Thirsty**, **Both** and **Off**. Mundane blocks abilities. Thirsty blocks items marked as potions in your own inventory, including stat potions and potions used through shortcuts. You can still Shift-click a potion directly in a ground bag. Choose **Both** to block abilities and inventory potions together. Blocked actions play the error sound.
 
-While **Hexed**, a player takes one of 44 randomly selected forms until the effect ends. Their class and equipment stay the same. Below 20% HP, player sprites pulse red in both graphics modes. Damage Flash controls the separate flash at the screen edges.
+Your stars appear at the top left in the Realm, Nexus and dungeons. Legacy Rankings replaces that badge. Your account fame and gold stay at the top right in both HUDs.
 
-In **Options → Graphics**, enable Enhanced Graphics for sharp water reflections, gentle ripples and short, color-matched projectile trails. The Mad Lab’s green and blue vats bubble and cast a faint glow on the surrounding floor. Ripples fade as they reach the shoreline and at the end of their lifetime. Ambient occlusion adds contact shading around solid objects and along the foot of block walls. Sprite shadows soften as they turn edge-on. The original player skin palette gets a gentler response than metal and cloth.
+While **Hallucinating**, you see random creature sprites in place of players and other objects. The same object keeps its disguise until your vision clears. Its behavior stays the same. While **Hexed**, a player takes one of 44 randomly selected forms until the effect ends. Their class and equipment stay the same. Below 20% HP, player sprites pulse red in both graphics modes. Damage Flash controls the separate flash at the screen edges.
+
+In **Options → Graphics**, enable Enhanced Graphics for sharp water reflections, gentle ripples and short, color-matched projectile trails. The Mad Lab’s green and blue vats have bubbles that swell and burst directly in the water texture. Both cast a faint glow on the surrounding floor. Ripples fade as they reach the shoreline and at the end of their lifetime. Ambient occlusion adds contact shading around solid objects and along the foot of block walls. Sprite shadows soften as they turn edge-on. The original player skin palette gets a gentler response than metal and cloth.
 
 Enhanced Graphics includes color grading on supported GPUs. The lightweight renderer skips this pass. **Projectile Glow** appears when Enhanced Graphics is active. It starts on and remembers your choice. Physical shots generally use 20% of the magic glow. The pale White Bullet uses 29%. Weapons determine player shot lighting, and each enemy attack has its own setting. Turning glow off keeps short motion trails.
 

@@ -770,6 +770,18 @@ namespace Tide {
             island.Fade(3.1f);
             options.Values[0]=true;
             yield return null;yield return new WaitForEndOfFrame();Capture("MadLabClear");
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-tide-display")>=0) {
+                // Sample the actual shader clock at a fixed rate, independent of PNG encoding time.
+                int oldRate=Time.captureFramerate;
+                bool oldMana=options.Values[17];
+                controls.Rotation=.16f;options.Values[17]=false;
+                Time.captureFramerate=20;
+                for(int frame=0;frame<100;frame++) {
+                    yield return new WaitForEndOfFrame();
+                    Capture("Vats"+frame.ToString("D3"));
+                }
+                Time.captureFramerate=oldRate;options.Values[17]=oldMana;
+            }
             if(playerFixture.HexForm!=0) throw new InvalidOperationException("Hexed form stuck");
             Debug.Log("TIDE Hexed sprite group and restoration, Mad Lab vat fixture OK");
             // A broad pool and a thin channel exercise opposite banks and inner corners.
@@ -1032,6 +1044,17 @@ namespace Tide {
             hero.HasFame=true;hero.Stat[57]=190;hero.Stat[58]=400;
             yield return null;yield return new WaitForEndOfFrame();Capture("Legacy");
             if(post.enabled||!c.Legacy) throw new InvalidOperationException("Legacy interface");
+            int savedClass=hero.Type;
+            Frame warrior=c.Catalog.VintageHero(0x31d,0,false,new Frame());
+            Frame knight=c.Catalog.VintageHero(0x31e,0,false,new Frame());
+            Frame archer=c.Catalog.VintageHero(0x307,0,false,new Frame());
+            if(warrior.X!=archer.X+32||warrior.Y!=archer.Y||warrior.X==knight.X&&warrior.Y==knight.Y)
+                throw new InvalidOperationException("Wrong Warrior or Knight portrait");
+            hero.Type=0x31d;hero.Kind=types.Get(hero.Type);
+            yield return null;yield return new WaitForEndOfFrame();Capture("LegacyWarrior");
+            hero.Type=0x31e;hero.Kind=types.Get(hero.Type);
+            yield return null;yield return new WaitForEndOfFrame();Capture("LegacyKnight");
+            hero.Type=savedClass;hero.Kind=types.Get(hero.Type);
             Vector2 oldHover=reviewPointer;
             reviewPointer=new Vector2(512,155);
             yield return null;yield return new WaitForEndOfFrame();Capture("LegacyHP");
@@ -1060,6 +1083,18 @@ namespace Tide {
             reviewPad=false;
             reviewPointer=new Vector2((options.Values[1]?520:440)+144*.6f,313*.6f);
             yield return null;yield return new WaitForEndOfFrame();Capture("StatCap");
+            if(WorldPack.BaseStat(hero.Stat,3)!=25||hero.Stat[21]!=45)
+                throw new InvalidOperationException("Expected 25 base DEF with +20 equipment");
+            reviewPointer=new Vector2(reviewPointer.x,343*.6f);
+            yield return null;yield return new WaitForEndOfFrame();Capture("StatCapPartial");
+            int priorHP=hero.Stat[0],priorMP=hero.Stat[3];
+            hero.Stat[0]=719;hero.Stat[3]=211;
+            reviewPointer=new Vector2(reviewPointer.x,262*.6f);
+            yield return null;yield return new WaitForEndOfFrame();Capture("StatCapHP");
+            reviewPointer=new Vector2(reviewPointer.x,288*.6f);
+            yield return null;yield return new WaitForEndOfFrame();Capture("StatCapMP");
+            hero.Stat[0]=priorHP;hero.Stat[3]=priorMP;
+            reviewPointer=new Vector2(reviewPointer.x,313*.6f);
             options.Values[Options.Maxed]=false;
             yield return null;yield return new WaitForEndOfFrame();Capture("StatCapOff");
             options.Values[Options.Maxed]=true;
@@ -1072,6 +1107,25 @@ namespace Tide {
             reviewPad=false;
             reviewPointer=new Vector2((options.Values[1]?520:440)+144*.6f,311*.6f);
             yield return null;yield return new WaitForEndOfFrame();Capture("StatCapLegacy");
+            reviewPointer=new Vector2(reviewPointer.x,257*.6f);
+            yield return null;yield return new WaitForEndOfFrame();Capture("StatCapLegacyHP");
+            Debug.Log("TIDE base stat hover, +20 DEF and class limits OK");
+            options.Values[Options.Legacy]=false;
+            reviewPointer=Vector2.zero;
+            island.Labels.Clear();
+            yield return null;yield return new WaitForEndOfFrame();Capture("ClearSight");
+            island.ApplyConditions(hero,1<<8);
+            island.Fade(.8f);
+            yield return null;yield return new WaitForEndOfFrame();Capture("Hallucinating");
+            int look=hero.Illusion,friend=island.Actors[1900].Illusion;
+            if(look<0||friend<0||c.Catalog.IllusionFrame(look).W==0)
+                throw new InvalidOperationException("Hallucinating failed to replace both sprites");
+            yield return null;yield return new WaitForEndOfFrame();
+            if(hero.Illusion!=look||island.Actors[1900].Illusion!=friend)
+                throw new InvalidOperationException("Unstable hallucination");
+            island.ApplyConditions(hero,0);island.Labels.Clear();
+            yield return null;yield return new WaitForEndOfFrame();Capture("SightRestored");
+            Debug.Log("TIDE Hallucinating on player and nearby sprites OK");
             reviewPointer=priorPoint;reviewPad=priorPad;
             options.Values[Options.FameRanks]=options.Values[Options.ClassicChat]=false;
             options.Values[Options.Maxed]=false;options.Values[Options.Legacy]=true;

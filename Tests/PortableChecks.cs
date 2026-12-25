@@ -192,6 +192,18 @@ namespace Tide.Net {
             Expect(h.Condition(2)&&h.Mana==0&&w.Bolts.Count==0,"vampire Quiet blocks casts");
             for(int j=0;j<210;j++)w.Step(1f/60,0,0);
             Expect(!h.Condition(2),"Quiet expires");
+            w.Damage(h,new Bolt { Source=0xdd0,Pattern=t.Shot(0xdd0,0) });
+            Expect(h.Condition(9)&&h.Condition(2),"Mask Shaman applies Hallucinating and Quiet together");
+            for(int j=0;j<75;j++)w.Step(1f/60,0,0);
+            Expect(h.Condition(9)&&!h.Condition(2),"Quiet ends before the hallucination");
+            for(int j=0;j<180;j++)w.Step(1f/60,0,0);
+            Expect(!h.Condition(9),"Mask Shaman hallucination expires");
+            h.Stat[12]=0xa51;w.Use(4,0,0);
+            Expect(h.Condition(9)&&h.Stat[12]==-1,"Magic Mushroom starts hallucination");
+            w.elapsed+=29.9f;w.AdvanceConditions();
+            Expect(h.Condition(9),"Magic Mushroom duration");
+            w.elapsed+=.2f;w.AdvanceConditions();
+            Expect(!h.Condition(9),"Magic Mushroom expires");
             w=Make(t,pack,0x31e);
             h=w.hero;
             var target=w.Add(0x652,(int)h.X,(int)h.Y);

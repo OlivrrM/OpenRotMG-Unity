@@ -10,6 +10,10 @@ namespace Tide.Net {
         internal static readonly string[] Names={"Nexus","Realm","Pirate Cave","Undead Lair","Vault","Tutorial","Kitchen","Oryx's Chamber"};
         internal static readonly int[] Stats={0,3,20,21,22,28,26,27};
         internal static readonly int[] Boosts={46,47,48,49,50,53,51,52};
+        // HP and MP use permanent capacity, independent of damage or casting.
+        internal static int BaseStat(int[] stats,int index) {
+            return stats[Stats[index]]-stats[Boosts[index]];
+        }
         // The online HUD needs only the class table at the front of the portable pack.
         static Dictionary<int,Starter> ReadClasses(BinaryReader r) {
             if(r.ReadInt32()!=0x504f5231) throw new InvalidDataException();
@@ -28,10 +32,16 @@ namespace Tide.Net {
         internal class Starter {
             public int Weapon,Ability;
             public readonly int[] Value=new int[8],Limit=new int[8],Growth=new int[8];
+            public int PotionsToMax(int[] stats,int index) {
+                // Standard permanent Life and Mana potions grant five, all others one.
+                int amount=index<2?5:1;
+                int missing=Math.Max(0,Limit[index]-BaseStat(stats,index));
+                return (missing+amount-1)/amount;
+            }
             public int CountMaxed(int[] stats,out int mask) {
                 int total=0;mask=0;
                 for(int i=0;i<8;i++) {
-                    if(stats[Stats[i]]-stats[Boosts[i]]<Limit[i]) continue;
+                    if(BaseStat(stats,i)<Limit[i]) continue;
                     mask|=1<<Stats[i];total++;
                 }
                 return total;
@@ -59,7 +69,7 @@ namespace Tide.Net {
             public float Seconds;
         }
         internal readonly Dictionary<int,Power> Powers=new Dictionary<int,Power>();
-        internal readonly Dictionary<int,Effect> OnHit=new Dictionary<int,Effect>();
+        internal readonly Dictionary<int,List<Effect>> OnHit=new Dictionary<int,List<Effect>>();
         internal readonly HashSet<int> StasisImmune=new HashSet<int>();
         readonly byte[] bytes;
         public WorldPack(byte[] source) {
@@ -97,7 +107,10 @@ namespace Tide.Net {
                 if(r.BaseStream.Position==bytes.Length)return;
                 for(int n=r.ReadUInt16();n>0;n--) {
                     int key=r.ReadUInt16()*256+r.ReadByte();
-                    OnHit[key]=new Effect { Id=r.ReadByte(),Seconds=r.ReadSingle() };
+                    // One shot can carry multiple conditions with different lifetimes.
+                    List<Effect> effects;
+                    if(!OnHit.TryGetValue(key,out effects)) OnHit[key]=effects=new List<Effect>(1);
+                    effects.Add(new Effect { Id=r.ReadByte(),Seconds=r.ReadSingle() });
                 }
                 for(int n=r.ReadUInt16();n>0;n--) {
                     int key=r.ReadUInt16();

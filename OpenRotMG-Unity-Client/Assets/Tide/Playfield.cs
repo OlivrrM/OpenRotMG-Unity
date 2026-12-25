@@ -183,9 +183,10 @@ namespace Tide {
                 c.Label(label.Text,(p.x-c.Origin)/.6f,y-14,24,label.Color,true,true,360);
             }
             Details(w,pad,opt);
-            if(c.FameRanks||w.Map=="Nexus")
+            // Account counters travel with the player. Survival has its own wave HUD.
+            Island coast=w as Island;
+            if(coast==null||!coast.Survival) {
                 c.RankPanel((left-c.Origin)/.6f+6,player.Stat[30],player.Stat[57],114);
-            if(w.Map=="Nexus") {
                 float rx=(right-c.Origin)/.6f-24;
                 string credits=player.Stat[35].ToString(),fame=player.Stat[39].ToString();
                 float goldX=rx-c.Measure(credits,18,false)-6;
@@ -233,7 +234,6 @@ namespace Tide {
             if(opt.Values[18]) BagContents();
             slotOptions=opt;
             Sidebar(w,pad);
-            Island coast=w as Island;
             if(coast!=null&&coast.Survival) TravelGuide(coast);
             if(w.Map=="Tutorial") Lesson(w,pad);
         }
@@ -354,6 +354,17 @@ namespace Tide {
             bool flip;
             Frame f=tile.Animate(a.Facing,a.FacesLeft,a.StepFrame,out flip);
             if(a.Kind.Enemy||a.Kind.Player) a.Palette=c.Catalog.Colors(f,d);
+            bool illusion=false;
+            if(d.Connected==0&&d.Cap.W==0) {
+                int index=types.Hallucination(player,a);
+                if(index>=0) {
+                    Frame replacement=c.Catalog.IllusionFrame(index);
+                    if(replacement.W>0) {
+                        if(!a.Kind.Player) scale*=Mathf.Min(1.5f,f.W/(float)replacement.W);
+                        f=replacement;flip=false;illusion=true;
+                    }
+                }
+            }
             float sw=f.W*scale,sh=f.H*scale,sx=p.x-sw*.5f;
             if(f.W>tile.W) sx+=(flip?-1:1)*sw*.25f;
             float foot=p.y;
@@ -370,7 +381,7 @@ namespace Tide {
             int first=c.QuadCount;
             c.Outline(f,sx,foot-sh,sw,sh,flip,a.Flash>0?0xff5959:0xffffff,alpha,4,a.Kind.Player&&a.Stat[59]!=-1);
             if(a.Kind.Player) {
-                if(art==a.Type) c.Costume(f,sx,foot-sh,scale,flip,a==player?previewClothing:a.Stat[32],a==player?previewTrim:a.Stat[33],alpha);
+                if(!illusion&&art==a.Type) c.Costume(f,sx,foot-sh,scale,flip,a==player?previewClothing:a.Stat[32],a==player?previewTrim:a.Stat[33],alpha);
                 if(!projecting&&a.Critical) c.CriticalFrom(first);
             }
             if(projecting) return;

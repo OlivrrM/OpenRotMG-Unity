@@ -240,6 +240,19 @@ namespace Tide {
             world.Actors[12].Place(54.6f,33);world.Actors[12].Stat[30]=41;
             Actor boss=new Actor(13,3425,types.Get(3425));
             boss.Place(15,23);world.Quest=boss.Id;world.Actors[boss.Id]=boss;
+            string priorMap=world.Map;
+            int priorFame=me.Stat[39],priorStars=me.Stat[30];
+            bool priorWide=options.Values[1],priorRanks=options.Values[Options.FameRanks];
+            world.Map="Realm";me.Stat[39]=194;me.Stat[30]=21;
+            options.Values[1]=true;options.Values[Options.FameRanks]=false;
+            boss.Place(90,5);
+            yield return null;yield return new WaitForEndOfFrame();Capture("RealmCounters");
+            options.Values[1]=false;options.Values[Options.FameRanks]=true;
+            boss.Place(15,1);
+            yield return null;yield return new WaitForEndOfFrame();Capture("RealmLegacyRank");
+            me.Stat[39]=priorFame;me.Stat[30]=priorStars;
+            world.Map=priorMap;options.Values[1]=priorWide;options.Values[Options.FameRanks]=priorRanks;
+            boss.Place(15,23);
             remote.Accept(new Writer().Text("Wildnub").Int(11).Int(18).Byte(6).Text("").Text("Thanks for the heal!").End(25));
             world.Say("Connected!");
             world.AddMessage("#Oryx the Mad God",-1,"","You are food for my minions!");
@@ -545,6 +558,12 @@ namespace Tide {
                 }
             }
             yield return null;yield return new WaitForEndOfFrame();Capture("PortalLoot");
+            Vector2 priorHover=reviewPointer;
+            reviewPointer=new Vector2((options.Values[1]?520:440)+160*.6f,516*.6f);
+            yield return null;yield return new WaitForEndOfFrame();Capture("PortalEnter");
+            reviewPointer=new Vector2((options.Values[1]?520:440)+122*.6f,546*.6f);
+            yield return null;yield return new WaitForEndOfFrame();Capture("PortalIchor");
+            reviewPointer=priorHover;
             int overlapStart=sent.Count;
             Vector2 savedPointer=controls.Pointer;
             controls.Pointer=new Vector2((options.Values[1]?520:440)+160*.6f,516*.6f);

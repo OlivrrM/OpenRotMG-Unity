@@ -301,6 +301,11 @@ namespace Tide {
             float distance=Mathf.Min((right-FocusX-25)/Mathf.Max(.001f,Mathf.Abs(dir.x)),
                 (dir.y<0?focusY-25:335-focusY)/Mathf.Max(.001f,Mathf.Abs(dir.y)));
             pos=focus+dir*distance;
+            // Reserve both corners for rank and currency. Move the hit target
+            // with its portrait so it can still be expanded at a shallow angle.
+            float rankEnd=left+(c.FameRanks?106:34);
+            float moneyStart=right-44-.6f*(c.Measure(player.Stat[35].ToString(),18,false)+c.Measure(player.Stat[39].ToString(),18,false));
+            if(pos.x<rankEnd+24||pos.x>moneyStart-24) pos.y=Mathf.Max(45,pos.y);
             bool hover=!pad.Pad&&Mathf.Abs(pad.Pointer.x-pos.x)<16&&Mathf.Abs(pad.Pointer.y-pos.y)<16;
             float width=38,height=38;
             int lines=0;
@@ -312,7 +317,8 @@ namespace Tide {
                 height=84+Mathf.Max(0,lines-1)*17;
             }
             float x=(Mathf.Clamp(pos.x,left+width*.3f+18,right-width*.3f-18)-c.Origin)/.6f-width/2;
-            float y=Mathf.Clamp(pos.y,height*.3f+18,342-height*.3f)/.6f-height/2;
+            float minY=c.Origin+x*.6f<rankEnd+10||c.Origin+(x+width)*.6f>moneyStart-10?34:18;
+            float y=Mathf.Clamp(pos.y,height*.3f+minY,342-height*.3f)/.6f-height/2;
             Vector2 mid=new Vector2(c.Origin+(x+width/2)*.6f,(y+height/2)*.6f);
             float extent=Mathf.Min(width/Mathf.Max(.001f,Mathf.Abs(dir.x)),height/Mathf.Max(.001f,Mathf.Abs(dir.y)))*.3f;
             Vector2 root=mid+dir*extent;

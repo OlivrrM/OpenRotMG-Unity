@@ -9,7 +9,7 @@ namespace Tide {
         public int InventoryIndex=-1,HeldIndex=-1;
         const int MaxGold=0xffdc46;
         System.Collections.Generic.Dictionary<int,WorldPack.Starter> limits;
-        int maxMask,maxCount;
+        int maxMask,maxCount,statFocus=-1;
         WorldPack.Starter classStats;
         static readonly string[] statLabels={"HP","MP","ATT","DEF","SPD","DEX","VIT","WIS"};
         void UpdateCaps() {
@@ -33,20 +33,63 @@ namespace Tide {
             }
             float row=(y-(legacy?292:306))/(legacy?13:15);
             if(row<0||row>=3) return -1;
-            if(!legacy&&(x<28||x>=112&&x<114)) return -1;
-            return 2+2*(int)row+(x>=(legacy?100:114)?1:0);
+            return 2+2*(int)row+(x>=100?1:0);
         }
-        void StatTooltip(float px,float py) {
-            if(classStats==null) return;
-            int i=HoverStat(px,py,c.Legacy);
+        void StatTooltip(float py) {
+            int i=statFocus;
             if(i<0) return;
-            int y=(int)py-26;
-            c.PanelShadow(-144,y,140,52);
-            c.Bevel(-144,y,140,52,0x9b9b9b,4);
-            c.Bevel(-143,y+1,138,50,Dark,4);
-            c.Label(c.Catalog.Label(player.Type),-74,y+6,16,0xffffff,true,true,128);
-            c.Label("Max "+statLabels[i],-132,y+27,14,Gray,false,false,78);
-            c.Label(classStats.Limit[i].ToString(),-37,y+25,16,MaxGold,true,true,42);
+            int bonus=player.Stat[WorldPack.Boosts[i]];
+            int h=bonus==0?72:92,y=(int)py-h/2;
+            int value=WorldPack.BaseStat(player.Stat,i),cap=classStats.Limit[i];
+            c.PanelShadow(-164,y,160,h);
+            c.Bevel(-164,y,160,h,0x9b9b9b,4);
+            c.Bevel(-163,y+1,158,h-2,Dark,4);
+            bool legacy=c.Legacy;
+            c.Legacy=false;
+            c.Label(c.Catalog.Label(player.Type),-84,y+6,16,0xffffff,true,true,144);
+            c.Label("Base "+statLabels[i],-153,y+27,14,Gray,false,false,65);
+            c.Label(value+"/"+cap,-50,y+25,16,value>=cap?MaxGold:0xffffff,true,true,72);
+            if(bonus!=0) {
+                c.Label("Equipment",-153,y+47,14,Gray,false,false,95);
+                c.Label((bonus>0?"+":"")+bonus,-32,y+46,14,bonus>0?0x81dc52:0xff7777,true,true,42);
+                y+=20;
+            }
+            c.Label(i==0?"Life pots to max":i==1?"Mana pots to max":"Potions to max",-153,y+47,14,Gray,false,false,105);
+            c.Label(classStats.PotionsToMax(player.Stat,i).ToString(),-32,y+46,14,0xffffff,true,true,32);
+            c.Legacy=legacy;
+        }
+        // Keep the divider and count aligned across both columns, even in the bitmap font.
+        void Remaining(int i,int divider,int y) {
+            string count=classStats.PotionsToMax(player.Stat,i).ToString();
+            c.RectAt(divider,y+1,1,11,statFocus==i?0xffffff:0xafafaf);
+            c.Label(count,divider+5,y,12,statFocus==i?0xffffff:0xdedede,true,false,i<2?25:18);
+        }
+        void ProgressStats() {
+            for(int i=2;i<8;i++) {
+                int x=(i&1)==0?12:100,y=(c.Legacy?292:306)+(i/2-1)*(c.Legacy?13:15);
+                bool selected=statFocus==i;
+                if(selected) {
+                    c.RectAt(x,y,88,c.Legacy?13:15,0x565656);
+                    c.RectAt(x,y,2,c.Legacy?13:15,0xffffff);
+                }
+                int stat=WorldPack.Stats[i],n=player.Stat[WorldPack.Boosts[i]];
+                string number=player.Stat[stat].ToString();
+                int top=y+(c.Legacy?0:1);
+                c.Label(statLabels[i],x+4,top,12,selected||c.Legacy?0xffffff:Gray,selected||c.Legacy,false,24,!c.Legacy);
+                c.Label(number,x+34,top,12,StatInk(stat,c.Legacy||n==0?0xffffff:n>0?0x81dc52:0xff7777),true,false,27,!c.Legacy);
+                Remaining(i,x+64,top);
+            }
+        }
+        void ProgressBar(int i,int y,int value,int maximum) {
+            int h=c.Legacy?13:16;
+            if(statFocus==i) {
+                c.RectAt(12,y,176,h,0xffffff,44);
+                c.RectAt(12,y,2,h,0xffffff);
+                c.RectAt(186,y,2,h,0xffffff);
+            }
+            int top=y+(c.Legacy?0:1);
+            c.Label(value+" / "+maximum,c.Legacy?103:94,top,c.Legacy?12:14,StatInk(WorldPack.Stats[i],0xffffff),true,true,c.Legacy?85:102);
+            Remaining(i,151,top);
         }
         int StatInk(int id,int normal) { return (maxMask&(1<<id))==0?normal:MaxGold; }
         void Bar(int y,int color,string text,int value,int max,bool hover) {
@@ -54,7 +97,8 @@ namespace Tide {
             c.RectAt(12,y,176*Mathf.Clamp01((float)value/Mathf.Max(1,max)),16,color);
             int ink=y==256?StatInk(0,0xffffff):y==280?StatInk(3,0xffffff):0xffffff;
             c.Label(text,14,y+1,14,ink);
-            if(hover) c.Label(value+" / "+max,113,y+1,14,ink,true,true,120);
+            if(statFocus>=0&&y!=232) ProgressBar(y==256?0:1,y,value,max);
+            else if(hover) c.Label(value+" / "+max,113,y+1,14,ink,true,true,120);
         }
         public static int PointSlot(Vector2 p,bool wide,bool legacy=false) {
             float x=(p.x-(wide?520:440))/.6f-14,y=p.y/.6f-(legacy?343:364);
@@ -283,7 +327,8 @@ namespace Tide {
             c.Label(label,54-c.Measure(label,12),y-2,12,ink,true,false,48,false);
             c.RectAt(60,y,120,9,0x202020);
             c.RectAt(60,y,120*Mathf.Clamp01((float)value/Mathf.Max(1,maximum)),9,color);
-            if(hover) c.Label(value+" / "+maximum,120,y-2,12,ink,true,true,112);
+            if(statFocus>=0) ProgressBar(y==253?0:1,y-2,value,maximum);
+            else if(hover) c.Label(value+" / "+maximum,120,y-2,12,ink,true,true,112);
         }
         void VintageStat(int x,int y,string name,int stat) {
             c.Label(name+": "+player.Stat[stat],x,y,12,StatInk(stat,0xffffff),true,false,82,false);
@@ -316,6 +361,7 @@ namespace Tide {
             if(hover) c.Label(current+"/"+(goal<0?"MAX":goal.ToString()),140,233,11,0xffffff,true,true,78);
             VintageBar(253,0xcd101a,"HP:",player.Life,player.Stat[0],hover);
             VintageBar(270,0x3931fc,"MP:",player.Mana,player.Stat[3],hover);
+            if(statFocus>=0) { ProgressStats();return; }
             VintageStat(17,293,"ATT",20);VintageStat(103,293,"DEF",21);
             VintageStat(17,306,"SPD",22);VintageStat(103,306,"DEX",28);
             VintageStat(17,319,"VIT",26);VintageStat(103,319,"WIS",27);
@@ -327,6 +373,8 @@ namespace Tide {
             float px=(pad.Pointer.x-right)/.6f,py=pad.Pointer.y/.6f;
             MapBox(w,pad);
             UpdateCaps();
+            statFocus=classStats!=null&&!pad.Pad&&(!TouchDeck.Mobile||pad.TouchPointer)&&InventoryIndex<0&&HeldIndex<0
+                ?HoverStat(px,py,c.Legacy):-1;
             if(c.Legacy) VintagePanel(pad,px,py);
             else {
                 c.Portrait(player.Type,10,204,20,previewClothing,previewTrim);
@@ -341,11 +389,14 @@ namespace Tide {
                 else Bar(232,0x5a8025,"Lvl "+player.Stat[7],player.Stat[6],player.Stat[5],hoverBar);
                 Bar(256,0xe03434,"HP",player.Life,player.Stat[0],hoverBar);
                 Bar(280,0x6084e0,"MP",player.Mana,player.Stat[3],hoverBar);
-                Stat(58,307,"ATT",20,48); Stat(144,307,"DEF",21,49);
-                Stat(58,322,"SPD",22,50); Stat(144,322,"DEX",28,53);
-                Stat(58,337,"VIT",26,51); Stat(144,337,"WIS",27,52);
+                if(statFocus>=0) ProgressStats();
+                else {
+                    Stat(58,307,"ATT",20,48); Stat(144,307,"DEF",21,49);
+                    Stat(58,322,"SPD",22,50); Stat(144,322,"DEX",28,53);
+                    Stat(58,337,"VIT",26,51); Stat(144,337,"WIS",27,52);
+                }
             }
-            if(slotOptions.Values[21]) for(int i=0;i<2;i++) {
+            if(statFocus<0&&slotOptions.Values[21]) for(int i=0;i<2;i++) {
                 int amount=types.Potions(player,i==1).Doses;
                 c.Label(amount.ToString(),179,c.Legacy?251+i*17:257+i*24,12,0xffffff,true,true,16);
             }
@@ -384,7 +435,7 @@ namespace Tide {
             int item=hover>=0?player.Stat[8+hover]:loot>=0&&bag!=null?bag.Stat[8+loot]:-1;
             if(item>=0) ItemTooltip(w,pad,item,hover,InventoryIndex>=0?322+44*(InventoryIndex/4):py-50);
             else if(shop!=null) ItemTooltip(w,pad,shop.Stat[34],ShopPreview,py-50,shop);
-            else if(!pad.Pad&&(!TouchDeck.Mobile||pad.TouchPointer)&&InventoryIndex<0&&HeldIndex<0) StatTooltip(px,py);
+            else StatTooltip(py);
             c.Origin=80;
         }
     }
