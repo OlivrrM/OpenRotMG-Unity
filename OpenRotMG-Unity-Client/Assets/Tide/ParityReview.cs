@@ -366,6 +366,18 @@ namespace Tide {
                     throw new InvalidOperationException("Wrong potion shortcut target");
             }
             Debug.Log("TIDE Healing Ichor and Greater Magic shortcuts, mixed item and full bar protection OK");
+            int blockedAt=sent.Count,errorSounds=0;var previousSound=world.Sound;
+            world.Sound=delegate(int src,int kind){if(kind==9) errorSounds++;};
+            options.Values[Options.Mundane]=options.Values[Options.Thirsty]=true;
+            UseOwned(1); Quick(me,1);QuickPotion(false);QuickPotion(true);Grab(me,4,true);
+            if(sent.Count!=blockedAt||errorSounds!=5) throw new InvalidOperationException("Fame Guard blocking");
+            loot.Place(me.X,me.Y);world.Actors[loot.Id]=loot;Grab(loot,0,true);world.Actors.Remove(loot.Id);
+            me.Stat[12]=0x152d;Quick(me,4);
+            options.Values[Options.Thirsty]=false;QuickPotion(false);
+            if(sent.Count!=blockedAt+3||sent[blockedAt].Id!=30||sent[blockedAt+1].Id!=30||sent[blockedAt+2].Id!=30)
+                throw new InvalidOperationException("Fame Guard exceptions");
+            options.Values[Options.Mundane]=false;world.Sound=previousSound;
+            Debug.Log("TIDE Fame Guard blocks abilities and owned potions, allows bags and pets OK");
             me.Life=me.Stat[0];me.Mana=me.Stat[3];
             me.Stat[12]=0xa22;me.Stat[13]=me.Stat[14]=me.Stat[15]=-1;
             Go(Page.Pause);
@@ -518,6 +530,32 @@ namespace Tide {
             world.Actors[106]=cave;
             if(!cave.Kind.Portal||c.Catalog.Find(cave.Type).ShowName) throw new InvalidOperationException("Dungeon label");
             yield return null;yield return new WaitForEndOfFrame();Capture("DungeonEntrance");
+            loot.Place(cave.X,cave.Y);world.Actors[loot.Id]=loot;
+            int[] lootItems={0xa23,0xa22,0x707,0xaec,0xa97,0x152d,0xa2e,0x1541};
+            for(int j=0;j<8;j++) {
+                loot.Stat[8+j]=lootItems[j];
+                int x=34+j%4*44,y=546+j/4*34;
+                if(Painter.LootIndex(x,y,true)!=j||Painter.PortalButton(x,y)||
+                    Painter.LootIndex(x,528+j/4*44)!=j) throw new InvalidOperationException("Portal loot slot");
+                for(int layout=0;layout<2;layout++) {
+                    bool vintage=layout==1;
+                    int sx=j<2?99:j%2==0?52:139;
+                    int sy=j<2?(vintage?257+j*17:264+j*24):(vintage?299+13*(j/2-1):313+15*(j/2-1));
+                    if(Painter.HoverStat(sx,sy,vintage)!=j) throw new InvalidOperationException("Stat hover");
+                }
+            }
+            yield return null;yield return new WaitForEndOfFrame();Capture("PortalLoot");
+            int overlapStart=sent.Count;
+            Vector2 savedPointer=controls.Pointer;
+            controls.Pointer=new Vector2((options.Values[1]?520:440)+160*.6f,516*.6f);
+            controls.Click=true;PointerActions();controls.Click=false;controls.Pointer=savedPointer;
+            if(sent.Count!=overlapStart+1||sent[overlapStart].Id!=3||new Reader(sent[overlapStart].Body).Int()!=cave.Id)
+                throw new InvalidOperationException("Overlapping dungeon action");
+            Tap(loot,0,0);Tap(loot,0,0);
+            if(sent.Count!=overlapStart+2||sent[overlapStart+1].Id!=65)
+                throw new InvalidOperationException("Overlapping loot action");
+            world.Actors.Remove(loot.Id);
+            Debug.Log("TIDE overlapping portal and loot, all eight class cap targets OK");
             world.Actors.Remove(106);
             Actor bank=new Actor(107,0x1cb,types.Get(0x1cb));bank.Stat[2]=60;bank.Place(me.X+.2f,me.Y-.9f);
             world.Actors[107]=bank;

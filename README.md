@@ -16,11 +16,11 @@ Available for **Windows (32-bit and 64-bit), Android (ARMv7) and Xbox 360**.
 <td width="50%" valign="top"><img src="Docs/Xbox360.gif" alt="Opening the Xbox Guide over the OpenRotMG title screen on a real Xbox 360"><br><b>Xbox 360</b><br>Play the tutorial and singleplayer offline on a compatible Xbox 360. Save your character on the console and pick up where you left off.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="Docs/Spellfire.gif" alt="Glowing projectiles over lava and a rippling shoreline in widescreen"><br><b>Enhanced graphics</b><br>The optional Enhanced Graphics mode adds water reflections, moving shadows and glowing spells while keeping the original pixel art.</td>
+<td width="50%" valign="top"><img src="Docs/Spellfire.gif" alt="Glowing projectiles over lava and a rippling shoreline in widescreen"><br><b>Enhanced graphics</b><br>The optional Enhanced Graphics mode adds water reflections, moving shadows, glowing spells and bubbling chemical pools in the Mad Lab.</td>
 <td width="50%" valign="top"><img src="Docs/Compact.png" alt="Dual touch sticks and a directional aiming guide"><br><b>Touch controls</b><br>Move and aim with twin touch sticks on Android. Cast abilities, collect loot and manage your inventory from the touchscreen.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="Docs/Quality.png" alt="QoL settings with Item Tiers, Mana Bar and Bag Previews enabled"><br><b>Quality of life</b><br>In <b>Options → QoL</b>, enable health and mana bars, preview nearby loot, show item tiers and highlight maxed stats in gold. Bind HP and MP shortcuts in <b>Options → Hot Keys</b>. They use regular potions first, then other items that restore only that resource.</td>
+<td width="50%" valign="top"><img src="Docs/Quality.png" alt="QoL settings with Item Tiers, Mana Bar and Bag Previews enabled"><br><b>Quality of life</b><br>In <b>Options → QoL</b>, turn on health bars, loot previews or item tiers. Maxed Stats highlights capped stats in gold and shows class limits on hover. Fame Guard can block abilities or inventory potions. Bind HP and MP shortcuts in <b>Hot Keys</b>.</td>
 <td width="50%" valign="top"><img src="Docs/Loot.gif" alt="Taking a potion and moving to the next item in a loot bag"><br><b>Controller</b><br>Use twin sticks to move and aim independently. Navigate menus, compare equipment, collect loot and cast abilities from the controller.</td>
 </tr>
 </table>

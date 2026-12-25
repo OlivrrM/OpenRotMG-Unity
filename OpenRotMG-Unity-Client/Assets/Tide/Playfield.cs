@@ -15,6 +15,8 @@ namespace Tide {
             return new Vector2(FocusX+a*cos-b*sin,focusY+(b*cos+a*sin)*PitchCos);
         }
         int previewClothing,previewTrim;
+        readonly System.Collections.Generic.Dictionary<Actor,float> statusRows=
+            new System.Collections.Generic.Dictionary<Actor,float>();
 #if UNITY_STANDALONE_WIN
         public bool LiquidProbe;
 #endif
@@ -162,13 +164,22 @@ namespace Tide {
                 c.Draw(f,p.x-bw*.5f,p.y-bh*.5f,bw,bh,enhanced?4:0,false,0xffffff,255,false,angle);
             }
             c.GroundDepth(flight,focusY,pivot.z+cameraUp.z*.5f);
-            foreach(EventLabel label in w.Labels) {
+            // Conditions can arrive together (e.g. Stunned, Speedy and Hexed
+            // in the lab). Preserve the stagger and keep older captions above.
+            statusRows.Clear();
+            for(int j=w.Labels.Count-1;j>=0;j--) {
+                EventLabel label=w.Labels[j];
                 if(label.Time>label.Lifetime) continue;
                 Actor subject=label.Target;
                 Vector2 p=subject==null?Project(label.X,label.Y):Project(subject.X,subject.Y);
-                Definition d=subject==null?null:c.Catalog.Find(subject.Type);
+                Definition d=subject==null?null:c.Catalog.Find(subject.HexForm!=0?subject.HexForm:subject.Type);
                 float height=d!=null&&d.Tiles.Length>0?d.Tiles[0].H*subject.Stat[2]*.001f:.8f;
                 float y=(p.y-height*size)/.6f-20-40*(1-label.Time/label.Lifetime);
+                if(subject!=null&&label.Condition!=0) {
+                    float below;
+                    if(statusRows.TryGetValue(subject,out below)) y=Mathf.Min(y,below-26);
+                    statusRows[subject]=y;
+                }
                 c.Label(label.Text,(p.x-c.Origin)/.6f,y-14,24,label.Color,true,true,360);
             }
             Details(w,pad,opt);
@@ -313,7 +324,9 @@ namespace Tide {
         }
         void DrawActor(World w,Actor a,Options opt) {
             Vector2 p=Project(a.X,a.Y);
-            Definition d=c.Catalog.Find(a.Type);
+            int art=a.Kind.Player?types.PlayerArt(a):a.Type;
+            Definition d=c.Catalog.Find(art);
+            if(art!=a.Type&&(d==null||d.Tiles.Length==0)) { art=a.Type;d=c.Catalog.Find(art); }
             if(a.Type==0x1ca&&a.Stat[34]>0) d=c.Catalog.Find(a.Stat[34])??d;
             if(d==null) {
                 int fallback=a==player?C.Fox:a.Kind.Player?C.Friend:a.Kind.Enemy?C.Bug:
@@ -322,11 +335,11 @@ namespace Tide {
                 return;
             }
             if(d.Ground) return;
-            Frame tile=d.Select(a.Id,a.Stat[61],Time.time);
+            Frame tile=d.Select(a.Id,art==a.Type?a.Stat[61]:0,Time.time);
             bool drawn=false;
 #if !UNITY_XBOX360
             Island testWorld=w as Island;
-            if(testWorld!=null&&testWorld.Story!=null&&a.Look>=0) {
+            if(art==a.Type&&testWorld!=null&&testWorld.Story!=null&&a.Look>=0) {
                 tile=Canvas2D.ArtFrame(testWorld.Story,a.Look,Time.time);drawn=true;
             }
 #endif
@@ -357,7 +370,7 @@ namespace Tide {
             int first=c.QuadCount;
             c.Outline(f,sx,foot-sh,sw,sh,flip,a.Flash>0?0xff5959:0xffffff,alpha,4,a.Kind.Player&&a.Stat[59]!=-1);
             if(a.Kind.Player) {
-                c.Costume(f,sx,foot-sh,scale,flip,a==player?previewClothing:a.Stat[32],a==player?previewTrim:a.Stat[33],alpha);
+                if(art==a.Type) c.Costume(f,sx,foot-sh,scale,flip,a==player?previewClothing:a.Stat[32],a==player?previewTrim:a.Stat[33],alpha);
                 if(!projecting&&a.Critical) c.CriticalFrom(first);
             }
             if(projecting) return;

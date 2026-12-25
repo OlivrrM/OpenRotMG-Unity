@@ -406,7 +406,7 @@ namespace Tide {
                 if(active && !blocked && drag<0) {
                     if(controls.Shoot||controls.AutoFire) world.Shoot(angle);
                     if(controls.Cast) {
-                        world.Use(1,world.Me.X+controls.Aim.x*controls.Reach,world.Me.Y+controls.Aim.y*controls.Reach);
+                        UseOwned(1);
                     }
                     if(controls.Interact) { Interact(); if(world==null) return; }
                     if(controls.QuickSlot>=0) Quick(world.Me,controls.QuickSlot);
@@ -489,6 +489,12 @@ namespace Tide {
             Debug.Log("TIDE 1080 controller aim limits OK");
             Array.Clear(options.Values,0,options.Values.Length);
             if(c.HasExalt) yield return StartCoroutine(ReviewExalt());
+            if(!c.Legacy) {
+                if(Mathf.Abs(c.Measure("Paladin",15)-c.Measure("Paladin",16)*15/16)>.01f||
+                    Mathf.Abs(c.Measure("25",17)-c.Measure("25",18)*17/18)>.01f)
+                    throw new InvalidOperationException("Classic font sizing");
+                Debug.Log("TIDE intermediate sizes use the normal font OK");
+            }
             if(!Options.ExaltAvailable) {
                 var saved=new Profile {Temporary=true, Flags=(1L<<Options.Exalt)|(1L<<Options.LegacyMenus)|1L};
                 var restored=new Options(saved);
@@ -734,8 +740,39 @@ namespace Tide {
             if(post.enabled) throw new InvalidOperationException("Enhanced reset");
             options.Values[0]=true;
             Debug.Log("TIDE integrated color grading and wall fixture OK");
-            // A broad pool and a thin channel exercise opposite banks and inner corners.
             island.Actors.Clear();island.Actors.Add(1,playerFixture);
+            foreach(int form in types.Hexable) {
+                Definition look=c.Catalog.Find(form);
+                if(look==null||look.Tiles.Length==0||look.Tiles[0].W==0)
+                    throw new InvalidOperationException("Missing Hexed sprite "+form);
+            }
+            for(int y=32;y<=56;y++) for(int x=32;x<=56;x++) {
+                int dx=Mathf.Abs(x-44),dy=Mathf.Abs(y-44);
+                bool vat=dx>=1&&dx<=5&&dy<=3&&dx+dy<8;
+                island.Tiles[World.Cell(x,y)]=vat?(x<44?(dx==3?0x82:0xa9):(dx==3?0x83:0xa7)):0xd3;
+            }
+            controls.Rotation=.4f;
+            island.Labels.Clear();
+            island.ApplyConditions(playerFixture,(1<<27)|(1<<14)|(1<<6));
+            island.Fade(1.5f);
+            yield return null;yield return new WaitForEndOfFrame();Capture("LabConditions");
+            island.ApplyConditions(playerFixture,0);
+            island.Labels.Clear();
+            island.ApplyConditions(playerFixture,1<<27);
+            island.Fade(.8f);
+            yield return null;yield return new WaitForEndOfFrame();Capture("MadLab");
+            int hexArt=playerFixture.HexForm;
+            if(hexArt==0) throw new InvalidOperationException("Hexed form not drawn");
+            options.Values[0]=false;
+            yield return null;yield return new WaitForEndOfFrame();Capture("MadLabClassic");
+            if(playerFixture.HexForm!=hexArt) throw new InvalidOperationException("Hexed form changed on graphics toggle");
+            island.ApplyConditions(playerFixture,0);
+            island.Fade(3.1f);
+            options.Values[0]=true;
+            yield return null;yield return new WaitForEndOfFrame();Capture("MadLabClear");
+            if(playerFixture.HexForm!=0) throw new InvalidOperationException("Hexed form stuck");
+            Debug.Log("TIDE Hexed sprite group and restoration, Mad Lab vat fixture OK");
+            // A broad pool and a thin channel exercise opposite banks and inner corners.
             for(int y=32;y<=56;y++) for(int x=32;x<=56;x++) {
                 int dx=x-44,dy=y-50;
                 bool pool=dx*dx+dy*dy<24 || (x==47&&y>=40);
@@ -922,6 +959,12 @@ namespace Tide {
                 throw new InvalidOperationException("Incomplete settings");
             var migration=new Profile { Flags=(1<<22)|(1<<23)|(1<<24), Temporary=true };
             var oldOptions=new Options(migration);
+            for(int mode=0;mode<4;mode++) {
+                if(oldOptions.FameGuard!=mode||new Options(migration).FameGuard!=mode)
+                    throw new InvalidOperationException("Fame Guard selection");
+                oldOptions.CycleFameGuard();
+            }
+            if(oldOptions.FameGuard!=0) throw new InvalidOperationException("Fame Guard cycle");
             if(oldOptions.Values[Options.Legacy]||oldOptions.Values[0]||oldOptions.Values[Options.Maxed]||
                 oldOptions.Values[Options.ClassicChat]||oldOptions.Values[Options.FameRanks])
                 throw new InvalidOperationException("Retired graphics preferences");
@@ -1013,11 +1056,23 @@ namespace Tide {
             options.Values[Options.FameRanks]=options.Values[Options.ClassicChat]=true;
             hero.Stat[0]=770;hero.Stat[3]=230;hero.Stat[49]=20;hero.Life=95;
             yield return null;yield return new WaitForEndOfFrame();Capture("Maxed");
+            bool priorPad=reviewPad;Vector2 priorPoint=reviewPointer;
+            reviewPad=false;
+            reviewPointer=new Vector2((options.Values[1]?520:440)+144*.6f,313*.6f);
+            yield return null;yield return new WaitForEndOfFrame();Capture("StatCap");
+            options.Values[Options.Maxed]=false;
+            yield return null;yield return new WaitForEndOfFrame();Capture("StatCapOff");
+            options.Values[Options.Maxed]=true;
+            reviewPointer=priorPoint;reviewPad=priorPad;
             options.Values[Options.Legacy]=true;
             var caps=portableData.Heroes[hero.Type];
             for(int i=0;i<8;i++) hero.Stat[WorldPack.Stats[i]]=caps.Limit[i]+hero.Stat[WorldPack.Boosts[i]];
             hero.Stat[57]=387561;
             yield return null;yield return new WaitForEndOfFrame();Capture("MaxedLegacy");
+            reviewPad=false;
+            reviewPointer=new Vector2((options.Values[1]?520:440)+144*.6f,311*.6f);
+            yield return null;yield return new WaitForEndOfFrame();Capture("StatCapLegacy");
+            reviewPointer=priorPoint;reviewPad=priorPad;
             options.Values[Options.FameRanks]=options.Values[Options.ClassicChat]=false;
             options.Values[Options.Maxed]=false;options.Values[Options.Legacy]=true;
             Debug.Log("TIDE legacy walking and shooting match normal world frames");

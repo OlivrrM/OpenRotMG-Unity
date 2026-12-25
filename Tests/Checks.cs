@@ -247,21 +247,32 @@ class Checks {
         Check(types.Potions(h,false).Doses==56&&types.Potions(h,false).Slot==4,"eight full elixirs and stable tie order");
         h.Stat[19]=0xab0;
         Check(types.Potions(h,false).Slot==11,"prefer smaller fallback");
-        int health=0,mana=0;
+        int health=0,mana=0,tagged=0;
         for(int item=0;item<=65535;item++) {
             Kind k=types.Get(item);Potion p=k.Restore;
+            if(k.IsPotion) tagged++;
             if(p==null) continue;
             if(p.Mana) mana++;else health++;
             Check(k.Consumable&&p.Amount>0&&p.Doses>=1,"only positive consumables restore");
             Potion next=types.Get(p.Next).Restore;
             Check(p.Doses==1?p.Next==-1:next!=null&&next.Mana==p.Mana&&next.Doses==p.Doses-1,"valid potion dose chain");
         }
+        Check(tagged==55&&types.Get(0xc12).IsPotion&&types.Get(0xa1f).IsPotion&&!types.Get(0x152d).IsPotion,"Fame Guard follows the Potion tag");
         Check(health==17&&mana==16,"pure HP and MP definitions");
     }
     static void SpellChecks(Types types) {
         var sent=new List<Packet>();
         var game=new Session(types,1,sent.Add) { Self=1,Width=24,Height=24 };
         Actor hero=new Actor(1,0x30e,types.Get(0x30e));hero.Place(10,12);game.Actors[1]=hero;
+        Check(types.Hexable.Length==44&&new HashSet<int>(types.Hexable).Count==44,"Flash Hexable group");
+        game.ApplyConditions(hero,1<<27);
+        int form=types.PlayerArt(hero);
+        Check(Array.IndexOf(types.Hexable,form)>=0&&hero.Type==0x30e,"Hexed changes only the player art");
+        game.ApplyConditions(hero,(1<<27)|(1<<10));
+        Check(types.PlayerArt(hero)==form,"Hexed appearance is stable across condition updates");
+        game.ApplyConditions(hero,1<<10);
+        Check(types.PlayerArt(hero)==0x30e&&hero.HexForm==0,"clearing Hexed restores the class sprite");
+        game.ApplyConditions(hero,0);game.Labels.Clear();
         game.Accept(Effect(1,1,0,0));
         Check(game.SpellPixels.Count==10&&game.SpellPixels[0].Anchor==hero&&game.SpellPixels[0].Color==0xaacaee,"potion follows actor");
         game.Accept(Effect(2,1,4,9));

@@ -223,7 +223,7 @@ namespace Tide {
 
     public sealed class Options {
         public readonly string[] Names={"Enhanced Graphics","Wide View","","Health Bars","Large Reticle","Stick Fires","Swap Sticks","Play Sound Effects","Allow Camera Rotation","Show Chat","Play Weapon Sounds","Play Music","","Draw Shadows","Text Bubbles","Show Quest Portraits",
-            "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts","","","","Legacy UI","Projectile Glow","Maxed Stats","Classic Chat","Legacy Rankings","Legacy Sounds","Legacy Menus","Exalt Sprites"};
+            "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts","","","","Legacy UI","Projectile Glow","Maxed Stats","Classic Chat","Legacy Rankings","Legacy Sounds","Legacy Menus","Exalt Sprites","Fame Guard",""};
         public readonly string[] Help={
             "Lighting, reflections, shadows and color grading",
             "See more of the surrounding terrain",
@@ -242,15 +242,27 @@ namespace Tide {
             "Strengthen the controller guide or show it with a mouse","Show available HP and MP doses, including elixirs",
             "","","","Pixel lettering, vintage portraits, compact bars and inventory panel",
             "Light around shots and on the ground. Physical attacks give off a faint glow.",
-            "Show maxed stats in gold and count them out of eight. Gear bonuses don't count.",
+            "Gold marks maxed stats. Hover over a stat for its class cap. Gear bonuses don't count.",
             "Show yellow system messages and old-style chat names without changing the HUD.",
             "Use 2011 badges based on each character's current fame. Shop rules stay the same.",
             "Play the original effects where available. Keep newer sounds and music unchanged.",
             "Use early menus and death screen. Hold Shift and click for individual screen options.",
-            "Use Exalt artwork where available. Unmatched sprites keep their original art."
+            "Use Exalt artwork where available. Unmatched sprites keep their original art.",
+            "Mundane blocks abilities. Thirsty blocks potions from your inventory.",""
         };
         // Keep the retired graphics bits reserved for existing profiles.
-        public const int Legacy=25,ProjectileGlow=26,Maxed=27,ClassicChat=28,FameRanks=29,LegacySounds=30,LegacyMenus=31,Exalt=32,Count=33;
+        public const int Legacy=25,ProjectileGlow=26,Maxed=27,ClassicChat=28,FameRanks=29,LegacySounds=30,LegacyMenus=31,Exalt=32,
+            Mundane=33,Thirsty=34,Count=35;
+        // Two profile bits make one four-state selector, matching the Easy client.
+        static readonly string[] guardNames={"Off","Mundane","Thirsty","Both"};
+        public int FameGuard { get { return (Values[Mundane]?1:0)|(Values[Thirsty]?2:0); } }
+        public string GuardName { get { return guardNames[FameGuard]; } }
+        public void CycleFameGuard() {
+            int next=(FameGuard+1)&3;
+            Values[Mundane]=(next&1)!=0;
+            Values[Thirsty]=(next&2)!=0;
+            SaveOptions();
+        }
         // Keep bit 32 reserved so v0.6.3 profiles still load on every platform.
         public static readonly bool ExaltAvailable=false;
         public bool EarlyMenus { get { return Values[Legacy]&&Values[LegacyMenus]; } }

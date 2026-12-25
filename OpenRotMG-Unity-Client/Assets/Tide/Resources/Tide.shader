@@ -226,7 +226,7 @@ Shader "Tide/Coast" {
     #endif
     #if defined(TIDE_FLOOR)
     float2 w=artPixel(worldAt(i.screen.xy));
-    half2 terrain=tex2Dlod(_Terrain,float4((floor(w)+.5)/64,0,0)).rg;
+    half3 terrain=tex2Dlod(_Terrain,float4((floor(w)+.5)/64,0,0)).rgb;
     #endif
     if(mode>15.5) {
      float2 mask=(floor(float2(mode-16,i.screen.w))+.5)*_MainTex_TexelSize.xy;
@@ -270,6 +270,11 @@ Shader "Tide/Coast" {
     half3 sand=bank.rgb/max(.01,bank.a);
     // Use the same edge colour on both sides of the tile boundary. Masked
     // neighbours contribute their ground colour through the linear bank texture.
+    // At a shore the blue channel is premultiplied by liquid coverage.
+    // Decode it before shading dry pixels so only the vats tint their banks.
+    half solution=terrain.r>.5 ? terrain.b : bed.b/max(.001,bed.r);
+    half vat=step(.001,bed.r)*step(.46,abs(solution-.5));
+    half3 neon=lerp(half3(.39,1,.075),half3(.03,.68,1),step(.5,solution));
     half lavaCoverage=saturate(bed.g);
     half3 rim=lerp(sand,half3(.82,.225,.056),.42);
     if(terrain.g>.5) {
@@ -308,14 +313,29 @@ Shader "Tide/Coast" {
      water+=half3(.13,.21,.24)*crest+clamp(wake.z*1.7,-.14,.12);
      half splash=splashAt(w);
      water=lerp(water,half3(.84,.975,1),splash*(.06+.04*splash)*wet);
-     half3 edge=lerp(sand,half3(.21,.57,.69),bed.r*.76);
+     if(vat>.5) {
+      // Slow eddies and effervescent beads are locked to the 8x8 art grid.
+      half swirl=smoothstep(.23,.84,waves.z+.29*(waves.w-.5));
+      half streak=1-smoothstep(.025,.095,abs(waves.w+.28*waves.z-.61));
+      float2 cell=floor(w*1.6);
+      float seed=frac(dot(cell,float2(.317,.723))+.193*cell.x*cell.y);
+      float age=frac(_Time.y*(.36+seed*.31)+seed*13);
+      float2 offset=frac(w*1.6)-(.32+.36*frac(float2(7,19)*seed));
+      half bead=1-smoothstep(.045,.135,abs(length(offset)-.23*age));
+      bead*=smoothstep(.2,.57,age)*(1-smoothstep(.78,1,age))*step(.45,seed);
+      half3 fluid=neon*(.49+.32*swirl+.15*streak+.14*bank.a);
+      fluid+=half3(.46,.57,.39)*(bead+.25*streak*swirl);
+      water=water*.23+fluid;
+     }
+     half3 edge=lerp(sand,lerp(half3(.21,.57,.69),neon,vat),bed.r*.76);
      c.rgb=lerp(water,edge,smoothstep(.02,.52,bank.a))+foam*half3(.16,.20,.19);
     } else {
      // Restrict the tint to the original bilinear shoreline. No water on dry tiles.
      half wash=sin(12*(1-bed.r)-1.34*_Time.y+1.2);
      half fade=smoothstep(0,.5,bed.r);
      half3 beach=lerp(c.rgb,sand,fade*fade);
-     c.rgb=lerp(beach,half3(.21,.57,.69),.38*fade*(1+.25*wash*(1-fade)));
+     c.rgb=lerp(beach,lerp(half3(.21,.57,.69),neon,vat),.38*fade*(1+.25*wash*(1-fade)));
+     c.rgb+=neon*(.18*vat*fade);
      half warmth=smoothstep(.015,.5,lavaCoverage);
      c.rgb=lerp(c.rgb+half3(.095,.029,.006)*warmth,rim,warmth);
     }

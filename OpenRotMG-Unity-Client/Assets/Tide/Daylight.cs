@@ -73,7 +73,10 @@ namespace Tide {
         // of the adjacent shore. Empty and liquid cells contribute no land colour.
         public void SetTerrain(int x,int y,int tile,bool water,bool lava) {
             int i=(x&63)+64*(y&63);
-            int depth=!water?0:tile==0xb3||tile==0x73?45:tile==0xb2?118:221;
+            // Blue encodes ordinary water depth in 45..221. The endpoints
+            // mark the green and blue Lab vats, including the no-slow tiles.
+            int depth=!water?0:tile==0xa9||tile==0x82?0:tile==0xa7||tile==0x83?255:
+                tile==0xb3||tile==0x73?45:tile==0xb2?118:221;
             terrainMask[i]=new Color32((byte)(water?255:0),(byte)(lava?255:0),(byte)depth,0);
             Definition bank=water||lava||tile<0||tile>=253?null:Catalog.Find(-1-tile);
             int rgb=bank==null?0:bank.Color;

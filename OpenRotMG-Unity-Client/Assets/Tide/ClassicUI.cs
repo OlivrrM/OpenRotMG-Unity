@@ -127,6 +127,13 @@ namespace Tide {
                 x+=dx;
             }
         }
+        // ClassicFont bakes even sizes from 12 to 24, then 30 and 36.
+        // Scale a real Myriad face for intermediate sizes in the normal HUD.
+        static int AtlasSize(int size) {
+            if(size<=12) return 12;
+            if(size<=24) return (size+1)&~1;
+            return size<=30?30:36;
+        }
         Glyph[] Face(int size,bool bold) {
             Glyph[] font;
             if(fonts.TryGetValue(size*2+(bold||size>=24?1:0),out font)) return font;
@@ -137,8 +144,9 @@ namespace Tide {
         }
         public float Advance(char ch,int size,bool bold) {
             if(Legacy) return PixelAdvance(ch,size);
-            Glyph[] face=Face(size,bold);
-            return face==null?size*.55f:Letter(face,ch).Advance;
+            int packed=AtlasSize(size);
+            Glyph[] face=Face(packed,bold);
+            return face==null?size*.55f:Letter(face,ch).Advance*(size/(float)packed);
         }
         public float Measure(string s,int size,bool bold=true) {
             if(Legacy) {
@@ -146,16 +154,20 @@ namespace Tide {
                 for(int n=0;n<s.Length;n++) pixels+=PixelAdvance(s[n],size);
                 return pixels;
             }
-            Glyph[] face=Face(size,bold);
+            int packed=AtlasSize(size);
+            Glyph[] face=Face(packed,bold);
             if(face==null) return s.Length*size*.55f;
             float width=0;
             for(int i=0;i<s.Length;i++) width+=Letter(face,s[i]).Advance;
-            return width;
+            return width*(size/(float)packed);
         }
         public void Label(string s,float x,float y,int size,int color=0xffffff,bool bold=true,bool center=false,
             float limit=800,bool shadow=true,float magnify=1) {
             if(string.IsNullOrEmpty(s)) return;
             if(Legacy) { BitmapLabel(s,x,y,size,color,center,limit,shadow,magnify);return; }
+            int packed=AtlasSize(size);
+            magnify*=size/(float)packed;
+            size=packed;
             Glyph[] face=Face(size,bold);
             if(face==null) {
                 int scale=Mathf.Max(1,Mathf.RoundToInt(size/15f));

@@ -10,8 +10,10 @@ namespace Tide {
         const int MaxGold=0xffdc46;
         System.Collections.Generic.Dictionary<int,WorldPack.Starter> limits;
         int maxMask,maxCount;
+        WorldPack.Starter classStats;
+        static readonly string[] statLabels={"HP","MP","ATT","DEF","SPD","DEX","VIT","WIS"};
         void UpdateCaps() {
-            maxMask=0;maxCount=-1;
+            maxMask=0;maxCount=-1;classStats=null;
             if(!slotOptions.Enabled(Options.Maxed)) return;
             if(limits==null) {
                 TextAsset source=Resources.Load<TextAsset>("PortableWorld");
@@ -19,8 +21,32 @@ namespace Tide {
                 limits=WorldPack.Classes(source.bytes);
                 Resources.UnloadAsset(source);
             }
-            WorldPack.Starter hero;
-            if(limits.TryGetValue(player.Type,out hero)) maxCount=hero.CountMaxed(player.Stat,out maxMask);
+            if(limits.TryGetValue(player.Type,out classStats)) maxCount=classStats.CountMaxed(player.Stat,out maxMask);
+        }
+        // Indices follow WorldPack.Stats, beginning with the two resource bars.
+        internal static int HoverStat(float x,float y,bool legacy) {
+            if(x<12||x>=188) return -1;
+            int hp=legacy?251:256,mp=legacy?268:280,h=legacy?13:16;
+            if(!legacy||x>=14&&x<181) {
+                if(y>=hp&&y<hp+h) return 0;
+                if(y>=mp&&y<mp+h) return 1;
+            }
+            float row=(y-(legacy?292:306))/(legacy?13:15);
+            if(row<0||row>=3) return -1;
+            if(!legacy&&(x<28||x>=112&&x<114)) return -1;
+            return 2+2*(int)row+(x>=(legacy?100:114)?1:0);
+        }
+        void StatTooltip(float px,float py) {
+            if(classStats==null) return;
+            int i=HoverStat(px,py,c.Legacy);
+            if(i<0) return;
+            int y=(int)py-26;
+            c.PanelShadow(-144,y,140,52);
+            c.Bevel(-144,y,140,52,0x9b9b9b,4);
+            c.Bevel(-143,y+1,138,50,Dark,4);
+            c.Label(c.Catalog.Label(player.Type),-74,y+6,16,0xffffff,true,true,128);
+            c.Label("Max "+statLabels[i],-132,y+27,14,Gray,false,false,78);
+            c.Label(classStats.Limit[i].ToString(),-37,y+25,16,MaxGold,true,true,42);
         }
         int StatInk(int id,int normal) { return (maxMask&(1<<id))==0?normal:MaxGold; }
         void Bar(int y,int color,string text,int value,int max,bool hover) {
@@ -40,33 +66,34 @@ namespace Tide {
         // Indexed by the class SlotTypes list, so a robe slot cannot show plate.
         static readonly int[] silhouettes={0,0xa00,0xa14,0xa1a,0xa31,0xa08,0xa78,0xa7b,0xa04,0xa24,
             0,0xa2e,0xa52,0xa56,0xa5c,0xa61,0xa66,0xa97,0xaa3,0xaaa,0xab1,0xae4,0xae3,0xae5};
-        public void Slot(int x,int y,int index,int item,bool selected,bool held=false) {
+        public void Slot(int x,int y,int index,int item,bool selected,bool held=false,int height=40) {
             Kind kind=item>=0?types.Get(item):null;
             bool blocked=false;
             if(kind!=null&&!kind.InventoryUse&&kind.Slot>0&&player!=null&&player.Kind.Slots!=null)
                 blocked=System.Array.IndexOf(player.Kind.Slots,(byte)kind.Slot)<0;
             int color=held?0xb68b43:blocked?(selected?0xa04545:0x762222):selected?0x777777:0x545454;
-            if(selected||held) c.Bevel(x-1,y-1,42,42,GoldText,2);
-            c.RectAt(x,y,40,40,color);
+            if(selected||held) c.Bevel(x-1,y-1,42,height+2,GoldText,2);
+            c.RectAt(x,y,40,height,color);
             if(c.Legacy) {
-                c.RectAt(x+4,y+4,32,32,held?0x7c5c29:blocked?0x571515:selected?0x555555:0x333333);
+                c.RectAt(x+4,y+4,32,height-8,held?0x7c5c29:blocked?0x571515:selected?0x555555:0x333333);
                 for(int k=0;k<4;k++) {
-                    c.RectAt(x,y+36+k,4-k,1,0x222222);
+                    c.RectAt(x,y+height-4+k,4-k,1,0x222222);
                     c.RectAt(x+36+k,y,4-k,4,0x222222);
                 }
             } else if(index==0||index==3||index==8||index==11) {
                 for(int i=0;i<4;i++) c.RectAt(x+(index%4==0?0:36+i),y+(index<4?i:39-i),4-i,1,Dark);
             }
             if(item>=0) {
-                c.Emblem(item,x+4,y+4,32);
+                int iconSize=height==40?32:28;
+                c.Emblem(item,x+(40-iconSize)/2,y+(height-iconSize)/2,iconSize);
                 if(slotOptions!=null&&slotOptions.Values[16]&&kind.Slot!=0&&!kind.InventoryUse) {
                     Definition def=c.Catalog.Find(item);
                     if(def!=null) {
                         string tier=def.Tier<0?"UT":"T"+def.Tier;
                         float tx=x+39-c.Measure(tier,14,true)*.5f;
                         for(int k=0;k<4;k++)
-                            c.Label(tier,tx+(k==0?-1:k==1?1:0),y+25+(k==2?-1:k==3?1:0),14,0x17141e,true,true,25,false);
-                        c.Label(tier,tx,y+25,14,def.Tier<0?0xe6a3ff:0xffffff,true,true,25,false);
+                            c.Label(tier,tx+(k==0?-1:k==1?1:0),y+height-15+(k==2?-1:k==3?1:0),14,0x17141e,true,true,25,false);
+                        c.Label(tier,tx,y+height-15,14,def.Tier<0?0xe6a3ff:0xffffff,true,true,25,false);
                     }
                 }
             } else if(index>=0&&index<4&&!c.Legacy&&player.Kind.Slots!=null) {
@@ -108,9 +135,24 @@ namespace Tide {
             }
         }
         public Actor Neighbor(int i) { return i<0||i>=6?null:neighbors[i]; }
-        public static int LootIndex(float x,float y) {
-            x-=14;y-=508;
-            return x>=0&&x<172&&y>=0&&y<84&&x%44<40&&y%44<40?(int)(x/44)+4*(int)(y/44):-1;
+        // Keep the four columns aligned with the backpack. Only shorten rows
+        // when the portal action also needs space in the bottom panel.
+        const int SharedTop=530,SharedPitch=34,SharedHeight=32;
+        public static bool PortalButton(float x,float y) {
+            return x>=12&&x<188&&y>=504&&y<SharedTop-2;
+        }
+        public static int LootIndex(float x,float y,bool shared=false) {
+            int pitch=shared?SharedPitch:44,height=shared?SharedHeight:40;
+            x-=14;y-=shared?SharedTop:508;
+            return x>=0&&x<172&&y>=0&&y<pitch+height&&x%44<40&&y%pitch<height?(int)(x/44)+4*(int)(y/pitch):-1;
+        }
+        void PortalAndLoot(Actor portal,Controls pad,float px,float py) {
+            int width=pad.Pad?68:48;
+            string title=portal.Name==""?c.Catalog.Label(portal.Type):portal.Name;
+            bool hover=!pad.Pad&&PortalButton(px,py);
+            c.Label(title,14,508,14,hover?GoldText:0xffffff,true,false,169-width);
+            c.Bevel(186-width,504,width,24,hover?GoldText:0xffffff,3);
+            c.Label(pad.Pad?"Enter [A]":"Enter",186-width/2,508,14,0x292929,true,true,width-4,false);
         }
         // Lay out on item/slot changes only, even when the pointer is moving.
         readonly string[] tipText=new string[32];
@@ -317,11 +359,16 @@ namespace Tide {
                 }
             }
             Actor portal=w.Near(true),bag=w.Near(false);
-            int loot=InventoryIndex>=0?InventoryIndex-12:pad.Pad?-1:LootIndex(px,py);
+            bool shared=bag!=null&&portal!=null&&InventoryIndex<0;
+            int loot=InventoryIndex>=0?InventoryIndex-12:pad.Pad?-1:LootIndex(px,py,shared);
             Actor shop=pointedMerchant;
             Actor service=bag==null&&portal==null&&w is Session?w.Service():null;
             if(bag!=null) {
-                for(int i=0;i<8;i++) Slot(14+i%4*44,508+i/4*44,-1,bag.Stat[8+i],i==loot,i+12==HeldIndex);
+                if(shared) PortalAndLoot(portal,pad,px,py);
+                for(int i=0;i<8;i++) {
+                    int y=shared?SharedTop+i/4*SharedPitch:508+i/4*44;
+                    Slot(14+i%4*44,y,-1,bag.Stat[8+i],i==loot,i+12==HeldIndex,shared?SharedHeight:40);
+                }
             } else if(portal!=null) {
                 c.Label(portal.Name==""?c.Catalog.Label(portal.Type):portal.Name,100,521,18,0xffffff,true,true,178);
                 int width=pad.Pad?92:56;
@@ -337,6 +384,7 @@ namespace Tide {
             int item=hover>=0?player.Stat[8+hover]:loot>=0&&bag!=null?bag.Stat[8+loot]:-1;
             if(item>=0) ItemTooltip(w,pad,item,hover,InventoryIndex>=0?322+44*(InventoryIndex/4):py-50);
             else if(shop!=null) ItemTooltip(w,pad,shop.Stat[34],ShopPreview,py-50,shop);
+            else if(!pad.Pad&&(!TouchDeck.Mobile||pad.TouchPointer)&&InventoryIndex<0&&HeldIndex<0) StatTooltip(px,py);
             c.Origin=80;
         }
     }

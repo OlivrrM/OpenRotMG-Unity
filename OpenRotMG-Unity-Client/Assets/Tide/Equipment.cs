@@ -57,6 +57,17 @@ namespace Tide {
                 else {chosenClass=classes[selected]; Connect(0,-2,0,new byte[0]);}
             }
         }
+        // Both casting and inventory input converge here. Using an item directly
+        // from a ground bag does not spend the inventory potion fame bonus.
+        void UseOwned(int index) {
+            Actor p=world.Me;
+            if(index==1&&options.Values[Options.Mundane]||
+                options.Values[Options.Thirsty]&&types.Get(p.Stat[8+index]).IsPotion) {
+                world.Cue(-1,9);
+                return;
+            }
+            world.Use(index,p.X+controls.Aim.x*controls.Reach,p.Y+controls.Aim.y*controls.Reach);
+        }
         void Quick(Actor from,int index) {
             if(from==null||index<0||index>=12||world.Me==null) return;
             Actor p=world.Me;
@@ -64,7 +75,7 @@ namespace Tide {
             if(id<0) return;
             Kind k=types.Get(id);
             if(from==p&&(k.InventoryUse||index==1)) {
-                world.Use(index,p.X+controls.Aim.x*controls.Reach,p.Y+controls.Aim.y*controls.Reach);
+                UseOwned(index);
                 return;
             }
             int gear=world.EquipmentSlot(k);
@@ -143,7 +154,8 @@ namespace Tide {
                 }
             }
             Actor bag=world.Near(false);
-            int loot=bag==null?-1:Painter.LootIndex(x,y);
+            bool shared=bag!=null&&world.Near(true)!=null;
+            int loot=bag==null?-1:Painter.LootIndex(x,y,shared);
             if(controls.Click&&here<0&&loot<0) tapOwner=null;
             if(controls.Click&&x>=0 && x<200) {
                 bool shift=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
@@ -153,6 +165,7 @@ namespace Tide {
                     else world.Home();
                     return;
                 }
+                if(shared&&Painter.PortalButton(x,y)&&drag<0) { world.Enter();return; }
                 if(y>=505&&y<=599) {
                     if(loot>=0) Grab(bag,loot,shift,CtrlHeld());
                     else if(remote!=null&&bag==null&&world.Service()!=null) { if(y>=548) Interact(); }

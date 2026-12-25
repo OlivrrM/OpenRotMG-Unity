@@ -34,7 +34,7 @@ namespace Tide.Net {
         public bool Enemy, Solid, Full, Cover, Consumable, Player, Portal, Bag, ShootAbility;
         public const byte StopsSink=2, StopsDamage=4;
         public byte FloorFlags;
-        public bool InvUse,VaultItem;
+        public bool InvUse,VaultItem,IsPotion;
         public bool InventoryUse { get { return Consumable||InvUse; } }
         public int PetType,PetSize,PetCooldown;
         public int Slot, Shots=1;
@@ -49,6 +49,8 @@ namespace Tide.Net {
         public readonly bool[] Water=new bool[256], Hazard=new bool[256];
         readonly Dictionary<int,Kind> known=new Dictionary<int,Kind>();
         readonly Dictionary<int,Motion> patterns=new Dictionary<int,Motion>();
+        internal readonly int[] Hexable;
+        readonly Random appearances=new Random();
         readonly Kind empty=new Kind();
         readonly Motion normal=new Motion();
         public Types(byte[] bytes) {
@@ -61,6 +63,8 @@ namespace Tide.Net {
                     PushX[n]=r.ReadSingle(); PushY[n]=r.ReadSingle();
                     Speed[n]=(b&1)!=0?0:speed; Water[n]=(b&2)!=0; Hazard[n]=(b&12)!=0;
                 }
+                Hexable=new int[r.ReadUInt16()];
+                for(int i=0;i<Hexable.Length;i++) Hexable[i]=r.ReadUInt16();
                 while(r.BaseStream.Position<bytes.Length) {
                     int n=r.ReadUInt16(), b=r.ReadByte();
                     var k=new Kind { Enemy=(b&1)!=0,Solid=(b&6)!=0,Full=(b&4)!=0,Cover=(b&14)!=0&&(b&1)==0,
@@ -71,6 +75,7 @@ namespace Tide.Net {
                     k.FloorFlags=(byte)(traits&(Kind.StopsSink|Kind.StopsDamage));
                     k.InvUse=(traits&8)!=0;
                     k.VaultItem=(traits&16)!=0;
+                    k.IsPotion=(traits&128)!=0;
                     known[n]=k;
                     int projectiles=r.ReadByte();
                     k.Hp=r.ReadInt32(); k.Defense=r.ReadInt32(); k.Cost=r.ReadInt32(); k.Cooldown=r.ReadSingle();
@@ -92,6 +97,16 @@ namespace Tide.Net {
             }
         }
         public Kind Get(int type) { Kind k; return known.TryGetValue(type,out k)?k:empty; }
+        // The class and equipment stay unchanged. Both projection passes and
+        // the actor pass use the same animated form until the curse ends.
+        public int PlayerArt(Actor a) {
+            if(!a.Kind.Player||!a.Condition(Actor.Hexed)||Hexable.Length==0) {
+                a.HexForm=0;
+                return a.Type;
+            }
+            if(a.HexForm==0) a.HexForm=Hexable[appearances.Next(Hexable.Length)];
+            return a.HexForm;
+        }
         // The sidebar, touch buttons and shortcuts all see the same eight slots.
         public PotionSelection Potions(Actor hero,bool mana) {
             var result=new PotionSelection { Slot=-1 };
@@ -124,6 +139,8 @@ namespace Tide.Net {
 #if !UNITY_XBOX360
         public int Look=-1;
 #endif
+        internal const int Hexed=28;
+        internal int HexForm;
         public int Id, Type;
         public bool HasFame;
         public int Badge { get { return HasFame?FameRank.Of(Stat[57]):0; } }
@@ -302,6 +319,7 @@ namespace Tide.Net {
         public void ApplyConditions(Actor a,int mask) {
             int gained=mask&~a.Stat[29];
             a.Stat[29]=mask;
+            if(!a.Condition(Actor.Hexed)) a.HexForm=0;
             float delay=0;
             for(int i=1;i<effects.Length&&gained!=0;i++,gained>>=1)
                 if((gained&1)!=0) ConditionText(a,i,ref delay);

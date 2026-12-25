@@ -14,9 +14,9 @@ namespace Tide {
             GraphicsRows(),
             new int[]{-12,-8,-11,-1-Options.LegacySounds},
 #if UNITY_ANDROID && !UNITY_EDITOR
-            new int[]{-4,-5,-17,-18,-19,-20,-21,-22,-1-Options.Maxed}
+            new int[]{-4,-5,-17,-18,-19,-20,-21,-22,-1-Options.Maxed,-1-Options.Mundane}
 #else
-            new int[]{-2,-4,-5,-17,-18,-19,-20,-21,-22,-6,-7,-1-Options.Maxed}
+            new int[]{-2,-4,-5,-17,-18,-19,-20,-21,-22,-6,-7,-1-Options.Maxed,-1-Options.Mundane}
 #endif
         };
         static readonly string[] gamepad={"Left stick","Right stick","RT","","LB","RB","RS click","LT","X","A","Y","LS click",
@@ -152,7 +152,7 @@ namespace Tide {
                 bool help=key==-97||key==-96,display=key==-98,isKey=key>=0,on=selected==i;
                 string name=help?(key==-97?"Players":"Teleport"):display?"Fullscreen Mode":isKey?controls.KeyNames[key]:options.Names[index];
                 string val=help?(key==-97?"D-pad up":"D-pad down"):display?(Screen.fullScreen?"On":"Off"):isKey?(controls.Pad?gamepad[key]:KeyName(controls.Keys[key])):
-                    (options.Enabled(index)?"On":"Off");
+                    index==Options.Mundane?options.GuardName:(options.Enabled(index)?"On":"Off");
                 if(controls.Pad&&key>=0&&key<3) {
                     name=key==0?"Move":key==1?"Aim":"Fire";
                     if(key<2&&options.Values[6]) val=gamepad[1-key];
@@ -177,6 +177,7 @@ namespace Tide {
                     if(help) return;
                     if(display) { ToggleDisplay(); return; }
                     if(isKey) { if(!controls.Pad) editing=key; }
+                    else if(index==Options.Mundane) options.CycleFameGuard();
                     else options.Toggle(index);
                 }
             }

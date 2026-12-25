@@ -97,6 +97,8 @@ Stand near a closed vault chest to see the server price. Select Buy and confirm 
 
 The shortcut skips a full bar, HP while Sick and MP while Quiet. Potion Counts and the mobile buttons include all remaining elixir doses. These rules apply to keyboard, controller and touch shortcuts. Use a specific backpack slot to pick an item yourself.
 
+**When a bag overlaps a portal**, the sidebar shows **Enter** above the eight loot slots. Click Enter or press **0** to use the portal. You can still take items normally. On a controller, **A** enters the portal and **Y** opens the inventory with the first available item selected.
+
 **Dragging an item onto the playfield drops it without a prompt.** This applies to the online and Windows singleplayer sessions. The client ignores releases on the black borders and unused sidebar space. In the inventory, X takes, equips or uses an item. In the text keyboard it deletes a character.
 
 Long messages such as the roster from `/who` wrap across chat lines. Use Page Up and Page Down to read the full list.
@@ -147,11 +149,12 @@ Press Esc or Start to open Options. The six tabs are Controls, Hot Keys, Chat, G
 
 Damage Flash defaults to on. Other QoL options default to off. Saved preferences carry over. Item Tiers adds T0 and higher or UT to equipment. Mana Bar shows MP at your feet. Bag Previews uses only known item slots within five tiles. Potion Counts shows the number of doses available to each shortcut on the HP and MP bars.
 
-* **Maxed Stats** highlights capped attributes in gold and adds an X/8 count next to your name. The count stays white until all eight are maxed, when it turns gold. HP and MP count too. Equipment bonuses are subtracted before comparing each stat with your class limit.
+* **Maxed Stats** highlights capped attributes in gold and adds an X/8 count next to your name. The count stays white until all eight are maxed, when it turns gold. HP and MP count too. Equipment bonuses are subtracted before comparing each stat with your class limit. Hover over a stat or the HP or MP bar in either HUD to see the maximum for your class. The limit disappears when you move away.
+* **Fame Guard** starts **Off**. Select it to cycle through **Mundane**, **Thirsty**, **Both** and **Off**. Mundane blocks abilities. Thirsty blocks items marked as potions in your own inventory, including stat potions and potions used through shortcuts. You can still Shift-click a potion directly in a ground bag. Choose **Both** to block abilities and inventory potions together. Blocked actions play the error sound.
 
-Below 20% HP, player sprites pulse red in both graphics modes. Damage Flash controls the separate flash at the screen edges.
+While **Hexed**, a player takes one of 44 randomly selected forms until the effect ends. Their class and equipment stay the same. Below 20% HP, player sprites pulse red in both graphics modes. Damage Flash controls the separate flash at the screen edges.
 
-In **Options → Graphics**, enable Enhanced Graphics for sharp water reflections, gentle ripples and short, color-matched projectile trails. Ripples fade as they reach the shoreline and at the end of their lifetime. Ambient occlusion adds contact shading around solid objects and along the foot of block walls. Sprite shadows soften as they turn edge-on. The original player skin palette gets a gentler response than metal and cloth.
+In **Options → Graphics**, enable Enhanced Graphics for sharp water reflections, gentle ripples and short, color-matched projectile trails. The Mad Lab’s green and blue vats bubble and cast a faint glow on the surrounding floor. Ripples fade as they reach the shoreline and at the end of their lifetime. Ambient occlusion adds contact shading around solid objects and along the foot of block walls. Sprite shadows soften as they turn edge-on. The original player skin palette gets a gentler response than metal and cloth.
 
 Enhanced Graphics includes color grading on supported GPUs. The lightweight renderer skips this pass. **Projectile Glow** appears when Enhanced Graphics is active. It starts on and remembers your choice. Physical shots generally use 20% of the magic glow. The pale White Bullet uses 29%. Weapons determine player shot lighting, and each enemy attack has its own setting. Turning glow off keeps short motion trails.
 

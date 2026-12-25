@@ -47,6 +47,11 @@ with out.open('wb') as f:
         anim=g.find('Animate') if g.find('Push') is not None else None
         row('BBfff', code,bits,val(g,'Speed'), *[-float(anim.get(a,0)) if anim is not None else 0 for a in ('dx','dy')])
     objects=ET.parse(data/'objects.xml').getroot()
+    # Player.getTexture samples this same group once per Hexed transformation.
+    hexable = [int(e.get('type'), 0) for e in objects if e.findtext('Group') == 'Hexable']
+    row('H', len(hexable))
+    for code in hexable:
+        row('H', code)
     by_name={e.get('id'):e for e in objects}
     for e in objects:
         if not e.get('type'): continue
@@ -62,6 +67,8 @@ with out.open('wb') as f:
         if pet is not None: traits |= 32
         restore = potion(e, by_name)
         if restore is not None: traits |= 64
+        # Easy's Thirsty guard checks the XML tag, including mixed and stat potions.
+        if e.find('Potion') is not None: traits |= 128
         if not bits and not traits and not shots and role!='Equipment': continue
         row('HBBBffBB',code,bits,int(val(e,'SlotType',0)),int(val(e,'NumProjectiles')),
             val(e,'RateOfFire'),val(e,'ArcGap',11.25),traits,len(shots))
