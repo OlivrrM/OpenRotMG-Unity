@@ -755,13 +755,15 @@ namespace Tide {
             }
             if(group!=null) {
                 world.Me.Place(group.X+2.1f,group.Y+2.8f);
-                options.Values[0]=true;
+                // Keep the Singleplayer preview representative of the default game.
+                options.Values[0]=false;
                 island.Shoot(-2.21f);
                 island.Use(1,group.X,group.Y);
                 for(int tick=0;tick<6;tick++) world.Step(.016f,0,0);
                 world.Notice=0;
-                yield return null;yield return new WaitForEndOfFrame();Capture("LocalBattle");
-                options.Values[0]=false;
+                yield return null;yield return new WaitForEndOfFrame();
+                if(post.enabled||options.Enabled(0)) throw new InvalidOperationException("Classic battle preview");
+                Capture("LocalBattle");
             }
             Actor loot=new Actor(390000,0x500,types.Get(0x500));
             loot.Place(world.Me.X+.46f,world.Me.Y+.54f);

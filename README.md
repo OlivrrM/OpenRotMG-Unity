@@ -4,19 +4,19 @@ A **Unity 5.4.1f1 port of the original [OpenRotMG](https://openrotmg.org/) Flash
 
 **[Play in your browser](https://olivrrm.github.io/OpenRotMG-Unity/)** · Singleplayer and tutorial on desktop. Progress stays in this browser.
 
-**[Latest release](https://github.com/OlivrrM/OpenRotMG-Unity/releases/latest)** &nbsp; [Windows 64-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.5.0/OpenRotMG-Unity-Windows64.zip) · [Windows 32-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.5.0/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.5.0/OpenRotMG-Unity.apk) · [Xbox 360](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.5.0/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
+**[Latest release](https://github.com/OlivrrM/OpenRotMG-Unity/releases/latest)** &nbsp; [Windows 64-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.5.1/OpenRotMG-Unity-Windows64.zip) · [Windows 32-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.5.1/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.5.1/OpenRotMG-Unity.apk) · [Xbox 360](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.5.1/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
 
 <table>
 <tr>
 <td width="50%" valign="top"><img src="Docs/Online.png" alt="Players gathered in the online Nexus"><br><b>Online co-op</b><br>Use the downloadable client to join the same worlds as Flash players. Select a friend on the minimap or click their name in chat to teleport to them.</td>
-<td width="50%" valign="top"><img src="Docs/LocalBattle.png" alt="A Wizard casts a burst of fire on the beach"><br><b>Singleplayer</b><br>Fight through the Realm with a separate save. Windows runs a private server on your PC. Android and Xbox 360 run a smaller world on the device.</td>
+<td width="50%" valign="top"><img src="Docs/LocalBattle.png" alt="A Wizard casts a spell on the beach with Classic graphics"><br><b>Singleplayer</b><br>Explore the Realm with a separate offline character. This beach fight shows the game with Classic graphics.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="Docs/Legacy.gif" alt="Bronze 6 in the pixel HUD, the 2010 title, saved Wizard and gravestone"><br><b>Return to 2010</b><br>Choose pixel text, early sound effects and fame badges under Graphics → Legacy. Enable Legacy UI, then Legacy Menus for the title, character screens and gravestone.</td>
-<td width="50%" valign="top"><img src="Docs/Carousel.gif" alt="The sunset carousel turning from Wizard to Priest"><br><b>Choose your class</b><br>All 13 heroes have their own spot on the sunset carousel. Return to a saved hero to see their name, level and outfit.</td>
+<td width="50%" valign="top"><img src="Docs/Legacy.gif" alt="Bronze 6 in the pixel HUD, the 2010 title, saved Wizard and gravestone"><br><b>Legacy UI and sounds</b><br>Use the pixel font and compact HUD from early Flash builds. You can also switch on the original sound effects and fame badges.</td>
+<td width="50%" valign="top"><img src="Docs/Carousel.gif" alt="The Legacy UI class carousel turns from Wizard to Priest"><br><b>Choose your class</b><br>With Legacy UI and Legacy Menus enabled, use the arrows to browse all 13 classes. Locked classes show their unlock requirements.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="Docs/Spellfire.gif" alt="Glowing projectiles over lava and a rippling shoreline in widescreen"><br><b>Enhanced graphics</b><br>Watch the shoreline shimmer as the camera turns. Glowing spells, moving shadows and water reflections are optional.</td>
+<td width="50%" valign="top"><img src="Docs/Spellfire.gif" alt="Glowing projectiles over lava and a rippling shoreline in widescreen"><br><b>Enhanced graphics</b><br>Turn on water reflections, moving shadows and glowing spells while keeping the original pixel art. Available in the browser on supported GPUs.</td>
 <td width="50%" valign="top"><img src="Docs/Compact.png" alt="Dual touch sticks and a directional aiming guide"><br><b>Touch controls</b><br>Tap HP or MP for a potion. Drag Ability into the right stick to aim. Release to cast or slide back to cancel.</td>
 </tr>
 <tr>
@@ -25,4 +25,14 @@ A **Unity 5.4.1f1 port of the original [OpenRotMG](https://openrotmg.org/) Flash
 </tr>
 </table>
 
-Online death is permanent. Try a guest first. An Xbox 360 test build joined the official Nexus in Xenia. Online play on physical Xbox 360 hardware and Android gameplay remain unverified.
+### Setup and help
+
+- **Graphics** — Open Options → Graphics to switch between Classic and Enhanced. For the carousel, open Legacy and enable both **Legacy UI** and **Legacy Menus**.
+- **Getting started** — Move with WASD, aim and fire with the mouse, and press Space to use your ability. Esc opens Options. Online death is permanent, so try the tutorial first.
+- **Saves and multiplayer** — The browser saves progress in your current browser profile. Clearing site data erases it. Download the client for online play.
+
+### Technical notes
+
+Windows starts a local server for Singleplayer. WebGL, Android and Xbox 360 run a smaller world directly in the client. An Xbox 360 test build reached the official Nexus in Xenia. Physical Xbox 360 networking and Android gameplay still need testing.
+
+[Controls, troubleshooting and build instructions](GUIDE.md)

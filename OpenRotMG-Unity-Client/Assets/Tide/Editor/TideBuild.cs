@@ -97,7 +97,7 @@ namespace Tide {
             var memory=settings.FindProperty("webGLMemorySize");
             if(memory!=null) memory.intValue=256;
             settings.ApplyModifiedProperties();
-            PlayerSettings.bundleVersion="0.5.0";
+            PlayerSettings.bundleVersion="0.5.1";
             Build(BuildTarget.WebGL,"Web");
         }
         public static void Targets() {
@@ -153,8 +153,8 @@ namespace Tide {
         [MenuItem("OpenRotMG-Unity/Build Android")]
         public static void Android() {
             PlayerSettings.bundleIdentifier="org.openrotmg.unityclient";
-            PlayerSettings.bundleVersion="0.5.0";
-            PlayerSettings.Android.bundleVersionCode=500;
+            PlayerSettings.bundleVersion="0.5.1";
+            PlayerSettings.Android.bundleVersionCode=501;
             PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel9;
             PlayerSettings.Android.targetDevice=AndroidTargetDevice.ARMv7;
             PlayerSettings.Android.forceInternetPermission=true;

@@ -1,10 +1,10 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.5.0)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.5.1)
 
 ## Start playing
 
-**[Play in your browser](https://olivrrm.github.io/OpenRotMG-Unity/)** — Use a desktop browser with WebGL enabled. Select Tutorial to learn the controls, or Play to start or resume a character. Progress is local to this browser profile. Clearing site data removes it. Fullscreen is below the game. The web build uses the compact renderer and the portable world. For multiplayer, use a downloaded build. The Flash game socket requires direct TCP and the login service does not allow the GitHub Pages origin.
+**[Play in your browser](https://olivrrm.github.io/OpenRotMG-Unity/)** — Use a desktop browser with WebGL enabled. Select Tutorial to learn the controls, or Play to start or resume a character. Progress is local to this browser profile. Clearing site data removes it. Fullscreen is below the game. The web build runs the portable world. Enable **Enhanced Graphics** under Options → Graphics for reflections, shadows and lighting. Classic is the default. If the switch reads “Classic” and cannot be changed, the browser could not use the full shader. Check that hardware acceleration is enabled. For slower devices, turn Enhanced Graphics off. For multiplayer, use a downloaded build. The Flash game socket requires direct TCP and the login service does not allow the GitHub Pages origin.
 
 **Windows** — Choose the 64-bit archive on 64-bit Windows, or use the 32-bit player for compatibility. Extract the whole archive and run `Play.cmd`. Both archives use the same folder layout. Extract them separately if you want to keep both. Keep the executable and its data folder together. Close the game before replacing a build. The game keeps player settings, guest identity and singleplayer data between updates. Press F11 or open Options → Graphics → Fullscreen Mode to switch displays. Returning to windowed mode restores the previous window size. You can resize the window or rebind the shortcut in Hot Keys.
 
@@ -189,7 +189,7 @@ The Targets command checks which platforms are licensed and installed. The Windo
 
 [Browser preview](Docs/Browser.png) · [Launch the game](https://olivrrm.github.io/OpenRotMG-Unity/)
 
-Install the WebGL module matching Unity 5.4.1f1. Run `./Tools/Build.ps1 Web` in PowerShell. Use `-EditorPath` to select a separate editor installation. Serve `Builds/Web` over HTTP. For GitHub Pages publish `.nojekyll`, `index.html`, `icon.png` and the four files in `Release/` at the root of the `gh-pages` branch. Keep the generated compressed filenames intact. The Unity loader handles decompression. Use a fresh browser profile to test first launch, movement, the tutorial and character persistence.
+Install the WebGL module matching Unity 5.4.1f1. Run `./Tools/Build.ps1 Web` in PowerShell. Use `-EditorPath` to select a separate editor installation. Serve `Builds/Web` over HTTP. For GitHub Pages publish `.nojekyll`, `index.html`, `icon.png` and the four files in `Release/` at the root of the `gh-pages` branch. Keep the generated compressed filenames intact. The Unity loader handles decompression. Use a fresh browser profile to test first launch, movement, the tutorial and character persistence. Toggle Enhanced Graphics in the Nexus and check the water, shadows and return to Classic.
 
 ### Publishing an update
 

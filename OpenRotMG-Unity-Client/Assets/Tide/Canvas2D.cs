@@ -42,7 +42,9 @@ namespace Tide {
             Catalog.CompassArt(new Frame { X=19*Step+2,Y=4*Step+10,W=8,H=8 });
             Shader coast=Resources.Load<Shader>("Tide");
 #if UNITY_WEBGL && !UNITY_EDITOR
-            Compact=true;
+            // WebGL 1 can run the full shader through extensions even when
+            // Unity reports a lower shader level. Let the shader decide.
+            Compact=coast==null||!coast.isSupported;
 #elif UNITY_ANDROID && !UNITY_EDITOR
             Compact=SystemInfo.graphicsShaderLevel<30||!coast.isSupported;
 #elif UNITY_STANDALONE_WIN && !UNITY_EDITOR
