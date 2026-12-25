@@ -8,19 +8,19 @@ Available for **Windows (32-bit and 64-bit), Android (ARMv7) and Xbox 360**.
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="Docs/Online.png" alt="Players gathered in the online Nexus"><br><b>Online co-op</b><br>Join the official OpenRotMG realms. Select a friend on the minimap or click their name in chat to teleport to them.</td>
-<td width="50%" valign="top"><img src="Docs/LocalBattle.png" alt="A Wizard casts a spell in a beach battle"><br><b>Singleplayer</b><br>Windows runs a local OpenRotMG server on your PC. Xbox 360 and Android run offline without a server or bots, with one character slot, simpler enemy behavior and equipment drops tailored to your class.</td>
+<td width="50%" valign="top"><img src="Docs/Online.png" alt="Players gathered in the online Nexus"><br><b>Online co-op</b><br>Join other players in the official OpenRotMG realms to clear dungeons and take on bosses together.</td>
+<td width="50%" valign="top"><img src="Docs/LocalBattle.png" alt="A Wizard casts a spell in a beach battle"><br><b>Singleplayer</b><br>Windows runs a local OpenRotMG server on your PC. Xbox 360 and Android skip the server and bots to keep offline play lightweight.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="Docs/Legacy.gif" alt="Legacy HUD, title, saved Wizard, rotating class selection and gravestone"><br><b>Legacy UI and sounds</b><br>Browse all 13 classes on the rotating Legacy Menus screen. Mix early Flash sounds, pixel lettering and fame badges with your preferred graphics.</td>
-<td width="50%" valign="top"><img src="Docs/Xbox360.gif" alt="Opening the Xbox Guide over the OpenRotMG title screen on a real Xbox 360"><br><b>Xbox 360</b><br>Play the tutorial and singleplayer offline on a compatible Xbox 360. Save your character and Vault on the console and pick up where you left off, even without a PC.</td>
+<td width="50%" valign="top"><img src="Docs/Xbox360.gif" alt="Opening the Xbox Guide over the OpenRotMG title screen on a real Xbox 360"><br><b>Xbox 360</b><br>Play the tutorial and singleplayer offline on a compatible Xbox 360. Save your character on the console and pick up where you left off.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="Docs/Spellfire.gif" alt="Glowing projectiles over lava and a rippling shoreline in widescreen"><br><b>Enhanced graphics</b><br>Turn on water reflections, moving shadows and glowing spells while keeping the original pixel art.</td>
-<td width="50%" valign="top"><img src="Docs/Compact.png" alt="Dual touch sticks and a directional aiming guide"><br><b>Touch controls</b><br>Tap HP for health or MP for mana. Tap Ability to cast at the crosshair. To aim first, hold Ability and slide your finger into the Fire circle. Lift to cast, or slide back to Ability to cancel.</td>
+<td width="50%" valign="top"><img src="Docs/Spellfire.gif" alt="Glowing projectiles over lava and a rippling shoreline in widescreen"><br><b>Enhanced graphics</b><br>The optional Enhanced Graphics mode adds water reflections, moving shadows and glowing spells while keeping the original pixel art.</td>
+<td width="50%" valign="top"><img src="Docs/Compact.png" alt="Dual touch sticks and a directional aiming guide"><br><b>Touch controls</b><br>Move and aim with twin touch sticks on Android. Cast abilities, collect loot and manage your inventory from the touchscreen.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="Docs/Quality.png" alt="QoL settings with Item Tiers, Mana Bar and Bag Previews enabled"><br><b>Quality of life</b><br>Open <b>Options → QoL</b> to preview nearby loot, see item tiers and highlight maxed stats in gold. You can also show a mana bar below your character and potion counts on the HP and MP bars.</td>
+<td width="50%" valign="top"><img src="Docs/Quality.png" alt="QoL settings with Item Tiers, Mana Bar and Bag Previews enabled"><br><b>Quality of life</b><br>In <b>Options → QoL</b>, enable health and mana bars, preview nearby loot, show item tiers and highlight maxed stats in gold. Bind separate keys for HP and MP potions in <b>Options → Hot Keys</b>.</td>
 <td width="50%" valign="top"><img src="Docs/Loot.gif" alt="Taking a potion and moving to the next item in a loot bag"><br><b>Controller</b><br>Use twin sticks to move and aim independently. Navigate menus, compare equipment, collect loot and cast abilities from the controller.</td>
 </tr>
 </table>
@@ -29,7 +29,7 @@ Available for **Windows (32-bit and 64-bit), Android (ARMv7) and Xbox 360**.
 
 - **Getting Started** — Move with WASD, aim and fire with the mouse, and press Space to use your ability. Esc opens Options. Online death is permanent, so try the tutorial first.
 - **Graphics** — In Options → Graphics, turn on **Enhanced Graphics** for lighting and reflections. For the class carousel, open Legacy and enable both **Legacy UI** and **Legacy Menus**.
-- **[Guilds and vaults](GUIDE.md#guilds-and-vaults)** — Type `/guildmenu` in online chat to manage your guild. Approach a locked vault chest to see its price.
+- **[Guilds](GUIDE.md#guilds-and-vaults)** — Type `/guildmenu` in online chat to respond to invites or manage your guild.
 - **[Workshop](GUIDE.md#workshop)** — Press **F2** on the title screen to open the offline level and pixel editor. Export a room as `.wmap` or a whole project as `.realm`. The editor requires a mouse and keyboard and is unavailable on Xbox 360.
 
 ### Technical notes

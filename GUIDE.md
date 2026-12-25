@@ -190,7 +190,7 @@ A static review found 70 numbered message constants in the supplied Flash client
 
 | Remaining area | Flash message IDs | Result of comparison |
 | --- | --- | --- |
-| Guild creation, joining, invitations and ranks | 5, 8, 15, 40, 58, 77, 78 | Guild text and name coloring work separately. Management and invitations still need client support. |
+| Guild creation, joining, invitations and ranks | 5, 8, 15, 40, 58, 77, 78 | Unity uses `/guildmenu` for invitations and guild management. Flash offered an invite panel or a chat prompt to use `/join`. Local tests cover the guild messages. Live administration still needs verification. |
 | Global announcements, pictures and files | 9, 28, 55 | The corresponding Flash delivery paths are absent. Normal server chat and character notices use different messages. |
 | Condition changes and client stats | 10, 75 | The client reads server-applied status flags. It does not send these legacy messages. |
 | Credit refresh and other collision reports | 48, 51, 66 | The supplied server reads and discards these. The Unity client handles player hits, enemy hits, blocked shots and currency updates separately. |
