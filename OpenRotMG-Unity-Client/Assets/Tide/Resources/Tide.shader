@@ -72,6 +72,17 @@ Shader "Tide/Coast" {
    half3 wakeAt(float2 w) {
     return tex2Dlod(_Wake,float4(w/32,0,0)).rgb-.50196;
    }
+   // Each wake alpha contains four 2-bit highlights. Read the centre of
+   // the sample so neighbouring packed values never interpolate together.
+   half splashAt(float2 w) {
+    float2 cell=floor(w*4);
+    float2 subPixel=floor(w*8)-cell*2;
+    float shift=dot(subPixel,float2(2,4));
+    float bits=floor(tex2Dlod(_Wake,float4((cell+.5)/128,0,0)).a*255+.5);
+    float level=fmod(floor(bits*exp2(-shift)),4);
+    float2 dist=abs(floor(w)-floor(_Center.xy));
+    return max(dist.x,dist.y)<15 ? level : 0;
+   }
    half4 ripplesAt(float2 w,half3 wake) {
     half4 waves=swell(w*float2(.82,1.26));
     waves.xy+=wake.xy*.86;
@@ -295,6 +306,8 @@ Shader "Tide/Coast" {
      water+=half3(.44,.37,.225)*ray*ray*(.13+.87*sun);
      half crest=smoothstep(.016,.18,length(wake.xy)+abs(wake.z)*.44);
      water+=half3(.13,.21,.24)*crest+clamp(wake.z*1.7,-.14,.12);
+     half splash=splashAt(w);
+     water=lerp(water,half3(.84,.975,1),splash*(.06+.04*splash)*wet);
      half3 edge=lerp(sand,half3(.21,.57,.69),bed.r*.76);
      c.rgb=lerp(water,edge,smoothstep(.02,.52,bank.a))+foam*half3(.16,.20,.19);
     } else {

@@ -27,7 +27,9 @@ with out.open('wb') as f:
         if g.findtext('Animate')=='Wave': bits |= 2
         anim=g.find('Animate') if g.find('Push') is not None else None
         row('BBfff', code,bits,val(g,'Speed'), *[-float(anim.get(a,0)) if anim is not None else 0 for a in ('dx','dy')])
-    for e in ET.parse(data/'objects.xml').getroot():
+    objects=ET.parse(data/'objects.xml').getroot()
+    by_name={e.get('id'):e for e in objects}
+    for e in objects:
         if not e.get('type'): continue
         code = int(e.get('type'),0)
         role = e.findtext('Class')
@@ -36,13 +38,18 @@ with out.open('wb') as f:
         if role in ('Portal','GuildHallPortal'): bits |= 64
         if role=='Container': bits |= 128
         shots=e.findall('Projectile')
-        traits = int(e.findtext('Activate')=='Shoot') | (flags(e,'ProtectFromSink ProtectFromGroundDamage') << 1)
+        traits = int(e.findtext('Activate')=='Shoot') | (flags(e,'ProtectFromSink ProtectFromGroundDamage InvUse VaultItem') << 1)
+        pet=e.find('Activate') if e.findtext('Activate')=='PermaPet' else None
+        if pet is not None: traits |= 32
         if not bits and not traits and not shots and role!='Equipment': continue
         row('HBBBffBB',code,bits,int(val(e,'SlotType',0)),int(val(e,'NumProjectiles')),
             val(e,'RateOfFire'),val(e,'ArcGap',11.25),traits,len(shots))
         slots=[int(s.strip()) for s in e.findtext('SlotTypes','0,0,0,0').split(',')][:4] if role=='Player' else [0]*4
         row('iiif4B',int(val(e,'MaxHitPoints',0)),int(val(e,'Defense',0)),int(val(e,'MpCost',0)),
             val(e,'Cooldown',.5),*slots)
+        if pet is not None:
+            target=by_name[pet.attrib['objectId']]
+            row('HBB',int(target.attrib['type'],0),int(val(target,'Size',100)),int(pet.get('cooldown','0')))
         for p in shots:
             row('BBfffff',int(p.get('id','0')),flags(p,'PassesCover MultiHit Boomerang Wavy Parametric ArmorPiercing'),
                 val(p,'Speed')/10,val(p,'LifetimeMS')/1000,val(p,'Amplitude',0),val(p,'Frequency'),val(p,'Magnitude',3))

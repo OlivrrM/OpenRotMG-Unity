@@ -13,6 +13,24 @@ namespace Tide.Net {
         static Island Make(Types t,WorldPack p,int type=0x30e) {
             return new Island(t,p,"",type,false,7);
         }
+        static void CompanionTests(Types t,WorldPack p) {
+            var w=Make(t,p);
+            w.hero.Stat[12]=0x152d;w.hero.Stat[13]=0x1541;
+            w.Use(4,0,0);
+            Expect(w.companion.Type==0x162d&&w.companion.Stat[2]==60&&w.hero.Stat[12]==0x152d,"Elf summoned without consuming it");
+            w.Use(5,0,0);
+            Expect(w.companion.Type==0x162d,"shared generator cooldown");
+            w.Visit(WorldPack.Vault);w.Step(.05f,0,0);
+            Expect(w.Actors[w.companion.Id]==w.companion&&w.companion.Distance2(w.hero.X,w.hero.Y)<2,"pet follows through portals");
+            w=new Island(t,p,w.Save(),w.hero.Type,false,7);
+            w.Step(.05f,0,0);
+            Expect(w.companion.Type==0x162d&&w.Actors.ContainsKey(w.companion.Id),"restore selected pet");
+            w.Use(5,0,0);
+            Expect(w.companion.Type==0x1641&&w.hero.Stat[13]==0x1541,"switch to Snowman");
+            for(int i=0;i<205;i++) w.Step(.05f,0,0);
+            w.Use(5,0,0);
+            Expect(w.companion==null&&w.hero.Stat[13]==0x1541,"dismiss Snowman without consuming it");
+        }
         static void FameTests(Types t,WorldPack p) {
             var w=Make(t,p);
             Expect(w.hero.Stat[57]==0&&w.hero.Stat[58]==20,"first class goal");
@@ -227,6 +245,7 @@ namespace Tide.Net {
             const string root="OpenRotMG-Unity-Client/Assets/Tide/Resources/";
             var t=new Types(File.ReadAllBytes(root+"Types.bytes"));
             var p=new WorldPack(File.ReadAllBytes(root+"PortableWorld.bytes"));
+            CompanionTests(t,p);
             FameTests(t,p);
             CombatTests(t,p);
             TravelTests(t,p);

@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.7)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.8)
 
 ## Start playing
 
@@ -51,6 +51,10 @@ A **Login TCP 443** timeout happens before the password or character list is exc
 3. The PC accepts TCP 14443 and 12050 only from the selected console address. The destinations are fixed to the game's login and realm services. The console still checks the login certificate. Use a trusted network, keep the ports off the public internet and never put passwords in the LAN file.
 4. If the script reports no incoming connection, check the PC address, private firewall rules and whether the devices can reach one another. The bridge cannot fix a console that blocks LAN traffic. Stop it with Ctrl+C and remove `OpenRotMG.lan` to return to direct play.
 
+## Pet items
+
+Take a pet item into your backpack before using it. Double-click or Shift-click it, or select it with the controller and press X. Reusable pets such as Elf and Snowman work with every class. Use the same item again after its cooldown to dismiss the pet. Items marked **Consumed with use** are single-use.
+
 ## Guilds and vaults
 
 Type `/guildmenu` in online chat to view invitations, the Chronicle, ranks, member contributions and the guild board. The Guild Register in the Nexus lets a named character start a guild for 1,000 account Fame. Leaders and officers can invite eligible nearby players through the player menu. An invite lasts one minute. Use `/guild` followed by a message for guild chat.
@@ -73,7 +77,7 @@ Stand near a closed vault chest to see the server price. Select Buy and confirm 
 | Mana potion | Tap B outside of ability aiming | Assign Mana Potion in Hot Keys or use the backpack number |
 | Inventory and nearby loot | Y selects the first occupied bag slot. LB switches to the backpack and back, or to equipment away from a bag. | Point to an item or assign an inventory key in Hot Keys |
 | Move item | A then A. B cancels a move. Left and right wrap within a row. | Drag between HUD slots |
-| Use, equip or take | X in inventory. After a take, selection advances when the slot clears. | Double-click an item or Ctrl-click to take it from a bag. Shift-click uses a consumable. Press 1–8 for backpack slots. |
+| Use, equip or take | X in inventory. After a take, selection advances when the slot clears. | Double-click an item or Ctrl-click to take it from a bag. Shift-click uses a consumable or a reusable pet in your backpack. Press 1–8 for backpack slots. |
 | Drop an item | RB on a backpack item in inventory, then confirm | Drag a carried item onto the playfield to drop it immediately, or press Delete over a backpack slot and confirm |
 | Nexus | X during play | Insert |
 | Toggle autofire | Optional Stick Fires setting | I |
@@ -161,7 +165,7 @@ On the [saved character screen](Docs/EarlyRoster.png), switch slots with the arr
 
 [Confused](Docs/Confused.png) and other incoming conditions rise above the affected character in red over three seconds. Multiple conditions appear half a second apart. Small icons remain while the effects are active.
 
-Enhanced Graphics keeps daylight exposure and projects sprites, clothing, walls and models onto water. Waves sample world coordinates. The lighting pass derives tangent normals, roughness and metallic response from the atlas palette. These are estimates, particularly for materials with similar colors. Shadows project onto ground from the sun and nearby lights. Transient combat effects and UI do not appear in reflections. The classic renderer remains available. The camera keys change the scale independently of minimap zoom. Standard zoom is 100% and Wide View starts at 67%. Health bars, a larger reticle, stick firing and swapped sticks can be enabled separately. The Sound tab controls music, effects and weapon sounds. The speaker on the title and character screens toggles the supplied theme. The Windows test loaded 175 of 176 distinct audio names referenced by the client and supplied objects. The supplied files lack `spell/heal_nova`. No substitute plays for this clip.
+Enhanced Graphics keeps daylight exposure and projects sprites, clothing, walls and models onto water. Waves sample world coordinates. Fountain drops briefly brighten individual water pixels, then the splash spreads and fades. The lighting pass derives tangent normals, roughness and metallic response from the atlas palette. These are estimates, particularly for materials with similar colors. Shadows project onto ground from the sun and nearby lights. Transient combat effects and UI do not appear in reflections. The classic renderer remains available. The camera keys change the scale independently of minimap zoom. Standard zoom is 100% and Wide View starts at 67%. Health bars, a larger reticle, stick firing and swapped sticks can be enabled separately. The Sound tab controls music, effects and weapon sounds. The speaker on the title and character screens toggles the supplied theme. The Windows test loaded 175 of 176 distinct audio names referenced by the client and supplied objects. The supplied files lack `spell/heal_nova`. No substitute plays for this clip.
 
 The title art, background map, Myriad Pro regular and bold type, and geometry references come from the supplied SWF. This UI adapts the 2012 layout for OpenRotMG-Unity. Options takes the editor position on the title bar, Legends shows the local practice record, and the account flow retains guest access and a controller keyboard. The exact behavior of every original Flash screen has not been reproduced.
 

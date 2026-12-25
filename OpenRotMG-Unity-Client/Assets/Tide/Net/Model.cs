@@ -26,6 +26,9 @@ namespace Tide.Net {
         public bool Enemy, Solid, Full, Cover, Consumable, Player, Portal, Bag, ShootAbility;
         public const byte StopsSink=2, StopsDamage=4;
         public byte FloorFlags;
+        public bool InvUse,VaultItem;
+        public bool InventoryUse { get { return Consumable||InvUse; } }
+        public int PetType,PetSize,PetCooldown;
         public int Slot, Shots=1;
         public int Hp,Defense,Cost;
         public float Cooldown;
@@ -58,10 +61,15 @@ namespace Tide.Net {
                     int traits=r.ReadByte();
                     k.ShootAbility=(traits&1)!=0;
                     k.FloorFlags=(byte)(traits&(Kind.StopsSink|Kind.StopsDamage));
+                    k.InvUse=(traits&8)!=0;
+                    k.VaultItem=(traits&16)!=0;
                     known[n]=k;
                     int projectiles=r.ReadByte();
                     k.Hp=r.ReadInt32(); k.Defense=r.ReadInt32(); k.Cost=r.ReadInt32(); k.Cooldown=r.ReadSingle();
                     k.Slots=r.ReadBytes(4);
+                    if((traits&32)!=0) {
+                        k.PetType=r.ReadUInt16();k.PetSize=r.ReadByte();k.PetCooldown=r.ReadByte();
+                    }
                     while(projectiles-->0) {
                         int index=r.ReadByte();
                         patterns[n*256+index]=new Motion { Flags=r.ReadByte(),Speed=r.ReadSingle(),Life=r.ReadSingle(),

@@ -341,7 +341,8 @@ namespace Tide.Net {
         public bool UseBag(Actor bag,int index) {
             if(Me==null || bag==null || bag!=Near(false) || index<0 || index>=8 || Me.Condition(21)) return false;
             int item=bag.Stat[8+index];
-            if(item<0||!types.Get(item).Consumable) return false;
+            Kind k=types.Get(item);
+            if(item<0||!k.Consumable||k.PetType!=0) return false;
             send(Slot(new Writer().Int(Clock),bag,index).Real(Me.X).Real(Me.Y).End(30));
             Cue(-1,8);
             return true;
@@ -356,8 +357,14 @@ namespace Tide.Net {
                 if(x<0||y<0||x>=Width||y>=Height) { Cue(-1,9);return; }
                 nextAbility=Clock+(int)(1000*k.Cooldown);
             }
-            if(index!=1 && !k.Consumable) return;
-            if(k.Consumable) Cue(-1,8);
+            if(index!=1 && !k.InventoryUse) return;
+            // Permanent companion activation belongs to a backpack slot. The
+            // server decides whether to summon or dismiss and owns the cooldown.
+            if(k.PetType!=0) {
+                if(index<4) return;
+                x=y=0;
+            }
+            if(k.InventoryUse) Cue(-1,8);
             send(Slot(new Writer().Int(Clock),Me,index).Real(x).Real(y).End(30));
             if(index==1 && k.ShootAbility) Fire(Me,item,k,(float)Math.Atan2(y-Me.Y,x-Me.X));
         }

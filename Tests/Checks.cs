@@ -250,6 +250,25 @@ class Checks {
         var r=new Reader(sent[0].Body);r.Int();
         Check(r.Int()==2&&r.Byte()==0&&r.Short()==0xa22,"use packet references bag slot");
         Check(!game.UseBag(bag,1),"weapon cannot be consumed");
+        int reusable=0,vault=0;
+        for(int item=0x1500;item<=0x1541;item++) {
+            Kind k=types.Get(item);
+            Check(k.PetType==item+256&&k.InventoryUse&&k.Consumable!=k.InvUse,"pet flags "+item);
+            if(k.InvUse) reusable++;
+            if(k.VaultItem) vault++;
+            bag.Stat[10]=item;
+            Check(!game.UseBag(bag,2),"take permanent pet before activating");
+            hero.Stat[12]=item;
+            game.Use(4,6,9);
+            Check(sent.Count==2&&sent[1].Id==30&&hero.Stat[12]==item,"request pet with no speculative inventory changes");
+            var use=new Reader(sent[1].Body);use.Int();
+            Check(use.Int()==hero.Id&&use.Byte()==4&&use.Short()==item&&use.Real()==0&&use.Real()==0,"pet slot and target");
+            sent.RemoveAt(1);
+        }
+        Check(reusable==64&&vault==63&&types.Get(0x152d).VaultItem&&types.Get(0x1541).VaultItem,"pet use and vault hints");
+        hero.Stat[12]=0xa97;
+        game.Use(4,6,9);
+        Check(sent.Count==1,"weapon still requires equipment slot");
         game.Swap(bag,0,hero,0);Check(sent.Count==1,"no potion in weapon slot");
         game.Swap(bag,1,hero,0);Check(sent.Count==2&&sent[1].Id==65,"equip valid weapon");
         bag.Place(3,3);game.Swap(bag,1,hero,4);
@@ -746,6 +765,16 @@ class Checks {
         }
         var sea=new WaveField();
         for(int y=0;y<12;y++) for(int x=0;x<12;x++) sea.Tile(x,y,x==6?0:x<9?1:2);
+        int foam=WaveField.At(16,20);
+        sea.SplashPixel(32,40,3);sea.SplashPixel(33,40,1);sea.SplashPixel(32,41,2);
+        sea.SplashPixel(32,40,1);
+        Check(sea.Foam[foam]==39,"strongest impact per water art pixel, no adjacent bleed");
+        sea.SplashPixel(33,41,3);sea.SplashPixel(48,40,3);sea.SplashPixel(72,40,3);
+        sea.SplashPixel(33+256,40,3);
+        Check(sea.Foam[foam]==231&&sea.Foam[WaveField.At(24,20)]==0&&sea.Foam[WaveField.At(36,20)]==0,
+            "foam confined to water, no bank, lava or wrapped hits");
+        sea.ClearFoam();
+        Check(sea.Foam[foam]==0,"no foam retained between samples");
         sea.Push(4.2f,5.5f,-.45f);
         for(int k=0;k<10;k++) sea.Advance();
         Check(Math.Abs(sea.Height[WaveField.At(20,22)])>.001f,"footstep propagates across water");

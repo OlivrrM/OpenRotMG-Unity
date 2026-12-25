@@ -340,6 +340,11 @@ namespace Tide {
                     d.Cap=new Frame(r);
                     d.Size=r.ReadInt32(); d.Correction=r.ReadSingle(); d.Rotation=r.ReadSingle(); d.Tier=r.ReadInt32();
                     d.Cost=r.ReadInt32(); d.Action=r.ReadString();
+                    // Generator IDs match the companion name, even where several
+                    // unrelated Flash DisplayId entries say "Karate Penguin".
+                    const string suffix=" Generator";
+                    if(d.Action=="PermaPet"&&d.Name.EndsWith(suffix))
+                        d.Name=d.Name.Substring(0,d.Name.Length-suffix.Length);
                     d.Description=r.ReadString(); d.Soulbound=r.ReadBoolean();
                     int effects=r.ReadInt32();
                     if(effects>0) {

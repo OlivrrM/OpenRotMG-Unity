@@ -117,6 +117,16 @@ namespace Tide {
         int NameColor(Actor a) {
             return a.Guild.Length!=0&&a.Guild==player.Guild?0x66ff66:a.Stat[56]>0?0xffdc00:0xdddddd;
         }
+        // Solve the drop's arc once. Foam on the water starts at the end
+        // of the flight, even when a frame skips over the moment of contact.
+        const float FountainStart=.75f,FountainLift=6.5f,FountainGravity=4.9f,FountainSpeed=.8f;
+        static readonly float FountainFlight=(FountainLift+Mathf.Sqrt(FountainLift*FountainLift+
+            4*FountainGravity*FountainStart))/(2*FountainGravity);
+        static float FountainDirection(int id,int burst,int drop) {
+            int seed=unchecked(burst*73856093+id*19349663+drop*83492791);
+            seed=unchecked((seed^(seed>>16))*0x45d9f3b);
+            return (seed&65535)*(2*Mathf.PI/65536);
+        }
         void Fountain(Actor a) {
             Vector2 p=Project(a.X,a.Y);
             // The movie schedules bursts on 50 ms boundaries. Each drop gets its
@@ -125,13 +135,11 @@ namespace Tide {
             int burst=Mathf.FloorToInt(now*20);
             for(int i=0;i<30;i++) {
                 float t=now-(burst-i)*.05f;
-                float height=.75f+6.5f*t-4.9f*t*t;
+                float height=FountainStart+FountainLift*t-FountainGravity*t*t;
                 if(height<=0) continue;
-                float radius=.8f*t,r=size*.10f;
+                float radius=FountainSpeed*t,r=size*.10f;
                 for(int j=0;j<4;j++) {
-                    int seed=unchecked((burst-i)*73856093+a.Id*19349663+j*83492791);
-                    seed=unchecked((seed^(seed>>16))*0x45d9f3b);
-                    float direction=rotation+(seed&65535)*(2*Mathf.PI/65536);
+                    float direction=rotation+FountainDirection(a.Id,burst-i,j);
                     float x=p.x+size*radius*Mathf.Cos(direction);
                     float y=p.y+size*(radius*Mathf.Sin(direction)-height);
                     c.BoxAt(x-r*.5f-.55f,y-r*.5f-.55f,r+1.1f,r+1.1f,0x131827,230);

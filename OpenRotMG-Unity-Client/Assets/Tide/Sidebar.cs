@@ -43,7 +43,7 @@ namespace Tide {
         public void Slot(int x,int y,int index,int item,bool selected,bool held=false) {
             Kind kind=item>=0?types.Get(item):null;
             bool blocked=false;
-            if(kind!=null&&!kind.Consumable&&kind.Slot>0&&player!=null&&player.Kind.Slots!=null)
+            if(kind!=null&&!kind.InventoryUse&&kind.Slot>0&&player!=null&&player.Kind.Slots!=null)
                 blocked=System.Array.IndexOf(player.Kind.Slots,(byte)kind.Slot)<0;
             int color=held?0xb68b43:blocked?(selected?0xa04545:0x762222):selected?0x777777:0x545454;
             if(selected||held) c.Bevel(x-1,y-1,42,42,GoldText,2);
@@ -59,7 +59,7 @@ namespace Tide {
             }
             if(item>=0) {
                 c.Emblem(item,x+4,y+4,32);
-                if(slotOptions!=null&&slotOptions.Values[16]&&kind.Slot!=0&&!kind.Consumable) {
+                if(slotOptions!=null&&slotOptions.Values[16]&&kind.Slot!=0&&!kind.InventoryUse) {
                     Definition def=c.Catalog.Find(item);
                     if(def!=null) {
                         string tier=def.Tier<0?"UT":"T"+def.Tier;
@@ -121,12 +121,12 @@ namespace Tide {
             if(tipCount>=tipText.Length) return;
             if(text==null) { tipText[tipCount++]=null;return; }
             float width;
-            int lines=WrapText(text,false,out width,226);
+            int lines=WrapText(text,tint==VaultWarning,out width,226);
             for(int i=0;i<lines&&tipCount<tipText.Length;i++) {
                 tipText[tipCount]=parts[i];tipColor[tipCount++]=tint;
             }
         }
-        const int EffectYellow=0xffff8f;
+        const int EffectYellow=0xffff8f,VaultWarning=0xfc8642;
         void TipEffect(string line) {
             if(line.StartsWith("Heal: ")) line="+"+line.Substring(6);
             if(line.StartsWith("Magic: ")) line="+"+line.Substring(7);
@@ -140,7 +140,7 @@ namespace Tide {
             Definition d=c.Catalog.Find(item);
             Kind k=types.Get(item);
             int gear=w.EquipmentSlot(k);
-            bool unusable=!k.Consumable&&k.Slot!=0&&gear<0;
+            bool unusable=!k.InventoryUse&&k.Slot!=0&&gear<0;
             bool equipped=hover>=0&&hover<4;
             if(item!=tipItem||hover!=tipSlot||player.Type!=tipClass||pad.Pad!=tipPad||tipKey!=(int)pad.Keys[7]) {
                 tipItem=item;tipSlot=hover;tipClass=player.Type;tipPad=pad.Pad;tipKey=(int)pad.Keys[7];
@@ -165,13 +165,14 @@ namespace Tide {
                 }
                 int end=tipCount;
                 if(end>0) TipLine(null);
+                if(k.VaultItem&&hover>=0) TipLine("Store this item in your Vault to avoid losing it!",VaultWarning);
                 if(d!=null&&d.Soulbound) TipLine("Soulbound");
                 if(unusable) TipLine("Not usable by "+c.Catalog.Label(player.Type),0xfcdf42);
-                if(!k.Consumable&&k.Slot>0&&!equipped) {
+                if(!k.InventoryUse&&k.Slot>0&&!equipped) {
                     TipLine("Must be equipped to use");
                     if(!unusable&&gear>=0&&hover>=4) TipLine(pad.Pad?"Press X to equip":"Double-Click to equip");
                 }
-                if(!k.Consumable&&k.Slot!=0&&k.Slot!=9) {
+                if(!k.InventoryUse&&k.Slot!=0&&k.Slot!=9) {
                     string list="";
                     foreach(int id in Harbour.classes) {
                         byte[] slots=types.Get(id).Slots;
@@ -180,10 +181,11 @@ namespace Tide {
                     }
                     if(list!="") TipLine("Usable by: "+list);
                 }
-                if(k.Consumable) {
-                    TipLine("Consumed with use");
+                if(k.InventoryUse) {
+                    TipLine(k.Consumable?"Consumed with use":"Can be used multiple times");
                     if(offer==null) TipLine(pad.Pad?(hover<0?"Press X to take":"Press X to use"):
-                        hover<0?"Double-Click to take & Shift-Click to use":"Double-Click or Shift-Click on item to use",0xffffff);
+                        hover>=0?"Double-Click or Shift-Click on item to use":
+                        k.PetType!=0?"Double-Click to take":"Double-Click to take & Shift-Click to use",0xffffff);
                 } else if(offer==null&&hover<0) TipLine(pad.Pad?"Press X to take":"Double-Click to take",0xffffff);
                 else if(hover==1) TipLine("Press ["+(pad.Pad?"LT":Harbour.KeyName(pad.Keys[7]))+"] in world to use",0xffffff);
                 if(tipCount==end+1&&tipText[end]==null) tipCount=end;
@@ -201,7 +203,7 @@ namespace Tide {
             c.Bevel(x,y,250,h,unusable?0xa75045:0x9b9b9b,5);
             c.Bevel(x+1,y+1,248,h-2,unusable?0x442222:Dark,4);
             c.Emblem(item,x+13,y+12,28);
-            bool tier=d!=null&&!k.Consumable&&k.Slot!=0;
+            bool tier=d!=null&&!k.InventoryUse&&k.Slot!=0;
             c.Label(c.Catalog.Label(item),x+54,y+18,16,unusable?0xfcdf42:0xffffff,true,false,tier?150:187);
             if(tier) c.Label(d.Tier<0?"UT":"T"+d.Tier,x+224,y+18,16,d.Tier<0?0x8a2be2:0xffffff,false,true,32);
             y+=52;
@@ -222,7 +224,7 @@ namespace Tide {
                         float used=c.Measure(key,14,false);
                         c.Label(key,x+10,y,14,Gray,false,false,230,false);
                         c.Label(line.Substring(split+2),x+10+used,y,14,EffectYellow,false,false,230-used,false);
-                    } else c.Label(line,x+10,y,14,tipColor[i],false,false,230,false);
+                    } else c.Label(line,x+10,y,14,tipColor[i],tipColor[i]==VaultWarning,false,230,false);
                     y+=17;
                 }
             }

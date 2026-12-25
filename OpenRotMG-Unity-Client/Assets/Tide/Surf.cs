@@ -21,7 +21,7 @@ namespace Tide {
                 int x=i&127,y=i>>7;
                 float sx=h[WaveField.At(x-1,y)]-h[WaveField.At(x+1,y)];
                 float sy=h[WaveField.At(x,y-1)]-h[WaveField.At(x,y+1)];
-                slopes[i]=new Color32(Channel(sx),Channel(sy),Channel(h[i]),255);
+                slopes[i]=new Color32(Channel(sx),Channel(sy),Channel(h[i]),field.Foam[i]);
             }
             wakes.SetPixels32(slopes);wakes.Apply(false,false);
         }
@@ -53,6 +53,28 @@ namespace Tide {
                 drops[dropIndex++%drops.Length]=d;
             }
         }
+        void FountainFoam(World w,Actor a) {
+            // Replay the spray's seeds at contact time. This works even if a
+            // render frame misses a burst, and never depends on the camera.
+            float now=Time.time-FountainFlight,radius=FountainSpeed*FountainFlight;
+            int burst=Mathf.FloorToInt(now*20);
+            for(int i=0;i<3;i++) {
+                float age=now-(burst-i)*.05f;
+                if(age<0||age>=.14f) continue;
+                for(int j=0;j<4;j++) {
+                    float angle=FountainDirection(a.Id,burst-i,j);
+                    float dx=Mathf.Cos(angle),dy=Mathf.Sin(angle);
+                    int x=Mathf.FloorToInt((a.X+radius*dx)*8),y=Mathf.FloorToInt((a.Y+radius*dy)*8);
+                    if(!IsWater(Terrain(w,x>>3,y>>3))||w.ProtectedFloor(x>>3,y>>3,Kind.StopsSink)) continue;
+                    // A bright contact pixel breaks into a fainter outward fleck.
+                    sea.SplashPixel(x,y,3-i);
+                    if(i>0) {
+                        x+=Mathf.RoundToInt(dx);y+=Mathf.RoundToInt(dy);
+                        if(!w.ProtectedFloor(x>>3,y>>3,Kind.StopsSink)) sea.SplashPixel(x,y,1);
+                    }
+                }
+            }
+        }
         void Current(World w,int mx,int my) {
             bool reset=liquidWorld!=w||liquidMap!=w.Map||Time.frameCount-lastDraw>2;
             lastDraw=Time.frameCount;
@@ -81,7 +103,9 @@ namespace Tide {
                 spitDelay=.24f+Random01()*.43f;
             }
             recent.Clear();
+            sea.ClearFoam();
             foreach(Actor a in visible) {
+                if(a.Type==0x1c7) FountainFoam(w,a);
                 if(a!=player&&!a.Kind.Player&&!a.Kind.Enemy) continue;
                 int tile=Terrain(w,(int)a.X,(int)a.Y);
                 bool hot=IsLava(tile);

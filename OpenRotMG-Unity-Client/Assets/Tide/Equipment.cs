@@ -63,7 +63,7 @@ namespace Tide {
             int id=from.Stat[8+index];
             if(id<0) return;
             Kind k=types.Get(id);
-            if(from==p&&(k.Consumable||index==1)) {
+            if(from==p&&(k.InventoryUse||index==1)) {
                 world.Use(index,p.X+controls.Aim.x*controls.Reach,p.Y+controls.Aim.y*controls.Reach);
                 return;
             }
@@ -80,12 +80,13 @@ namespace Tide {
             drag=-1; dragOwner=null;
             if(owner==null||index<0||owner.Stat[8+index]<0) { tapOwner=null;return; }
             int item=owner.Stat[8+index];
-            if(ctrl&&owner!=world.Me) {
+            Kind kind=types.Get(item);
+            if(owner!=world.Me&&(ctrl||shift&&kind.PetType!=0)) {
                 tapOwner=null; slot=-1; holder=null;
                 if(owner==world.Near(false)) Quick(owner,index);
                 return;
             }
-            if(shift&&types.Get(item).Consumable) {
+            if(shift&&kind.InventoryUse) {
                 tapOwner=null;
                 if(owner==world.Me) Quick(owner,index);
                 else if(remote!=null) remote.UseBag(owner,index);

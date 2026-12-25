@@ -15,6 +15,32 @@ namespace Tide.Net {
                 Launch(Self,bullet++,x,y,angle+(i-(k.Shots-1)*.5f)*k.Arc,types.Shot(item,0),false,true,item);
             return true;
         }
+        // Offline and Workshop worlds have no server to publish the companion.
+        // The hero uses id 1 and map entities start at 10, even after a map reset.
+        Actor companion;
+        int petItem;
+        float nextPet;
+        void SelectPet(int item) {
+            if(companion!=null) Actors.Remove(companion.Id);
+            petItem=item;
+            if(item==0) {companion=null;return;}
+            Kind k=types.Get(item);
+            companion=new Actor(2,k.PetType,types.Get(k.PetType));
+            companion.Stat[2]=k.PetSize;
+            FollowPet(0);
+        }
+        void FollowPet(float dt) {
+            if(!Actors.ContainsKey(companion.Id)||companion.Distance2(hero.X,hero.Y)>16) {
+                float x=hero.X-.55f,y=hero.Y+.28f;
+                if(Free(x,y)) companion.Place(x,y); else companion.Place(hero.X,hero.Y);
+                Actors[companion.Id]=companion;
+            }
+            float dx=hero.X-companion.X,dy=hero.Y-companion.Y;
+            float distance=(float)Math.Sqrt(dx*dx+dy*dy);
+            if(distance<=.55f) return;
+            float step=Math.Min(distance-.55f,dt*(hero.MoveSpeed+2))/distance;
+            Move(companion,dx*step,dy*step);
+        }
         public override void Use(int index,float x,float y) {
             if(Ended||index<0||index>=12) return;
             int item=hero.Stat[8+index];
@@ -32,6 +58,14 @@ namespace Tide.Net {
                 for(int i=0;i<20;i++) Launch(Self,bullet++,x,y,Tau*i/20,types.Shot(item,0),false,true,item);
                 hero.Aim((float)Math.Atan2(y-hero.Y,x-hero.X));
 
+            } else if(index>=4&&item>=0&&types.Get(item).PetType!=0) {
+                Kind pet=types.Get(item);
+                if(hero.Condition(21)||elapsed<nextPet) return;
+                if(pet.PetSize==0) { Say("This toy needs another player.");return; }
+                nextPet=elapsed+pet.PetCooldown;
+                SelectPet(!pet.Consumable&&petItem==item?0:item);
+                if(pet.Consumable) hero.Stat[8+index]=-1;
+                Cue(-1,8);Dirty=true;
             } else Drink(hero,index);
         }
         public void Drink(Actor owner,int index) {
@@ -196,6 +230,7 @@ namespace Tide.Net {
                 float pushY=Portable&&tile>=0?types.PushY[tile]*dt:0;
                 Move(hero,dx*dist+pushX,dy*dist+pushY);
             }
+            if(companion!=null) FollowPet(dt);
             if(Survival) { Explore(); if(Ended) return; }
             if(Portable) {
                 bool hazardous=!hero.Condition(21)&&HazardUnder(types,hero.X,hero.Y);

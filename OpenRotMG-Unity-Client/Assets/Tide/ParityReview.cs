@@ -346,6 +346,13 @@ namespace Tide {
             Grab(loot,0,false,true);
             if(sent.Count!=before+5) throw new InvalidOperationException("Ctrl-click stale bag");
             Debug.Log("TIDE Ctrl-click, shift-click, drag from bag and equipment restrictions OK");
+            me.Stat[12]=0x152d;me.Stat[13]=0x1541;
+            Tap(me,4,0);Tap(me,4,0);Grab(me,5,true);
+            if(sent.Count!=before+7||sent[before+5].Id!=30||sent[before+6].Id!=30||
+                me.Stat[12]!=0x152d||me.Stat[13]!=0x1541||drag>=0)
+                throw new InvalidOperationException("Reusable pet input");
+            Debug.Log("TIDE Elf double-click and Snowman shift-click use backpack items OK");
+            me.Stat[12]=0xa22;me.Stat[13]=-1;
             Go(Page.Pause);
             if(page!=Page.Options || back!=Page.Playing) throw new InvalidOperationException("Keyboard session menu");
             Go(Page.Playing);
@@ -372,6 +379,26 @@ namespace Tide {
             Actor target=new Actor(125,0x67e,types.Get(0x67e));target.Place(54.5f,34.5f);world.Actors[125]=target;
             world.EnemyHit(target);world.Fade(.076f);
             yield return null;yield return new WaitForEndOfFrame();Capture("Plaza");
+            // The same pool in enhanced mode, with a second view after the
+            // first highlights expire. The dry plaza beyond it should stay clear.
+            options.Values[0]=true;
+            yield return null;yield return null;yield return new WaitForEndOfFrame();Capture("Fountain");
+            Debug.Log("TIDE fountain impact sample "+Time.time+" angle="+controls.Rotation);
+            yield return new WaitForSeconds(.18f);
+            controls.Rotation=.45f;
+            yield return null;yield return new WaitForEndOfFrame();Capture("FountainTurn");
+            Debug.Log("TIDE fountain impact sample "+Time.time+" angle="+controls.Rotation);
+            controls.Rotation=0;
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-tide-fountain-film")>=0) {
+                me.Place(48.5f,33.5f);
+                Time.captureFramerate=25;
+                for(int n=0;n<75;n++) {
+                    yield return null;yield return new WaitForEndOfFrame();
+                    Capture("Spray"+n.ToString("000"));
+                }
+                Time.captureFramerate=0;
+            }
+            options.Values[0]=false;
             me.Place(50.4f,32.6f);world.Actors.Remove(123);
             yield return null;yield return new WaitForEndOfFrame();Capture("Water");
             int count=0;
@@ -414,6 +441,11 @@ namespace Tide {
             me.Stat[13]=0xa97;me.Stat[14]=0xa00;
             reviewPointer=new Vector2(485,258);
             yield return null;yield return new WaitForEndOfFrame(); Capture("Staff");
+            me.Stat[13]=0x152d;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Elf");
+            me.Stat[13]=0x1541;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Snowman");
+            me.Stat[13]=0xa97;
             reviewPointer=Vector2.zero;
             remote.Accept(new Writer().Byte(2).Int(1).Real(49.5f).Real(34).Real(0).Real(0).Int(-1).End(56));
             remote.Accept(new Writer().Byte(1).Int(1).Real(0).Real(0).Real(0).Real(0).Int(0x22ff66).End(56));

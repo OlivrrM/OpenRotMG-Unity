@@ -35,18 +35,22 @@ namespace Tide.Net {
             if(Ended||Survival) return "";
             string s="2,"+Score+","+Kills+","+hero.Stat[7]+","+hero.Stat[6]+","+hero.Stat[57];
             for(int i=8;i<20;i++) s+=","+hero.Stat[i];
-            return s;
+            return petItem==0?s:s+","+petItem;
         }
         bool Load(string text) {
             if(String.IsNullOrEmpty(text)) return false;
             string[] fields=text.Split(',');
-            if(fields.Length!=18 || fields[0]!="2") return false;
+            if((fields.Length!=18&&fields.Length!=19)||fields[0]!="2") return false;
+            int pet=0;
+            if(fields.Length==19&&(!Int32.TryParse(fields[18],out pet)||types.Get(pet).PetType==0||
+                types.Get(pet).PetSize==0)) return false;
             int[] v=new int[18];
             for(int i=1;i<v.Length;i++) if(!Int32.TryParse(fields[i],NumberStyles.Integer,CultureInfo.InvariantCulture,out v[i])) return false;
             if(v[3]<1||v[3]>20||v[4]<0||v[5]<0||v[1]<0||v[2]<0) return false;
             for(int i=6;i<18;i++) if(v[i]!=-1 && (v[i]==Compass||types.Get(v[i]).Slot==0)) return false;
             Score=v[1]; Kills=v[2]; hero.Stat[7]=v[3]; hero.Stat[6]=Portable&&v[3]==20?0:v[4]; hero.Stat[57]=v[5]; Won=v[5]>0;
             for(int i=6;i<18;i++) hero.Stat[i+2]=v[i];
+            if(pet!=0) SelectPet(pet);
             return true;
         }
         void Stats() {
