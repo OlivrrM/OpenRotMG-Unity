@@ -1,10 +1,15 @@
 """Make verified release archives. Keep supplied art, user state and SDK files out of the source archive."""
+import argparse
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 from hashlib import sha256
 from struct import unpack_from
 from os import replace
 from shutil import copyfile
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--include-web', action='store_true', help='Include the optional WebGL launcher archive')
+args = parser.parse_args()
 
 root = Path(__file__).resolve().parents[1]
 project = root / 'OpenRotMG-Unity-Client'
@@ -105,13 +110,14 @@ for target, executable in [('Xbox360','default.xex'),('Windows','OpenRotMG-Unity
             shared.append(runtime)
         package(target,entries(common+[root/'Play.cmd']+shared)+
                 [(p,Path('Builds/Windows')/p.relative_to(base)) for p in binaries])
-web=root/'Builds/Web'
-for name in web_files:
-    if (web/name).read_bytes()!=(root/'Web'/name).read_bytes():
-        raise ValueError('Web build is stale: '+name)
-runtime=web_files+['icon.png','Release/UnityLoader.js','Release/Web.datagz','Release/Web.jsgz','Release/Web.memgz']
-package('WebGL-Windows64',[(root/'Builds/OpenRotMG-Web.exe',Path('OpenRotMG-Web.exe'))]+
-        [(web/name,Path('Web')/name) for name in runtime])
+if args.include_web:
+    web=root/'Builds/Web'
+    for name in web_files:
+        if (web/name).read_bytes()!=(root/'Web'/name).read_bytes():
+            raise ValueError('Web build is stale: '+name)
+    runtime=web_files+['icon.png','Release/UnityLoader.js','Release/Web.datagz','Release/Web.jsgz','Release/Web.memgz']
+    package('WebGL-Windows64',[(root/'Builds/OpenRotMG-Web.exe',Path('OpenRotMG-Web.exe'))]+
+            [(web/name,Path('Web')/name) for name in runtime])
 with ZipFile(apk) as z:
     if z.testzip() is not None or not {'AndroidManifest.xml','lib/armeabi-v7a/libunity.so','classes.dex'} <= set(z.namelist()):
         raise ValueError('Incomplete Android package')
