@@ -142,7 +142,7 @@ namespace Tide {
         public void Icon(int type,float x,float y,float size,int fallback=Box) {
             Definition d=Catalog.Find(type);
             if(d==null || d.Tiles.Length==0) { Sprite(fallback,x,y,size,0); return; }
-            Frame f=d.Tiles[0].Pose(0,0);
+            Frame f=ClassFrame(type,d.Tiles[0].Pose(0,0));
             Outline(f,x,y,size,size);
         }
         void Region(int tx,int ty,int tw,int th,float x,float y,float w,float h,int tint,int alpha,int mode,bool flip,bool reflect,float rotation) {
@@ -220,6 +220,7 @@ namespace Tide {
                 "0e08080808080e","0e02020202020e","02040808080402","08040202020408","19190204081313",
                 "00001f001f0000","0a0a1f0a1f0a0a","00150e1f0e1500","04040800000000","0000000000001f","04040404040404"
             };
+            BuildLetters(keys,shapes);
             for(int i=0;i<keys.Length;i++) for(int y=0;y<7;y++) {
                 int bits=System.Convert.ToInt32(shapes[i].Substring(y*2,2),16);
                 for(int x=0;x<5;x++) if((bits&(16>>x))!=0) Paint(keys[i],x,y,0xffffff);

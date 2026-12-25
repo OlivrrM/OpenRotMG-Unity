@@ -72,6 +72,61 @@ namespace Tide {
             Draw(f,Origin+x*Unit,y*Unit,(width>0?width:f.W)*Unit,(height>0?height:f.H)*Unit);
             return true;
         }
+        public bool Legacy;
+        public Frame ClassFrame(int type,Frame normal,int clothing=0,int trim=0) {
+            return Legacy&&clothing==0&&trim==0 ? Catalog.VintageHero(type,0,false,normal) : normal;
+        }
+
+        // The supplied SWF contains only Myriad. These compact bitmap glyphs
+        // use the free 20x20 atlas cells below the supplied texture sheets.
+        readonly Frame[] letters=new Frame[95];
+        void BuildLetters(string upper,string[] rows) {
+            string[] lower={
+                "00000e011f111f","10101e1111111e","00000f1010100f","01010f1111110f","00000e111f100e",
+                "0609081e080808","00000f11110f010e","10101e11111111","04000c0404040e","020006020202120c",
+                "101011121c1211","0c04040404040e","00001a15151515","00001e11111111","00000e1111110e",
+                "00001e11111e1010","00000f11110f0101","00001619101010","00000f100e011e","08081e08080906",
+                "0000111111110f","00001111110a04","0000111115150a","0000110a040a11","00001111110f010e",
+                "00001f0204081f"
+            };
+            const string extra="&@$;\"^\\{}~`";
+            string[] more={"0c12140815120d","0e11151716100e","040f140e051e04","000c0c000c0408",
+                "0a0a0000000000","040a1100000000","10100804020101","06040408040406","0c04040204040c",
+                "00000815120000","08040000000000"};
+            for(int n=0;n<letters.Length;n++) {
+                char ch=(char)(32+n);
+                int basic=upper.IndexOf(ch),special=extra.IndexOf(ch);
+                string glyph=ch>='a'&&ch<='z'?lower[ch-'a']:basic>=0?rows[basic]:special>=0?more[special]:"00";
+                int slot=140+n/4,x=(n%2)*9,y=(n/2%2)*9;
+                for(int v=0;v<glyph.Length/2;v++) {
+                    int bits=System.Convert.ToInt32(glyph.Substring(v*2,2),16);
+                    for(int u=0;u<5;u++) if((bits&(16>>u))!=0) {
+                        Paint(slot,x+u,y+v,0xffffff);
+                        Paint(slot,x+u+1,y+v,0xffffff);
+                    }
+                }
+                letters[n]=new Frame { X=slot%25*Step+x+2, Y=slot/25*Step+18-y-8,W=6,H=8 };
+            }
+        }
+        static float PixelAdvance(char ch,int size) {
+            return size*(ch==' '?.38f:ch=='.'||ch==','||ch==':'||ch=='!'||ch=='i'||ch=='l'?.43f:.65f);
+        }
+        void BitmapLabel(string text,float x,float y,int size,int color,bool center,float limit,bool shadow,float magnify) {
+            float width=Measure(text,size),stretch=Mathf.Min(magnify,limit/Mathf.Max(1,width));
+            if(center) x-=width*stretch*.5f;
+            float h=size*.75f*magnify*Unit,t=(y+.15f*size*magnify)*Unit;
+            for(int j=0;j<text.Length;j++) {
+                char ch=text[j];
+                float dx=PixelAdvance(ch,size)*stretch;
+                if(ch!=' ') {
+                    Frame f=letters[ch<32||ch>126?'?'-32:ch-32];
+                    float w=size*.55f*stretch*Unit,l=Origin+(x+dx*.5f)*Unit-w*.5f;
+                    if(shadow) Draw(f,l+Unit,t+Unit,w,h,0,false,0x080808,215);
+                    Draw(f,l,t,w,h,0,false,color);
+                }
+                x+=dx;
+            }
+        }
         Glyph[] Face(int size,bool bold) {
             Glyph[] font;
             if(fonts.TryGetValue(size*2+(bold||size>=24?1:0),out font)) return font;
@@ -81,10 +136,16 @@ namespace Tide {
             return face[ch<32||ch>=face.Length?63:ch];
         }
         public float Advance(char ch,int size,bool bold) {
+            if(Legacy) return PixelAdvance(ch,size);
             Glyph[] face=Face(size,bold);
             return face==null?size*.55f:Letter(face,ch).Advance;
         }
         public float Measure(string s,int size,bool bold=true) {
+            if(Legacy) {
+                float pixels=0;
+                for(int n=0;n<s.Length;n++) pixels+=PixelAdvance(s[n],size);
+                return pixels;
+            }
             Glyph[] face=Face(size,bold);
             if(face==null) return s.Length*size*.55f;
             float width=0;
@@ -94,6 +155,7 @@ namespace Tide {
         public void Label(string s,float x,float y,int size,int color=0xffffff,bool bold=true,bool center=false,
             float limit=800,bool shadow=true,float magnify=1) {
             if(string.IsNullOrEmpty(s)) return;
+            if(Legacy) { BitmapLabel(s,x,y,size,color,center,limit,shadow,magnify);return; }
             Glyph[] face=Face(size,bold);
             if(face==null) {
                 int scale=Mathf.Max(1,Mathf.RoundToInt(size/15f));

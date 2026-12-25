@@ -10,7 +10,7 @@ project = root / 'OpenRotMG-Unity-Client'
 packages = root / 'Packages'
 packages.mkdir(exist_ok=True)
 common = [root / 'README.md',root / 'GUIDE.md',root / 'Notices/OpenRotMG-Server-LICENSE.txt']
-common += [root/'Docs'/(shot+'.png') for shot in ('Teleport','SoloRealm','Beach','Compact','Rotated','Quality')]
+common += [root/'Docs'/(shot+'.png') for shot in ('Teleport','SoloRealm','Beach','Compact','Rotated','Quality','Legacy','Shots')]
 digests = []
 
 def package(label, pairs):
@@ -55,13 +55,20 @@ package('Source', entries(sources)+server_source)
 for target, executable in [('Xbox360','default.xex'),('Windows','OpenRotMG-Unity.exe')]:
     base=root/'Builds'/target
     media=base/('Media' if target=='Xbox360' else 'OpenRotMG-Unity_Data')
-    # Debug symbols and linker input files carry build-machine paths. Ship the runtime only.
-    excluded={'.pdb','.mdb','.xdb','.def','.log','.tmp','.localkey','.db','.sav','.guest','.dpapi','.jks','.key','.keystore','.p12'}
+    # Unity on Xbox loads the .def exports at runtime alongside each .mono and .xex.
+    excluded={'.pdb','.mdb','.xdb','.log','.tmp','.localkey','.db','.sav','.guest','.dpapi','.jks','.key','.keystore','.p12'}
     binaries=[base/executable]+[p for p in media.rglob('*') if p.is_file() and p.suffix.lower() not in excluded
         and p.name.lower() not in ('output_log.txt','player.log','player-prev.log')]
     if len(binaries)<5 or not (media/'resources.assets').is_file():
         raise ValueError('Build incomplete: '+target)
     if target=='Xbox360':
+        modules=list((media/'Managed').glob('*.dll.mono'))
+        if not modules or not (media/'Managed/Assembly-CSharp.dll.mono').is_file():
+            raise ValueError('Xbox player has no managed game code')
+        for module in modules:
+            exports=module.with_suffix('.def')
+            if module.with_suffix('.xex') not in binaries or exports not in binaries or not exports.read_bytes().startswith(b'EXPORTS'):
+                raise ValueError('Missing Xbox runtime files for '+module.name)
         if binaries[0].read_bytes()[:4]!=b'XEX2':
             raise ValueError('Invalid XEX')
         package(target,entries(common)+[(root/'Tools/PrepareLogin.ps1',Path('PrepareLogin.ps1'))]+[(p,p.relative_to(base)) for p in binaries])

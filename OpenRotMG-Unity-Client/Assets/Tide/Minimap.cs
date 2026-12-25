@@ -149,11 +149,13 @@ namespace Tide {
                 float x=me.x-sin*(i-2)+cos*j, y=me.y-cos*(i-2)-sin*j;
                 if(x>=4&&x<195&&y>=4&&y<195) c.RectAt(x,y,1.4f,1.4f,0x0000ff);
             }
-            for(int i=0;i<4;i++) {
-                c.RectAt(183-i,17-i,2*i+2,1,scale>=4?0x777777:0xffffff);
-                c.RectAt(183-i,26+i,2*i+2,1,scale<=minimum?0x777777:0xffffff);
+            if(!c.Legacy||TouchDeck.Mobile||mouse.x>168&&mouse.x<200&&mouse.y<36&&mouse.y>=0) {
+                for(int i=0;i<4;i++) {
+                    c.RectAt(183-i,17-i,2*i+2,1,scale>=4?0x777777:0xffffff);
+                    c.RectAt(183-i,26+i,2*i+2,1,scale<=minimum?0x777777:0xffffff);
+                }
+                c.RectAt(178,21,12,2,Gray);
             }
-            c.RectAt(178,21,12,2,Gray);
             for(int i=0;i<4;i++) {
                 c.RectAt(4-i,196+i,192+i*2,1,0,55-i*12);
                 c.RectAt(i,4,1,192,0,10+i*10);

@@ -180,6 +180,55 @@ namespace Tide {
             int[] data;
             return pixels.TryGetValue(FrameKey(frame),out data)?data:def.Palette;
         }
+        // Derive an ellipse from opaque texels, including diagonal shafts in square frames.
+        // Stored in sprite coordinates with Y down, before the projectile's spin is applied.
+        public struct Footprint {
+            public float Angle,Stretch,X,Y;
+        }
+        readonly Dictionary<long,Footprint> emitters=new Dictionary<long,Footprint>();
+        public Footprint LightShape(Frame f) {
+            Footprint result;
+            emitters.TryGetValue(FrameKey(f),out result);
+            return result;
+        }
+        void CacheLight(Texture2D atlas,Frame f) {
+            long key=FrameKey(f);
+            if(emitters.ContainsKey(key)) return;
+            float xx=0,yy=0,xy=0,sum=0,mx=0,my=0;
+            for(int y=0;y<f.H;y++) for(int x=0;x<f.W;x++) {
+                float a=atlas.GetPixel(f.X+x,f.Y+f.H-1-y).a;
+                mx+=a*x;my+=a*y;sum+=a;
+                xx+=a*x*x;yy+=a*y*y;xy+=a*x*y;
+            }
+            if(sum<1) return;
+            mx/=sum;my/=sum;
+            xx=xx/sum-mx*mx; yy=yy/sum-my*my; xy=xy/sum-mx*my;
+            float d=Mathf.Sqrt((xx-yy)*(xx-yy)+4*xy*xy);
+            var result=new Footprint();
+            result.Stretch=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.26f,.92f,d/(.4f+xx+yy)))*Mathf.Clamp01(d/3f);
+            result.Angle=.5f*Mathf.Atan2(2*xy,xx-yy);
+            result.X=(mx+.5f-f.W*.5f)*.1f;
+            result.Y=(my+.5f-f.H*.5f)*.1f;
+            emitters[key]=result;
+        }
+        // The last two rows of lofiChar contain eight older four-direction heroes.
+        int vintageX,vintageY;
+        public Frame VintageHero(int type,int direction,bool left,Frame fallback) {
+            if(vintageY==0) return fallback;
+            int group;
+            switch(type) {
+                case 0x307:group=0;break; // archer
+                case 0x31e:group=1;break; // knight
+                case 0x30e:group=2;break; // wizard
+                case 0x31d:group=3;break; // warrior
+                case 0x300:group=4;break; // rogue
+                case 0x31f:group=5;break; // paladin
+                case 0x310:group=6;break; // priest
+                default:return fallback;
+            }
+            int face=direction==0?(left?2:0):direction==1?1:3;
+            return new Frame { X=vintageX+32*(group%4)+8*face,Y=vintageY-8*(group/4),W=8,H=8 };
+        }
         public void Load(Texture2D atlas,TextAsset pack) {
             if(pack==null) return;
             using(var r=new BinaryReader(new MemoryStream(pack.bytes))) {
@@ -188,6 +237,7 @@ namespace Tide {
                 for(int i=0;i<sheets;i++) {
                     int x=r.ReadInt32(),y=r.ReadInt32(),w=r.ReadInt32(),h=r.ReadInt32();
                     if(x<0 || y<0 || w<=0 || h<=0 || w>atlas.width-x || h>atlas.height-y) throw new IOException("Bad sheet");
+                    if(w==128&&h==248) { vintageX=x;vintageY=y+8; }
                     byte[] data=r.ReadBytes(w*h*4);
                     Color32[] pixels=new Color32[w*h];
                     for(int j=0,k=0;j<pixels.Length;j++,k+=4)
@@ -262,6 +312,10 @@ namespace Tide {
                         Color32 pixel=col*(1f/Mathf.Max(1,samples));
                         d.Color=samples==0?0xbbbbbb:(pixel.r<<16)|(pixel.g<<8)|pixel.b;
                     }
+                }
+                foreach(int type in shots.Values) {
+                    Definition bolt=type>=0?Find(type):null;
+                    if(bolt!=null) foreach(Frame f in bolt.Tiles) CacheLight(atlas,f);
                 }
                 PlayerX=r.ReadInt32();PlayerY=r.ReadInt32();
                 int maskX=r.ReadInt32(),maskY=r.ReadInt32();

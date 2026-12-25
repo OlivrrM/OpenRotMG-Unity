@@ -261,6 +261,7 @@ namespace Tide {
                 && controls.Press(23))
                 ToggleDisplay();
             if(!review && focused && Input.GetKeyDown(KeyCode.F3)) ToggleExtraMode();
+            c.Legacy=options.Values[Options.Legacy];
             bool waiting=profile.Loading;
             profile.Tick();
             if(profile.Loading) {
@@ -361,16 +362,7 @@ namespace Tide {
             if(page==Page.Playing && (TouchDeck.Mobile&&!controls.Pad||previewDeck)) touch.Draw(c);
             if(profile.Saving) c.Text("SAVING",5,5,1,C.Gold);
             if(page==Page.Title && profile.Temporary) c.Text("TEMPORARY SESSION  /  SAVES UNAVAILABLE",280,339,1,C.Gold);
-            post.Select(cam,page==Page.Playing&&world!=null&&world.Me!=null&&options.Values[0],
-                c.Wide,options.Values[23],options.Values[24]);
-#if UNITY_STANDALONE_WIN
-            if(review&&compareTitle!=null) {
-                c.BoxAt(154,44,212,24,0x16191e);
-                c.Label(compareTitle,300,83,18,0xffffff,true,true);
-                c.BoxAt(155,45,1,270,0x16191e);
-                c.BoxAt(364,45,1,270,0x16191e);
-            }
-#endif
+            post.Select(cam,page==Page.Playing&&world!=null&&world.Me!=null&&options.Values[0],c.Wide);
             painter.Finish();
             oldPointer=controls.Pointer;
         }
@@ -627,7 +619,6 @@ namespace Tide {
             for(int y=39;y<=43;y++) for(int x=34;x<55;x++) island.Tiles[World.Cell(x,y)]=0x81;
             yield return null;yield return new WaitForEndOfFrame();Capture("Wall");
             for(int y=39;y<=43;y++) for(int x=34;x<55;x++) island.Tiles[World.Cell(x,y)]=0xbd;
-            options.Values[23]=options.Values[24]=true;
             yield return null;yield return new WaitForEndOfFrame(); Capture("Shore");
             controls.Rotation=-.38f;
             yield return null;yield return new WaitForEndOfFrame(); Capture("SoftShadow");
@@ -638,10 +629,11 @@ namespace Tide {
             island.Me.Stat[29]&=~(1<<10);
             Go(Page.Options);optionsTab=3;
             yield return null;yield return new WaitForEndOfFrame();Capture("Graphics");
-            Go(Page.Playing);options.Values[23]=options.Values[24]=false;
+            Go(Page.Playing);options.Values[0]=false;
             yield return null;yield return new WaitForEndOfFrame();
             if(post.enabled) throw new InvalidOperationException("Enhanced reset");
-            Debug.Log("TIDE post processing and wall fixture OK");
+            options.Values[0]=true;
+            Debug.Log("TIDE integrated color grading and wall fixture OK");
             // A broad pool and a thin channel exercise opposite banks and inner corners.
             island.Actors.Clear();island.Actors.Add(1,playerFixture);
             for(int y=32;y<=56;y++) for(int x=32;x<=56;x++) {
@@ -653,7 +645,6 @@ namespace Tide {
             painter.LiquidProbe=true;
             yield return null;yield return new WaitForEndOfFrame();Capture("Caldera");
             painter.LiquidProbe=false;
-            options.Values[23]=options.Values[24]=true;
             island.Me.Place(47.5f,45.5f);
             yield return new WaitForSeconds(.25f); yield return new WaitForEndOfFrame(); Capture("Spatter");
             if(Array.IndexOf(Environment.GetCommandLineArgs(),"-tide-film")>=0) {
@@ -666,17 +657,13 @@ namespace Tide {
                 }
                 Time.captureFramerate=0;
             }
-            if(post.Available&&Screen.width==1280&&Screen.height==720)
-                yield return StartCoroutine(CompareEffects());
+            yield return StartCoroutine(ReviewLighting());
             Title();
             Debug.Log("TIDE review complete"); Application.Quit();
         }
-        string compareTitle;
-        IEnumerator CompareEffects() {
-            // Three actual camera captures at identical simulation and shader time.
-            // No scaled images or amplified differences in the comparison.
+        IEnumerator ReviewLighting() {
             island.Me.Place(44.5f,44.5f);
-            island.Map="Coast";
+            island.Map="Vault";
             island.Bolts.Clear();
             controls.Rotation=.24f;
             options.Values[17]=false;
@@ -694,42 +681,63 @@ namespace Tide {
             island.Notice=0;options.Values[9]=true;
             freezeScene=true;Time.timeScale=0;
             for(int j=0;j<6;j++) {
-                int item=j<2?0xa04:j<4?0xa97:0xb08;
+                int item=j<2?0xa1c:j<4?0xa97:0xb08;
                 var motion=types.Shot(item,0);
                 island.Launch(1,j,44.5f,44.5f,-2.51f+j*.48f,motion,false,true,item);
                 island.Bolts[j].Advance((1.62f+.55f*(j%2))/Mathf.Max(1,motion.Speed));
             }
-            options.Values[23]=options.Values[24]=false;
             yield return null;yield return new WaitForEndOfFrame();Capture("Shots");
-            string[] labels={"Both off","Soft Bloom only","Color Grading only"};
-            Texture2D strip=new Texture2D(1260,540,TextureFormat.RGB24,false);
-            for(int k=0;k<3;k++) {
-                options.Values[23]=k==1; options.Values[24]=k==2;
-                compareTitle=labels[k];
-                yield return null;yield return new WaitForEndOfFrame();
-                Rect area=new Rect(310,90,420,540);
-                strip.ReadPixels(area,420*k,0,false);
-                Texture2D frame=new Texture2D(420,540,TextureFormat.RGB24,false);
-                frame.ReadPixels(area,0,0,false);frame.Apply();
-                System.IO.File.WriteAllBytes(Application.dataPath+"/../../../Logs/ReviewSwitch"+(k==2?3:k)+".png",frame.EncodeToPNG());
-                Destroy(frame);
+            if(post.Available&&!post.enabled) throw new InvalidOperationException("Missing color grading");
+            Definition arrow=c.Catalog.Projectile(0xa1c,0);
+            if(arrow==null||arrow.Tiles.Length==0||c.Catalog.LightShape(arrow.Tiles[0]).Stretch<=0)
+                throw new InvalidOperationException("No directional arrow light");
+            Debug.Log("TIDE directional arrow light OK");
+            options.Values[0]=options.Values[9]=options.Values[16]=options.Values[18]=false;
+            options.Values[Options.Legacy]=true;
+            if(options.Names.Length!=Options.Count||options.Help.Length!=Options.Count)
+                throw new InvalidOperationException("Incomplete settings");
+            var migration=new Profile { Flags=(1<<22)|(1<<23)|(1<<24) };
+            var oldOptions=new Options(migration);
+            if(oldOptions.Values[Options.Legacy]||oldOptions.Values[0]) throw new InvalidOperationException("Retired graphics preferences");
+            island.Bolts.Clear();island.ChatLog.Clear();island.Messages.Clear();island.Say("Rodce has joined the game");
+            controls.Rotation=0;
+            var hero=island.Me;
+            island.Actors.Clear();
+            island.Actors[hero.Id]=hero;
+            hero.Name="Tyrop";hero.Stat[7]=20;hero.Stat[57]=40;hero.Stat[58]=40;
+            hero.Stat[20]=50;hero.Stat[21]=45;hero.Stat[22]=50;hero.Stat[28]=40;hero.Stat[26]=38;hero.Stat[27]=50;
+            hero.Stat[10]=0xa5f;hero.Stat[11]=0xa25;
+            hero.Stat[13]=0xa23;
+            for(int y=20;y<69;y++) for(int x=20;x<69;x++) {
+                int d=(x-44)*(x-44)+(y-44)*(y-44);
+                island.Tiles[World.Cell(x,y)]=d>530?0x72:d>415?0x73:d>350?0x1c:d>47?0x56:0x48;
             }
-            strip.Apply();
-            Color32[] colors=strip.GetPixels32();
-            for(int k=1;k<3;k++) {
-                int peak=0,changed=0;
-                for(int y=1;y<488;y++) for(int x=3;x<417;x++) {
-                    Color32 a=colors[y*1260+x], b=colors[y*1260+x+k*420];
-                    int diff=Math.Max(Math.Abs(a.r-b.r),Math.Max(Math.Abs(a.g-b.g),Math.Abs(a.b-b.b)));
-                    if(diff>=4) changed++;
-                    peak=Math.Max(peak,diff);
-                }
-                Debug.Log("TIDE "+labels[k]+" changed "+changed+" pixels by 4 or more, maximum "+peak);
-                if(changed<50) throw new InvalidOperationException("No visible change from "+labels[k]);
+            int[] oldTypes={0x307,0x31e,0x31d,0x300,0x31f,0x310,0x1ff,0x18e};
+            for(int k=0;k<oldTypes.Length;k++) {
+                int id=oldTypes[k];
+                var hero2=new Actor(1900+k,id,types.Get(id));
+                float angle=k*.785398f+.17f;
+                float radius=2.4f+(k*7%5)*.53f;
+                hero2.Place(44.5f+Mathf.Cos(angle)*radius,44.5f+Mathf.Sin(angle)*radius);
+                hero2.FaceX=-Mathf.Cos(angle);hero2.FaceY=-Mathf.Sin(angle);
+                island.Actors[hero2.Id]=hero2;
+                if(k<6&&c.Catalog.VintageHero(id,0,false,new Frame()).W!=8)
+                    throw new InvalidOperationException("Legacy class art");
             }
-            System.IO.File.WriteAllBytes(Application.dataPath+"/../../../Logs/ReviewCompare.png",strip.EncodeToPNG());
-            Destroy(strip);
-            compareTitle=null;freezeScene=false;Time.timeScale=1;options.Values[9]=false;
+            foreach(bool wide in new bool[]{false,true}) for(int k=0;k<12;k++) {
+                Vector2 p=new Vector2((wide?520:440)+.6f*(34+44*(k%4)),.6f*(363+48*(k/4)));
+                if(Painter.PointSlot(p,wide,true)!=k||Painter.PointSlot(p+Vector2.up*13,wide,true)!=-1)
+                    throw new InvalidOperationException("Legacy inventory alignment");
+            }
+            yield return null;yield return new WaitForEndOfFrame();Capture("Legacy");
+            if(post.enabled||!c.Legacy) throw new InvalidOperationException("Legacy interface");
+            Go(Page.Options);optionsTab=3;selected=rows[3].Length-1;
+            yield return null;yield return new WaitForEndOfFrame();Capture("LegacyOptions");
+            Title();
+            yield return null;yield return new WaitForEndOfFrame();Capture("LegacyTitle");
+            options.Values[Options.Legacy]=false;
+            Debug.Log("TIDE legacy sprites, font and inventory layout OK");
+            freezeScene=false;Time.timeScale=1;options.Values[9]=false;
         }
         // Sample inside several adjacent art pixels away from shadows and the HUD.
         // A flat fallback texture and smooth screen-space noise must both fail.

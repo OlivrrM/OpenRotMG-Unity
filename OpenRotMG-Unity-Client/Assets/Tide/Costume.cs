@@ -5,7 +5,7 @@ namespace Tide {
         public void Portrait(int type,float x,float y,float side,int clothing,int trim) {
             Definition def=Catalog.Find(type);
             if(def==null||def.Tiles.Length==0) { Emblem(type,x,y,side,Fox); return; }
-            Frame f=def.Tiles[0].Pose(0,0);
+            Frame f=ClassFrame(type,def.Tiles[0].Pose(0,0),clothing,trim);
             float l=Origin+x*.6f,t=y*.6f,s=side*.6f;
             Outline(f,l,t,s,s);
             if(f.W>0) Costume(f,l,t,s/f.W,false,clothing,trim,255);

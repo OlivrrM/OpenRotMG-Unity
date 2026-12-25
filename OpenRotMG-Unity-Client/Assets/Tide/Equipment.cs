@@ -33,7 +33,7 @@ namespace Tide {
                     Frame padlock=c.Catalog.SmallIcon(5);
                     c.Draw(padlock,c.Origin+(x+3)*.6f,(y+7)*.6f,9.6f,9.6f);
                     Definition d=c.Catalog.Find(id);
-                    if(d!=null&&d.Tiles.Length>0) c.Draw(d.Tiles[0].Pose(0,0),c.Origin+(x+32.5f)*.6f,(y+12)*.6f,24,24,-1,false,0x101010);
+                    if(d!=null&&d.Tiles.Length>0) c.Draw(c.ClassFrame(classes[i],d.Tiles[0].Pose(0,0)),c.Origin+(x+32.5f)*.6f,(y+12)*.6f,24,24,-1,false,0x101010);
                     c.Label("Locked",x+52.5f,y+63,14,0xff0000,true,true);
                 } else {
                     c.Emblem(id,x+32.5f,y+12,40,C.Fox);
@@ -119,7 +119,7 @@ namespace Tide {
         }
         void PointerActions() {
             if(controls.Click&&drag<0&&OpenChatPlayer(controls.Pointer)) return;
-            int here=Painter.PointSlot(controls.Pointer,options.Values[1]);
+            int here=Painter.PointSlot(controls.Pointer,options.Values[1],c.Legacy);
             float x=(controls.Pointer.x-(options.Values[1]?520:440))/.6f,y=controls.Pointer.y/.6f;
             if(x>=4&&x<196&&y>=4&&y<196) {
                 float wheel=Input.mouseScrollDelta.y;
@@ -135,7 +135,7 @@ namespace Tide {
             if(controls.Click&&x>=0 && x<200) {
                 bool shift=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
                 if(here>=0) Grab(world.Me,here,shift);
-                if(y>=199&&y<230&&x>=164) {
+                if((!c.Legacy||TouchDeck.Mobile)&&y>=199&&y<230&&x>=164) {
                     if(world.Map=="Nexus"||world.Map=="Vault"||island!=null&&island.Survival) { back=Page.Playing; Go(Page.Options); }
                     else world.Home();
                     return;
@@ -165,7 +165,7 @@ namespace Tide {
             if(Ready) selected=(selected+controls.Side+4*controls.Step+count)%count;
             bool clicked=false,quick=false;
             if(Ready&&!controls.Pad&&(oldPointer!=controls.Pointer||controls.Click||Input.GetMouseButtonDown(1))) {
-                int here=Painter.PointSlot(controls.Pointer,options.Values[1]);
+                int here=Painter.PointSlot(controls.Pointer,options.Values[1],c.Legacy);
                 int loot=Painter.LootIndex((controls.Pointer.x-(options.Values[1]?520:440))/.6f,controls.Pointer.y/.6f);
                 if(here<0&&bag!=null&&loot>=0) here=loot+12;
                 if(here>=0) { selected=here; clicked=controls.Click; quick=Input.GetMouseButtonDown(1); }

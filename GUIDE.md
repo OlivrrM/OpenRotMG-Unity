@@ -1,12 +1,12 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the preview](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.4.3-preview)
+[Download the preview](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.4.4-preview)
 
 ## Start playing
 
 **Windows** — Extract the whole Windows archive and run `Play.cmd`. It starts the 32-bit player with a compatibility setting scoped to the game. Keep the executable and its data folder together. Close the game before replacing a build. The game keeps player settings, guest identity and singleplayer data between updates. Press F11 or open Options → Graphics → Fullscreen Mode to switch displays. Returning to windowed mode restores the previous window size. You can resize the window or rebind the shortcut in Hot Keys.
 
-**Xbox 360** — Extract the Xbox archive into its own directory on your test hardware. Launch `default.xex` beside the complete `Media` directory. Replace the directory and executable together when updating. This build uses Master player, Copy to HDD and Explicit Null Checks, with script debugging and scripts-only builds disabled. Sign in on controller one before launching the XEX. Choose a storage device if prompted. Wait for SAVING to disappear before quitting. A temporary-session warning means the game cannot retain a guest key, settings or an offline character across launches. The local test title ID is `4C54D7A9`. Its global uniqueness is unconfirmed. Check it against your installed titles before using storage. The package has been compiled locally and has yet to run on console hardware.
+**Xbox 360** — Extract the Xbox archive into its own directory on your test hardware. Launch `default.xex` beside the complete `Media` directory. Replace the directory and executable together when updating. This build uses Master player, Copy to HDD and Explicit Null Checks, with script debugging and scripts-only builds disabled. Sign in on controller one before launching the XEX. Choose a storage device if prompted. Wait for SAVING to disappear before quitting. A temporary-session warning means the game cannot retain a guest key, settings or an offline character across launches. The local test title ID is `4C54D7A9`. Its global uniqueness is unconfirmed. Check it against your installed titles before using storage. Each managed assembly needs its matching `.mono`, `.xex` and `.def` files. Previous ZIPs lacked the export lists. Extract the entire updated package together. Keep your own `OpenRotMG.localkey` safe when updating. The package still needs a hardware test.
 
 **Online play** — Choose play, then Play as guest or Sign in. Select account on the title screen to open the sign-in dialog directly. Choose a character, or choose New character and an unlocked class. A new account starts with Wizard. Move up from the Nexus spawn to find realm portals. Stand on a portal and use the enter control. Escape to the Nexus before losing all HP. Menus do not pause the online world. The client uses the official HTTPS roster endpoint and the game host returned by OpenRotMG over TCP port 2050. Guest access is device specific. Remembering account credentials is opt-in.
 
@@ -88,7 +88,9 @@ Damage Flash defaults to on. Other QoL options default to off. Saved preferences
 
 In **Options → Graphics**, enable Enhanced Graphics for sharp water reflections, gentle ripples and short, color-matched projectile trails. Water stays along the original shoreline. Ambient occlusion adds contact shading around solid objects and along the foot of block walls. Sprite shadows soften as they turn edge-on. The original player skin palette gets a gentler response than metal and cloth.
 
-Two optional effects start off. **Soft Bloom** spreads light from bright colors. **Color Grading** adds slightly cooler shadows and warmer highlights. Turn the effects off individually to compare them. The lightweight renderer skips these options.
+Enhanced Graphics includes color grading on supported GPUs. The lightweight renderer skips this pass. Projectiles have their own lighting. The glow follows the length and angle of the visible sprite.
+
+**Options → Graphics → Legacy UI** switches to bitmap lettering, compact bars, an inset inventory and yellow system messages. It works independently of Enhanced Graphics. The supplied client has Myriad Pro, so the pixel alphabet is a recreation. The early sprite sheet supplies directional art for Rogue, Archer, Wizard, Priest, Warrior, Knight and Paladin. Other classes and custom outfits use their regular sprites. The minimap zoom controls appear on hover or touch.
 
 During Confused, a purple notice above your character stays visible while movement directions are scrambled.
 

@@ -10,6 +10,7 @@ namespace Tide {
             if(move!=0) { selected=(selected+n+move)%n; sounds.Play(Sounds.Focus); }
         }
         bool Link(int i,string text,float cx,int size=22,float y=532,bool pulse=false) {
+            if(c.Legacy&&page==Page.Title) size=size==36?30:17;
             float width=c.Measure(text,size)+12;
             bool hover=Hover(cx-width/2,y-5,width,size+12);
             bool hit=Select(i,hover);

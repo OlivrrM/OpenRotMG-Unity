@@ -3,11 +3,18 @@ using Tide.Net;
 
 namespace Tide {
     public sealed partial class Canvas2D {
-        public void Soft(float cx,float cy,float w,float h,int alpha,int color=0) {
+        public void Soft(float cx,float cy,float w,float h,int alpha,int color=0,float angle=0) {
             int i=count;
             BoxAt(cx-w*.5f,cy-h*.5f,w,h,color,alpha,5);
             if(i==count) return;
             uv[i]=Vector2.zero;uv[i+1]=Vector2.right;uv[i+2]=Vector2.one;uv[i+3]=Vector2.up;
+            if(angle!=0) {
+                float co=Mathf.Cos(angle),si=Mathf.Sin(angle);
+                for(int k=i;k<i+4;k++) {
+                    float dx=vertices[k].x-cx,dy=360-vertices[k].y-cy;
+                    vertices[k]=new Vector3(cx+co*dx-si*dy,360-cy-si*dx-co*dy,Depth);
+                }
+            }
         }
         public void Stroke(Vector2 a,Vector2 b,float width,int color,int alpha) {
             Vector2 d=(b-a).normalized;
@@ -163,6 +170,9 @@ namespace Tide {
                 }
                 if(a==player||!a.Kind.Player||a.Name.Length==0) continue;
                 Vector2 p=Project(a.X,a.Y);
+                if(c.Legacy) {
+                    c.Label(a.Name,(p.x-c.Origin)/.6f,p.y/.6f+1,14,0xffffff,true,true,120);continue;
+                }
                 float width=Mathf.Min(120,c.Measure(a.Name,16)),x=(p.x-c.Origin)/.6f-(width+20)/2,y=p.y/.6f+5;
                 c.RankStar(a.Stat[30],x,y);
                 c.Label(a.Name,x+20,y,16,NameColor(a),true,false,120);
@@ -274,9 +284,9 @@ namespace Tide {
                 bool npc=m.Name.StartsWith("#"),sys=m.Name==""||m.Name.StartsWith("*")||m.Name.StartsWith("@");
                 bool tell=m.To!=""&&m.To!="*Guild*";
                 int color=m.To=="*Guild*"?0x66ff66:tell?0x66ffff:0xffffff;
-                if(sys) color=m.Name=="*Error*"?0xff3333:m.Name=="@ANNOUNCEMENT"?0xffcc00:m.Name=="*Discord*"?0x9999ff:0x1438ff;
+                if(sys) color=c.Legacy&&m.Name!="*Error*"?0xffff00:m.Name=="*Error*"?0xff3333:m.Name=="@ANNOUNCEMENT"?0xffcc00:m.Name=="*Discord*"?0x9999ff:0x1438ff;
                 string prefix=sys?"":"<"+(npc?m.Name.Substring(1):m.Name)+"> ";
-                float x=start+(m.Stars>=0&&!sys&&!npc?18:0);
+                float x=start+(!c.Legacy&&m.Stars>=0&&!sys&&!npc?18:0);
                 float offset=Mathf.Min(175,c.Measure(prefix,14));
                 int cut=m.Body.Length;
                 if(c.Measure(m.Body,14)>480-offset) {
@@ -284,10 +294,10 @@ namespace Tide {
                     while(cut<m.Body.Length&&c.Measure(m.Body.Substring(0,cut+1),14)<480-offset) cut++;
                     int space=m.Body.LastIndexOf(' ',Mathf.Max(0,cut-1));
                     if(space>0) cut=space;
-                    c.Label(m.Body.Substring(cut).TrimStart(),start+18,568-row*20,14,color,true,false,477);
+                    c.Label(m.Body.Substring(cut).TrimStart(),start+18,(c.Legacy?582:568)-row*(c.Legacy?16:20),14,color,true,false,477);
                     row++;
                 }
-                float y=568-row*20;
+                float y=(c.Legacy?582:568)-row*(c.Legacy?16:20);
                 if(x>start) c.RankStar(m.Stars,start,y);
                 if(!sys) {
                     bool hover=false;

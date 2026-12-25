@@ -136,8 +136,7 @@ namespace Tide {
                 }
                 Frame f=d.Select(bolt.Number,0,Time.time);
                 float scale=Mathf.Clamp(d.Size/100f,.35f,2)*size/10;
-                float spin=d.Rotation==0?0:Time.time*1000/d.Rotation;
-                float angle=bolt.Angle+rotation+d.Correction*.7853982f+spin;
+                float angle=ShotAngle(bolt,d);
                 float bw=f.W*scale,bh=f.H*scale;
                 c.Draw(f,p.x-bw*.5f,p.y-bh*.5f,bw,bh,enhanced?4:0,false,0xffffff,255,false,angle);
             }
@@ -150,7 +149,7 @@ namespace Tide {
                 c.Label(label.Text,(p.x-c.Origin)/.6f,y-14,24,label.Color,true,true,360);
             }
             Details(w,pad,opt);
-            if(w.Map=="Nexus") {
+            if(w.Map=="Nexus"&&!c.Legacy) {
                 float rx=(right-c.Origin)/.6f-24,lx=(left-c.Origin)/.6f+6;
                 c.Bevel(lx,6,38,25,0,6,114);
                 c.Label(player.Stat[30].ToString(),lx+10,9,16,Gray,true,true,18);
@@ -208,6 +207,9 @@ namespace Tide {
         }
         // Draw the pool of light on the ground, then trails behind every bolt.
         // Leave room for the original projectiles, actors and HUD in crowded fights.
+        float ShotAngle(Bolt b,Definition art) {
+            return b.Angle+rotation+art.Correction*.7853982f+(art.Rotation==0?0:Time.time*1000/art.Rotation);
+        }
         void ShotLight(World w,bool ground) {
             int limit=Mathf.Min(192,Mathf.Max(0,(8800-c.QuadCount-w.Bolts.Count)/7));
             if(limit==0) return;
@@ -220,10 +222,20 @@ namespace Tide {
                 int high=Mathf.Max(ink>>16,Mathf.Max((ink>>8)&255,ink&255));
                 float intensity=Mathf.Clamp01(high/230f)*density*(b.Hostile?.79f:b.Local?1:.64f);
                 float scale=size*Mathf.Clamp(art==null?.62f:art.Size*.01f,.38f,1.35f);
+                float shape=0,axis=0;
+                Vector2 center=tip;
+                if(art!=null&&art.Tiles.Length>0) {
+                    RealmArt.Footprint light=c.Catalog.LightShape(art.Select(b.Number,0,Time.time));
+                    float angle=ShotAngle(b,art),co=Mathf.Cos(angle),si=Mathf.Sin(angle);
+                    center+=new Vector2(co*light.X-si*light.Y,si*light.X+co*light.Y)*scale;
+                    shape=light.Stretch;axis=angle+light.Angle;
+                }
                 if(ground) {
-                    c.Soft(tip.x,tip.y+scale*.12f,scale*1.9f,scale*1.23f,(int)(60*intensity),ink);
+                    c.Soft(center.x,center.y+scale*.12f,scale*(1.9f+.18f*shape),scale*(1.23f-.24f*shape),
+                        (int)(53*intensity),ink,shape>.35f?axis:0);
                 } else {
-                    c.Soft(tip.x,tip.y,scale*1.1f,scale*1.1f,(int)(86*intensity),ink);
+                    c.Soft(center.x,center.y,scale*(1.1f+.48f*shape),scale*(1.1f-.41f*shape),
+                        (int)(76*intensity),ink,shape>0?axis:0);
                     float duration=Mathf.Min(b.Age,Mathf.Min(.086f,.9f/Mathf.Max(1,b.Pattern.Speed)));
                     Vector2 last=tip;
                     for(int j=1;j<=3&&duration>.005f;j++) {
@@ -294,10 +306,25 @@ namespace Tide {
             a.Orient(fx,fy);
             bool flip;
             Frame f=tile.Animate(a.Facing,a.FacesLeft,a.StepFrame,out flip);
+            bool vintage=false;
+            if(c.Legacy&&a.Kind.Player&&a.Stat[32]==0&&a.Stat[33]==0&&
+                (a!=player||previewClothing==0&&previewTrim==0)) {
+                Frame old=c.Catalog.VintageHero(a.Type,a.Facing,a.FacesLeft,new Frame());
+                if(old.W!=0) { f=old;flip=false;vintage=true; }
+            }
             if(a.Kind.Enemy||a.Kind.Player) a.Palette=c.Catalog.Colors(f,d);
             float sw=f.W*scale,sh=f.H*scale,sx=p.x-sw*.5f;
             if(f.W>tile.W) sx+=(flip?-1:1)*sw*.25f;
             float foot=p.y;
+            // Older heroes have four views and no extra walk or attack columns.
+            // Keep the feet grounded between steps and lean into the release.
+            if(vintage) {
+                if(a.Walk>0) foot-=scale*.42f*Mathf.Abs(Mathf.Sin(a.Stride*Mathf.PI*2));
+                if(a.Attack>0&&a.AttackPeriod>0) {
+                    float lean=scale*.52f*Mathf.Sin(a.Attack/a.AttackPeriod*Mathf.PI);
+                    sx+=lean*fx;foot+=lean*fy;
+                }
+            }
             int ground=w.Ground((int)a.X,(int)a.Y);
             if(!projecting && a.Kind.Player && f.H>2 && Submerged(ground)) {
                 // Atlas Y starts at the bottom of the sprite.
