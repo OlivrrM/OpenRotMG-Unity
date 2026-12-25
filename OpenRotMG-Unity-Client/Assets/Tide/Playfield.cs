@@ -15,6 +15,23 @@ namespace Tide {
             float a=(x-player.X)*size,b=(y-player.Y)*size;
             return new Vector2(FocusX+a*cos-b*sin,focusY+(b*cos+a*sin)*PitchCos);
         }
+        // Mouse input targets the last frame the player actually saw, including
+        // zoom and rotation. Keep portals clickable through players and loot.
+        struct PortalHit {
+            public Actor Door;
+            public Rect Bounds;
+        }
+        readonly List<PortalHit> portalHits=new List<PortalHit>();
+        public Actor PortalAt(World world,Vector2 pointer) {
+            if(pointer.x<left||pointer.x>=right||pointer.y<0||pointer.y>=360) return null;
+            for(int i=portalHits.Count-1;i>=0;i--) {
+                PortalHit hit=portalHits[i];
+                Actor current;
+                if(hit.Bounds.Contains(pointer)&&world.Actors.TryGetValue(hit.Door.Id,out current)&&
+                   current==hit.Door&&current.Stat[2]>0) return current;
+            }
+            return null;
+        }
         int previewClothing,previewTrim;
         readonly System.Collections.Generic.Dictionary<Actor,float> statusRows=
             new System.Collections.Generic.Dictionary<Actor,float>();
@@ -64,7 +81,7 @@ namespace Tide {
                 Borders(w,x,y,tile,art);
                 if(art.Cap.W!=0) Floor(x,y,art.Cap,2,.01f,art,true);
             }
-            visible.Clear();
+            visible.Clear();portalHits.Clear();
             linked.Clear();
             foreach(Actor a in w.Actors.Values) {
                 if(a.Type==0x1c9&&w.Map=="Tutorial") continue;
@@ -461,6 +478,8 @@ namespace Tide {
             }
             if(!drawn&&d.Connected!=0) { ConnectedWall(a,d,f); return; }
             if(!drawn&&d.Cap.W!=0) { Wall(a.X,a.Y,f,d.TopFor(unchecked((int)a.X*7919+(int)a.Y*3137)),Mathf.Max(.4f,a.Stat[2]*.01f),projecting?Connections(a):0,enhanced&&!projecting&&!opt.Values[13]); return; }
+            if(!projecting&&a.Kind.Portal&&w is Session)
+                portalHits.Add(new PortalHit { Door=a,Bounds=new Rect(sx,foot-sh,sw,sh) });
             // Use the final projected sprite bounds, including zoom, rotation and cloth scaling.
             if(!projecting&&inspectMerchants&&a.Type==0x1ca&&a.Stat[34]>0&&
                 new Rect(sx,foot-sh,sw,sh).Contains(merchantPointer)) pointedMerchant=a;

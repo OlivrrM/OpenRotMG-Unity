@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.13)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.14)
 
 ## Start playing
 
@@ -132,6 +132,8 @@ Use **Files → Export everything** or Ctrl + S to save a single **.realm** bund
 **Export current room** writes a compressed **.wmap** for server map tools. It contains terrain, a spawn region and one object per cell. An encounter takes precedence over scenery at the same position. Custom tiles and actors fall back to their base game IDs. Rules, inventory, drops, art and inter-room links require the .realm file. The editor reads .realm projects and PNG art. It only exports .wmap.
 
 ## Portal names
+
+**Shift-click a dungeon entrance** in the world or its **Enter** panel to call it in chat. For example, Snake Pit sends `snake here` and Undead Lair sends `UDL here`. Each portal has its own 10-second cooldown. Three separate drops can be called immediately, even if they lead to the same dungeon. A blocked call shows a private countdown. Clicking **Enter** normally still enters the dungeon.
 
 The realm entrances in the Nexus show the realm name and player count. Object names, including gravestones and Realm entrances, stay fixed to the object. Players walk in front of the lettering. For a dungeon such as Pirate Cave, stand by the entrance to see its name in the lower right above **Enter**.
 

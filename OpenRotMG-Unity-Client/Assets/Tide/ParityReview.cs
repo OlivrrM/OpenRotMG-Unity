@@ -217,6 +217,53 @@ namespace Tide {
                 throw new InvalidOperationException("Projectile depth");
             }
         }
+        IEnumerator ReviewPortalCalls(List<Packet> sent,Actor cave) {
+            Vector2 saved=controls.Pointer;
+            float rotation=controls.Rotation;
+            int zoom=options.ZoomSteps;
+            bool wide=options.Values[1];
+            controls.Rotation=.57f;options.Values[1]=true;options.ZoomSteps=2;
+            for(int i=0;i<3;i++) {
+                int type=i==2?0x718:0x71a;
+                Actor door=new Actor(401+i,type,types.Get(type));
+                Vector2 d=Controls.Rotate(new Vector2(3*(i-1),-2),-controls.Rotation);
+                door.Place(world.Me.X+d.x,world.Me.Y+d.y);
+                door.Name="/untrusted";
+                world.Actors.Add(door.Id,door);
+            }
+            yield return null;yield return new WaitForEndOfFrame();
+            int first=sent.Count,labels=world.Labels.Count;
+            controls.Click=true;
+            for(int i=0;i<3;i++) {
+                controls.Shoot=true;
+                controls.Pointer=new Vector2(260+3*(i-1)*options.Scale,controls.CenterY-2.32f*options.Scale);
+                PointerActions(true,100f);
+                if(controls.Shoot||sent.Count!=first+i+1||sent[first+i].Id!=69||
+                   new Reader(sent[first+i].Body).Text()!=(i==2?"snake here":"UDL here")) {
+                    Application.Quit();throw new InvalidOperationException("Dungeon call "+i);
+                }
+            }
+            PointerActions(true,109.99f);
+            bool blocked=sent.Count==first+3&&world.Labels.Count==labels+1;
+            PointerActions(true,110f);
+            bool expired=sent.Count==first+4&&sent[first+3].Id==69;
+            world.Actors.Remove(403);
+            PointerActions(true,120f);
+            bool stale=sent.Count==first+4;
+            controls.Pointer=new Vector2(520+160*.6f,516*.6f);
+            PointerActions(true,120f);PointerActions(true,121f);
+            if(!blocked||!expired||!stale||cave.NextPortalCall!=130f||sent.Count!=first+5||
+               sent[first+4].Id!=69||new Reader(sent[first+4].Body).Text()!="pc here"||
+               PortalCall(0x712,"Nexus","Djinn")!=null||PortalCall(0x700,"Realm","")!=null) {
+                Application.Quit();throw new InvalidOperationException("Dungeon cooldown or shared Enter");
+            }
+            world.Labels.RemoveRange(labels,world.Labels.Count-labels);
+            controls.Click=controls.Shoot=false;controls.Pointer=saved;
+            world.Actors.Remove(401);world.Actors.Remove(402);
+            controls.Rotation=rotation;options.Values[1]=wide;options.ZoomSteps=zoom;
+            Debug.Log("TIDE three portal calls, per-drop cooldown and overlapping loot OK");
+        }
+
         IEnumerator ParityReview() {
             Title(); controls.Pad=false;
             controls.Bind(-1,KeyCode.None,false);
@@ -731,10 +778,11 @@ namespace Tide {
             reviewPointer=new Vector2((options.Values[1]?520:440)+122*.6f,546*.6f);
             yield return null;yield return new WaitForEndOfFrame();Capture("PortalIchor");
             reviewPointer=priorHover;
+            yield return StartCoroutine(ReviewPortalCalls(sent,cave));
             int overlapStart=sent.Count;
             Vector2 savedPointer=controls.Pointer;
             controls.Pointer=new Vector2((options.Values[1]?520:440)+160*.6f,516*.6f);
-            controls.Click=true;PointerActions();controls.Click=false;controls.Pointer=savedPointer;
+            controls.Click=true;PointerActions(false,122f);controls.Click=false;controls.Pointer=savedPointer;
             if(sent.Count!=overlapStart+1||sent[overlapStart].Id!=3||new Reader(sent[overlapStart].Body).Int()!=cave.Id)
                 throw new InvalidOperationException("Overlapping dungeon action");
             Tap(loot,0,0);Tap(loot,0,0);

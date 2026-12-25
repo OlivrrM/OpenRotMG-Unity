@@ -181,6 +181,11 @@ namespace Tide.Net {
             Walk=.045f; Stride=(Stride+(float)Math.Sqrt(dx*dx+dy*dy)/3.5f)%1f;
             if(Attack<=0) { FaceX=dx; FaceY=dy; }
         }
+        // Keep walking distance tied to collision-resolved movement, but face
+        // the local input even if a wall stops one or both axes.
+        public void FaceInput(float x,float y) {
+            if(Attack<=0&&x*x+y*y>.000001f) { FaceX=x; FaceY=y; }
+        }
         public void MoveTo(float x,float y,float seconds) {
             if(Distance2(x,y)>9) { Place(x,y); return; }
             TargetX=x; TargetY=y; Slide=seconds;
@@ -188,6 +193,8 @@ namespace Tide.Net {
         public string Name="";
         public string Speech="",Guild="";
         public float SpeechLeft,LevelTime;
+        // Local input state belongs to this drop, never to the dungeon type.
+        public float NextPortalCall;
         public int Facing=0,SpeechColor=0xffffff;
         public bool FacesLeft;
         public void Orient(float x,float y) {

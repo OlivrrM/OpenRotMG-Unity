@@ -141,7 +141,50 @@ namespace Tide {
         static bool CtrlHeld() {
             return Input.GetKey(KeyCode.LeftControl)||Input.GetKey(KeyCode.RightControl);
         }
+        // Fixed phrases only. Never echo a server-supplied object name into chat.
+        static string PortalCall(int type,string map,string name) {
+            switch(type) {
+                case 0x717: return "pc here";
+                case 0x718: return "snake here";
+                case 0x719: return "SD here";
+                case 0x70c: return "sprite here";
+                case 0x71a: return "UDL here";
+                case 0x71b: return "abyss here";
+                case 0x72c: return "tomb here";
+                case 0x730: return "OT here";
+                case 0x733: return "jungle here";
+                case 0x739: return "manor here";
+                case 0x741: return "davy here";
+                case 0x742: return "beach here";
+                case 0x890: return "lab here";
+                case 0xd7b: return "O1 here";
+                // Only the opened Wine Cellar uses the generic dungeon entrance.
+                case 0x700: return map=="Oryx's Chamber"||name=="Wine Cellar"?"WC here":null;
+                default: return null;
+            }
+        }
+        const float PortalCallDelay=10f;
+        float nextCallHint;
+        bool CallPortal(Actor door,float now) {
+            if(door==null||!door.Kind.Portal||remote==null||world!=remote||remote.Ended) return false;
+            string message=PortalCall(door.Type,world.Map,door.Name);
+            if(message==null) return false;
+            // Consume even a blocked click so it cannot shoot or enter the dungeon.
+            controls.ConsumePortalClick();
+            tapOwner=null;
+            if(now>=door.NextPortalCall) {
+                door.NextPortalCall=now+PortalCallDelay;
+                remote.Chat(message);
+            } else if(now>=nextCallHint) {
+                nextCallHint=now+1;
+                world.Label(world.Me,"Call in "+Mathf.CeilToInt(door.NextPortalCall-now)+"s",0xffd966);
+            }
+            return true;
+        }
         void PointerActions() {
+            PointerActions(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift),Time.realtimeSinceStartup);
+        }
+        void PointerActions(bool shift,float now) {
             if(controls.Click&&drag<0&&OpenChatPlayer(controls.Pointer)) return;
             int here=Painter.PointSlot(controls.Pointer,options.Values[1],c.Legacy);
             float x=(controls.Pointer.x-(options.Values[1]?520:440))/.6f,y=controls.Pointer.y/.6f;
@@ -154,11 +197,15 @@ namespace Tide {
                 }
             }
             Actor bag=world.Near(false);
-            bool shared=bag!=null&&world.Near(true)!=null;
+            Actor portal=bag!=null||controls.Click?world.Near(true):null;
+            bool shared=bag!=null&&portal!=null;
+            if(shift&&controls.Click&&drag<0&&remote!=null) {
+                bool action=x>=0&&x<200&&(shared?Painter.PortalButton(x,y):bag==null&&y>=505&&y<=599);
+                if(CallPortal(action?portal:painter.PortalAt(world,controls.Pointer),now)) return;
+            }
             int loot=bag==null?-1:Painter.LootIndex(x,y,shared);
             if(controls.Click&&here<0&&loot<0) tapOwner=null;
             if(controls.Click&&x>=0 && x<200) {
-                bool shift=Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift);
                 if(here>=0) Grab(world.Me,here,shift);
                 if((!c.Legacy||TouchDeck.Mobile)&&y>=199&&y<230&&x>=164) {
                     if(world.Map=="Nexus"||world.Map=="Vault"||island!=null&&island.Survival) { back=Page.Playing; Go(Page.Options); }
@@ -169,7 +216,7 @@ namespace Tide {
                 if(y>=505&&y<=599) {
                     if(loot>=0) Grab(bag,loot,shift,CtrlHeld());
                     else if(remote!=null&&bag==null&&world.Service()!=null) { if(y>=548) Interact(); }
-                    else if(bag==null&&world.Near(true)!=null) world.Enter();
+                    else if(bag==null&&portal!=null) world.Enter();
                     else if(remote!=null&&bag==null) {
                         Actor other=painter.Neighbor((int)((y-505)/32)*2+(x>=100?1:0));
                         if(other!=null) { person=other; Go(Page.Player); }

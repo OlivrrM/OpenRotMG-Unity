@@ -49,6 +49,11 @@ namespace Tide {
         public Vector2 Move, KeyboardMove, Aim=Vector2.right, Pointer;
         public int Step,Side,Zoom;
         public bool Shoot,Cast,Ok,Cancel,Pause,Interact,Bag,Home,Click,Pad;
+        bool callingPortal;
+        public void ConsumePortalClick() {
+            callingPortal=true;
+            Shoot=false;
+        }
         public float Reach=5;
         // Flash stores the view angle (7pi/4), while the renderer rotates the map.
         public const float DefaultRotation=Mathf.PI*.25f;
@@ -149,6 +154,7 @@ namespace Tide {
             bool lt=Axis("TideLT")>(trigger?.22f:.43f);
             held=rt;
             Click=Input.GetMouseButtonDown(0);
+            if(Click||!Input.GetMouseButton(0)) callingPortal=false;
             Vector3 pos=Input.mousePosition;
             if((pos-lastMouse).sqrMagnitude>.1f||Click||Input.GetMouseButtonDown(1)) Pad=false;
             lastMouse=pos;
@@ -193,7 +199,7 @@ namespace Tide {
                 if(!OverPanel) Reach=Mathf.Clamp(offset.magnitude/pixels,.05f,16);
             }
             Aim=Rotate(ScreenAim,-Rotation);
-            Shoot=rt||(!OverPanel&&Input.GetMouseButton(0))||(twin&&!lt&&!trigger&&stick.sqrMagnitude>.25f);
+            Shoot=rt||(!OverPanel&&!callingPortal&&Input.GetMouseButton(0))||(twin&&!lt&&!trigger&&stick.sqrMagnitude>.25f);
             Cast=(playing&&Pad&&!lt&&trigger&&Precision&&!cancelCast)||Key(Keys[7])||(!OverPanel && Input.GetMouseButtonDown(1));
             if(!lt) Precision=false;
             bool wasAiming=trigger;

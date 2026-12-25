@@ -8,6 +8,7 @@ namespace Tide.Net {
         readonly Action<Packet> send;
         public int CharacterId,Destination=-2,Stamp,Ticks;
         public int ClassId=0x30e;
+        bool characterRequested;
         float interpolation=.1f;
         readonly HashSet<int> solid=new HashSet<int>(), cover=new HashSet<int>();
         void IndexMap() {
@@ -105,10 +106,14 @@ namespace Tide.Net {
                 case 0:
                     r.Int(); Problem=r.Text(); return;
                 case 60:
+                    // One join request per connection, even if map info is repeated
+                    // before the server acknowledges a new character.
+                    if(characterRequested) return;
                     Width=r.Int(); Height=r.Int(); Map=r.Text();
                     Say("Production Build #"+Account.Version);Say("Connecting to "+Map);Say("Connected!");
                     if(r.Left>=9) { r.Int(); r.Int(); CanTeleport=r.Byte()!=0; }
                     if(Width<=0||Height<=0||Width>65535||Height>65535) throw new IOException("Map bounds");
+                    characterRequested=true;
                     send(CharacterId>0?new Writer().Int(CharacterId).End(45):new Writer().Short(ClassId).End(36));
                     return;
                 case 31:
@@ -282,8 +287,8 @@ namespace Tide.Net {
                 float px=p.X,py=p.Y;
                 if(vx!=0 && CanStand(px+vx,py)) p.X+=vx;
                 if(vy!=0 && CanStand(p.X,py+vy)) p.Y+=vy;
-                // Facing uses the applied velocity, before large world coordinates round one axis.
                 p.Moved(p.X==px?0:vx,p.Y==py?0:vy);
+                p.FaceInput(dx,dy);
             }
             if(!p.Condition(21)) ReportGround(p.X,p.Y);
             for(int i=Bolts.Count-1;i>=0;i--) {

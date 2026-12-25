@@ -59,6 +59,29 @@ class Checks {
         game.Clock=9999;Check(!game.Teleport(other)&&sent.Count==1,"teleport cooldown");
         game.Clock=10000;Check(game.Teleport(other)&&sent.Count==2,"teleport re-enabled");
     }
+    static void WallFacing(Types types) {
+        var online=new Session(types,1,delegate(Packet packet){}) { Self=1,Width=20,Height=20 };
+        online.Actors[1]=new Actor(1,0x30e,types.Get(0x30e));
+        var solo=new Island(types,"",3107);
+        foreach(World world in new World[]{online,solo}) {
+            Actor hero=world.Me;
+            world.Tiles[World.Cell(5,5)]=0x74;
+            world.Tiles.Remove(World.Cell(5,4));
+            hero.Place(5.5f,5.01f);
+            hero.FaceX=1;hero.FaceY=0;
+            world.Step(.02f,0,-1);
+            Check(hero.Y==5.01f&&hero.FaceY==-1&&hero.FaceX==0&&hero.StepFrame==0,"face a blocking wall at rest");
+            // Forward input in a rotated view. Y is blocked and only X slides.
+            world.Step(.02f,-.707107f,-.707107f);
+            hero.Orient(hero.FaceX-hero.FaceY,hero.FaceY+hero.FaceX);
+            Check(hero.X<5.5f&&hero.Y==5.01f&&hero.Facing==2&&hero.Walk>0,"face forward while sliding");
+            hero.Aim(0,.1f);
+            world.Step(.02f,0,-1);
+            Check(hero.FaceX==1&&hero.FaceY==0,"attack aim overrides blocked input");
+            world.Step(.09f,0,-1);
+            Check(hero.FaceY==-1&&hero.StepFrame==0,"held direction resumes after attack without stepping");
+        }
+    }
     static void GroundAndSpeed(Types types) {
         var sent=new List<Packet>();
         var game=new Session(types,1,sent.Add) { Self=1,Width=12,Height=10,Clock=1000 };
@@ -728,6 +751,7 @@ class Checks {
         FameChecks(types);
         SoloChecks(types); ExpeditionChecks(types);
         MotionAndTeleport(types);
+        WallFacing(types);
         GroundAndSpeed(types);
         FieldChecks(types);
         CombatEffects(types);
@@ -774,6 +798,24 @@ class Checks {
         string xml="<Chars maxNumChars='1'><Char id='1'><ObjectType>782</ObjectType><Level>1</Level></Char>"+
             "<Account><Name>Example</Name></Account><Servers><Server><DNS>game.openrotmg.org</DNS></Server></Servers></Chars>";
         Check(Account.Parse(xml).Characters[0].Type==782,"roster");
+        string pair=xml.Replace("maxNumChars='1'","maxNumChars='2'").Replace("<Account>",
+            "<Char id='37'><ObjectType>784</ObjectType><Level>6</Level></Char><Account>");
+        Packet info=new Writer().Int(50).Int(50).Text("Nexus").End(60);
+        var joins=new List<Packet>();
+        var create=new Session(types,0,joins.Add) {ClassId=784};
+        create.Accept(info);create.Accept(info);
+        Check(joins.Count==1&&joins[0].Id==36&&new Reader(joins[0].Body).Short()==784,"one creation for repeated map info");
+        for(int slot=0;slot<2;slot++) {
+            Character saved=Account.Parse(pair).Characters[slot];
+            Check(saved.Id==(slot==0?1:37)&&saved.Type==(slot==0?782:784),"independent saved class and ID");
+            joins.Clear();
+            var load=new Session(types,saved.Id,joins.Add);
+            load.Accept(info);load.Accept(info);
+            Check(joins.Count==1&&joins[0].Id==45&&new Reader(joins[0].Body).Int()==saved.Id,"saved slot loads by ID only");
+        }
+        Check(Account.Parse(pair.Replace(">784<",">782<")).Characters.Count==2,"same class in two slots is valid");
+        try { Account.Parse(pair.Replace("id='37'","id='0'"));throw new Exception("zero saved ID accepted"); }
+        catch(IOException) { passed++; }
         string offline=xml.Replace("game.openrotmg.org","127.0.0.1");
         Check(Account.Parse(offline,true).Host=="127.0.0.1","local roster");
         try { Account.Parse(xml,true); throw new Exception("online server accepted for solo"); }

@@ -79,7 +79,10 @@ namespace Tide.Net {
                 foreach(int goal in Goals) if(fame>=goal) account.Stars++;
             }
             foreach(XmlElement c in root.SelectNodes("Char")) {
-                account.Characters.Add(new Character { Id=Int32.Parse(c.GetAttribute("id")), Fame=Value(c,"CurrentFame"),Tex1=Value(c,"Tex1"),Tex2=Value(c,"Tex2"),
+                int id=Int32.Parse(c.GetAttribute("id"));
+                // Zero is the create-new sentinel. Never turn a broken saved ID into a create.
+                if(id<=0) throw new IOException("Invalid saved character ID");
+                account.Characters.Add(new Character { Id=id, Fame=Value(c,"CurrentFame"),Tex1=Value(c,"Tex1"),Tex2=Value(c,"Tex2"),
                     Level=Int32.Parse(c["Level"].InnerText), Type=Int32.Parse(c["ObjectType"].InnerText) });
             }
             return account;

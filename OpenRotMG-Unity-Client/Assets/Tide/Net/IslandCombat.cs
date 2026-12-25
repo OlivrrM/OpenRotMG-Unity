@@ -236,6 +236,7 @@ namespace Tide.Net {
                 float pushX=Portable&&tile>=0?types.PushX[tile]*dt:0;
                 float pushY=Portable&&tile>=0?types.PushY[tile]*dt:0;
                 Move(hero,dx*dist+pushX,dy*dist+pushY);
+                hero.FaceInput(dx,dy);
             }
             if(companion!=null) FollowPet(dt);
             if(Survival) { Explore(); if(Ended) return; }
