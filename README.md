@@ -11,7 +11,7 @@ Play solo in your browser or download the client for **Windows (32-bit and 64-bi
 <table>
 <tr>
 <td width="50%" valign="top"><img src="Docs/Online.png" alt="Players gathered in the online Nexus"><br><b>Online co-op</b><br>Use the downloadable client to join the same worlds as Flash players. Select a friend on the minimap or click their name in chat to teleport to them.</td>
-<td width="50%" valign="top"><img src="Docs/LocalBattle.png" alt="A Wizard casts a spell in a beach battle"><br><b>Singleplayer</b><br>Start a separate offline character, find better equipment in the Realm and take on dungeon bosses.</td>
+<td width="50%" valign="top"><img src="Docs/LocalBattle.png" alt="A Wizard casts a spell in a beach battle"><br><b>Singleplayer</b><br>On Windows, the game starts a local OpenRotMG server on your PC. The browser, Xbox 360 and Android versions run offline without a server or bots. You get one character slot, simpler enemy behavior and equipment drops tailored to your class.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="Docs/Legacy.gif" alt="Legacy HUD, title, saved Wizard, rotating class selection and gravestone"><br><b>Legacy UI and sounds</b><br>Browse all 13 classes on the rotating Legacy Menus screen. Mix early Flash sounds, pixel lettering and fame badges with your preferred graphics.</td>
@@ -37,6 +37,6 @@ Play solo in your browser or download the client for **Windows (32-bit and 64-bi
 
 ### Technical notes
 
-Windows starts a local server for Singleplayer. WebGL, Android and Xbox 360 run a smaller world directly in the client. An Xbox 360 test build reached the official Nexus in Xenia. If a console times out before login, try the optional [LAN bridge](GUIDE.md#xbox-lan-bridge). Physical Xbox 360 online play and Android gameplay still need verification.
+An Xbox 360 test build reached the official Nexus in Xenia. If a console times out before login, try the optional [LAN bridge](GUIDE.md#xbox-lan-bridge). Physical Xbox 360 online play and Android gameplay still need verification.
 
 [Controls, troubleshooting and build instructions](GUIDE.md)

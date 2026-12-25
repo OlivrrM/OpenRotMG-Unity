@@ -4,8 +4,6 @@
 
 ## Start playing
 
-The client uses the original sprites. Exalt Sprites is paused while the artwork is being verified. Existing saves and other graphics settings still work.
-
 **[Play in your browser](https://olivrrm.github.io/OpenRotMG-Unity/)** — Use a desktop browser with WebGL enabled. Select Tutorial to learn the controls, or Play to start or resume a character. Progress is local to this browser profile. Clearing site data removes it. Fullscreen is below the game. The web build runs the portable world. Enable **Enhanced Graphics** under Options → Graphics for reflections, shadows and lighting. Classic is the default. If the switch reads “Classic” and cannot be changed, the browser could not use the full shader. Check that hardware acceleration is enabled. For slower devices, turn Enhanced Graphics off. For multiplayer, use a downloaded build. The Flash game socket requires direct TCP and the login service does not allow the GitHub Pages origin.
 
 **Windows** — Choose the 64-bit archive on 64-bit Windows, or use the 32-bit player for compatibility. Extract the whole archive and run `Play.cmd`. Both archives use the same folder layout. Extract them separately if you want to keep both. Keep the executable and its data folder together. Close the game before replacing a build. The game keeps player settings, guest identity and singleplayer data between updates. Press F11 or open Options → Graphics → Fullscreen Mode to switch displays. Returning to windowed mode restores the previous window size. You can resize the window or rebind the shortcut in Hot Keys.
@@ -210,7 +208,7 @@ Use images you have permission to reuse. The tool checks HTML, lazy and responsi
 
 Use Windows and Unity 5.4.1f1. The build scripts expect the editor under `C:\Program Files\Unity\Editor`. Xbox builds also require the matching Xbox 360 player module and a configured SDK. The source package omits the SDK, player binaries, imported art, editor caches, private guest state and unrelated starter assets.
 
-The art importer currently builds the classic atlas only. The experimental Exalt importer remains in the source tree for future artwork.
+The art importer builds the classic sprite atlas.
 
 From the workspace root, use PowerShell. For original sprites, place your own supplied game file at `Supplied\openrotmg.swf` before importing. Put the Build 100 movie at `Supplied\original-client.swf` beside it to include the selector and legacy effects. `Tools\ImportArt.ps1` runs `Tools\LegacyData.py` when both movies are present. Without the older movie, builds fall back to the class grid and standard effects. The import step needs FFDec in its default Windows installation folder, a JDK with javac and java on PATH, Python 3 and .NET Framework. The importer reads graphics, fonts, XML, sound references, map data and OBJ meshes without running Flash. It also copies the locally supplied file `Supplied\Realm of the Mad God Main Theme.mp3` into Unity Resources if present. The effects importer reads the game directories in `Supplied\Open-RotMG-Server-main\data\sfx` and optional overrides in `Supplied\sfx`. It skips the music folder. Audio event names refer to clips under `Assets/Tide/Resources/SuppliedSfx` in the Unity project. For example, the Energy Staff uses `magicShoot` for firing. The source ZIP excludes supplied graphics and audio. A build without the supplied assets uses fallback icons and lettering.
 
