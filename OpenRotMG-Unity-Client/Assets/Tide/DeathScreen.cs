@@ -1,3 +1,6 @@
+#if UNITY_WEBGL && !UNITY_EDITOR
+using ConsoleRequest = Tide.Net.BrowserRequest;
+#endif
 using UnityEngine;
 using UnityEngine.Networking;
 using Tide.Net;
@@ -55,7 +58,7 @@ namespace Tide {
             string url=(localGame?"http://127.0.0.1:"+localHttp:"https://game.openrotmg.org")+"/legacy-api/native-char/fame";
             // The server has already committed the death. This request only reads its receipt.
             try {
-#if UNITY_XBOX360 && !UNITY_EDITOR
+#if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
                 var form=new WWWForm();
                 form.AddField("accountId",remote.DeathAccount.ToString());
                 form.AddField("charId",remote.DeathCharacter.ToString());
@@ -82,7 +85,7 @@ namespace Tide {
             if(request==null) return;
             if(!request.isDone) { if(Time.realtimeSinceStartup>deadline) CloseReport(); return; }
             try {
-#if UNITY_XBOX360 && !UNITY_EDITOR
+#if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
                 if(!string.IsNullOrEmpty(request.error)) return;
                 string data=request.text;
 #else

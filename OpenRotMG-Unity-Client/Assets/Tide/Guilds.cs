@@ -1,3 +1,6 @@
+#if UNITY_WEBGL && !UNITY_EDITOR
+using ConsoleRequest = Tide.Net.BrowserRequest;
+#endif
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -16,7 +19,7 @@ namespace Tide {
         float guildDeadline;
         readonly List<string> boardLines=new List<string>();
         bool rosterRequest;
-#if UNITY_XBOX360 && !UNITY_EDITOR
+#if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
         ConsoleRequest guildHttp;
 #else
         UnityWebRequest guildHttp;
@@ -66,7 +69,7 @@ namespace Tide {
                 if(rosterRequest) {form.AddField("offset",0);form.AddField("num",50);}
                 if(method=="setBoard") form.AddField("board",line);
                 string url="https://game.openrotmg.org/legacy-api/guild/"+method;
-#if UNITY_XBOX360 && !UNITY_EDITOR
+#if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
                 guildHttp=new ConsoleRequest(url,form.data);
 #else
                 guildHttp=UnityWebRequest.Post(url,form);guildHttp.redirectLimit=0;guildHttp.Send();
@@ -80,7 +83,7 @@ namespace Tide {
                 return;
             }
             try {
-#if UNITY_XBOX360 && !UNITY_EDITOR
+#if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
                 if(!String.IsNullOrEmpty(guildHttp.error)) throw new Exception();
                 string body=guildHttp.text;
 #else

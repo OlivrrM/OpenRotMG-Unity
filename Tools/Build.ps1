@@ -31,7 +31,9 @@ if ($Action -eq 'Web') {
     if ($scriptText.Contains($marker)) {
         [IO.File]::WriteAllText($loader, $scriptText.Replace($marker,$marker.Replace('current:0','current:2')), [Text.UTF8Encoding]::new($false))
     }
-    Copy-Item -LiteralPath "$workspace\Web\index.html" -Destination "$output\index.html" -Force
+    foreach($asset in 'index.html','online.js','jsencrypt.min.js','jsencrypt.LICENSE.txt') {
+        Copy-Item -LiteralPath "$workspace\Web\$asset" -Destination $output -Force
+    }
     Copy-Item -LiteralPath "$project\Assets\Tide\Editor\WindowsIcon.png" -Destination "$output\icon.png" -Force
     New-Item -ItemType File -Path "$output\.nojekyll" -Force | Out-Null
 }

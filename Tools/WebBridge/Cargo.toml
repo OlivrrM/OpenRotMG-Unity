@@ -1,0 +1,15 @@
+[package]
+name = "openrotmg-web"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+axum = { version = "0.8", features = ["ws"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "io-util", "signal", "sync", "time", "net"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+futures-util = "0.3"
+
+[profile.release]
+strip = true
+opt-level = "s"

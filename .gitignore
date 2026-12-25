@@ -45,3 +45,4 @@
 *.jks
 *.apk
 *.idsig
+/Tools/WebBridge/target/

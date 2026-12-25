@@ -91,6 +91,10 @@ namespace Tide.Net {
         }
         public static Packet Hello(string user,string pass,int destination,int stamp,byte[] transfer,string localKey=null) {
             if(transfer.Length!=0 && transfer.Length!=16) throw new IOException("Invalid transfer");
+#if UNITY_WEBGL && !UNITY_EDITOR
+            if(localKey!=null) throw new IOException("Unsupported browser host");
+            return Handshake(destination,stamp,transfer,WebTransport.Seal(PublishedKey,user),WebTransport.Seal(PublishedKey,pass));
+#else
             byte[] der=Convert.FromBase64String(localKey??PublishedKey);
             if(der.Length!=294) throw new IOException("Invalid public key format");
             RSAParameters parameters=new RSAParameters();
@@ -100,10 +104,14 @@ namespace Tide.Net {
             using(var rsa=new RSACryptoServiceProvider()) {
                 rsa.PersistKeyInCsp=false;
                 rsa.ImportParameters(parameters);
-                return new Writer().Text(Version).Int(destination).Text(Seal(rsa,user)).Text(Seal(rsa,pass)).Text("")
+                return Handshake(destination,stamp,transfer,Seal(rsa,user),Seal(rsa,pass));
+            }
+#endif
+        }
+        static Packet Handshake(int destination,int stamp,byte[] transfer,string guid,string password) {
+            return new Writer().Text(Version).Int(destination).Text(guid).Text(password).Text("")
                     .Int(stamp).Short(transfer.Length).Bytes(transfer).Int(0)
                     .Text("").Text("").Text("").Text("OpenRotMG-Unity").End(17);
-            }
         }
     }
 }

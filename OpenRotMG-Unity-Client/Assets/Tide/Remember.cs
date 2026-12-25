@@ -99,7 +99,11 @@ namespace Tide {
             user=password=""; field=0; symbols=uppercase=false; remember=false; loginNote="";
             stored=!review&&profile.SavedLogin;
             canStore=!review&&profile.CanRemember;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            Go(Page.Login);
+#else
             Go(Page.LoginChoice);
+#endif
         }
         void LoginPicker() {
             Panel("Sign In","OpenRotMG.org");

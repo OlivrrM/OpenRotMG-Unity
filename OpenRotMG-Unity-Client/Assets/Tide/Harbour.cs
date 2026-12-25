@@ -1,3 +1,6 @@
+#if UNITY_WEBGL && !UNITY_EDITOR
+using ConsoleRequest = Tide.Net.BrowserRequest;
+#endif
 using UnityEngine;
 using UnityEngine.Networking;
 using Tide.Net;
@@ -40,7 +43,7 @@ namespace Tide {
         Session remote;
         Account account;
         Connection link;
-#if UNITY_XBOX360 && !UNITY_EDITOR
+#if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
         ConsoleRequest request;
 #else
         UnityWebRequest request;
@@ -71,7 +74,7 @@ namespace Tide {
 
         void Awake() {
 #if UNITY_WEBGL && !UNITY_EDITOR
-            offline=true;
+            offline=WebTransport.RM_Available()==0;
             WebGLInput.captureAllKeyboardInput=false;
 #endif
 #if UNITY_WEBGL && !UNITY_EDITOR
@@ -108,7 +111,7 @@ namespace Tide {
         }
         void Go(Page destination) {
 #if UNITY_WEBGL && !UNITY_EDITOR
-            if(destination==Page.Online||destination==Page.LoginChoice||destination==Page.Login||destination==Page.Servers||destination==Page.Quit)
+            if(destination==Page.Quit||destination==Page.Servers||offline&&(destination==Page.Online||destination==Page.LoginChoice||destination==Page.Login))
                 destination=Page.Title;
 #endif
             if(destination!=Page.Guild) CloseGuildRequest();
@@ -188,7 +191,11 @@ namespace Tide {
                 remember=false;
                 user=profile.Guest;
                 if(user.Length==0) {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                    user=WebTransport.NewId();
+#else
                     user=Guid.NewGuid().ToString("N");
+#endif
                     profile.Guest=user; profile.Save();
                 }
                 password="";
@@ -210,7 +217,7 @@ namespace Tide {
             string value=buy?Guid.NewGuid().GetHashCode().ToString():action==""?"":deleting.Id.ToString();
             Go(Page.Waiting);
             try {
-#if UNITY_XBOX360 && !UNITY_EDITOR
+#if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
                 WWWForm form=new WWWForm();
                 form.AddField("guid",user); form.AddField("password",password);
                 if(action!="") form.AddField(fieldName,value);
@@ -223,7 +230,7 @@ namespace Tide {
                 request.redirectLimit=0;
                 request.Send();
 #endif
-#if UNITY_XBOX360 && !UNITY_EDITOR
+#if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
                 deadline=Time.realtimeSinceStartup+35;
 #else
                 deadline=Time.realtimeSinceStartup+18;
@@ -246,12 +253,12 @@ namespace Tide {
         void Network() {
             if(page==Page.Finish) { PollReport(); return; }
             if(page==Page.Waiting) {
-#if UNITY_XBOX360 && !UNITY_EDITOR
+#if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
                 if(request!=null) status=request.Phase;
 #endif
                 if(link!=null) status=link.Phase;
                 if(Time.realtimeSinceStartup>deadline&&(request==null||!request.isDone)) {
-#if UNITY_XBOX360 && !UNITY_EDITOR
+#if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
                     if(request!=null) { Fail(request.Timeout);return; }
 #endif
                     Fail(status+" timed out. Check your connection."); return;
@@ -259,7 +266,7 @@ namespace Tide {
             }
             if(localGame&&localKey==null) { PollLocal(); return; }
             if(request!=null && request.isDone) {
-#if UNITY_XBOX360 && !UNITY_EDITOR
+#if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
                 if(!string.IsNullOrEmpty(request.error)) {
                     Fail(request.error);return;
                 }
@@ -269,7 +276,7 @@ namespace Tide {
                 }
 #endif
                 try {
-#if UNITY_XBOX360 && !UNITY_EDITOR
+#if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
                     string body=request.text;
 #else
                     string body=request.downloadHandler.text;
@@ -310,6 +317,9 @@ namespace Tide {
                 }
                 if(page==Page.Waiting && remote.Me!=null) {
                     loadingFadeUntil=Time.unscaledTime+.5f;
+#if UNITY_WEBGL && !UNITY_EDITOR
+                    Debug.Log("TIDE WebGL entered official world");
+#endif
                     Go(Page.Playing);
                 }
             }

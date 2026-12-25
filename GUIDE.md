@@ -1,10 +1,21 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.4)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.5)
 
 ## Start playing
 
-**[Play in your browser](https://olivrrm.github.io/OpenRotMG-Unity/)** — Use a desktop browser with WebGL enabled. Select Tutorial to learn the controls, or Play to start or resume a character. Progress is local to this browser profile. Clearing site data removes it. Fullscreen is below the game. The web build runs the portable world. Enable **Enhanced Graphics** under Options → Graphics for reflections, shadows and lighting. Classic is the default. If the switch reads “Classic” and cannot be changed, the browser could not use the full shader. Check that hardware acceleration is enabled. For slower devices, turn Enhanced Graphics off. For multiplayer, use a downloaded build. The Flash game socket requires direct TCP and the login service does not allow the GitHub Pages origin.
+**[Play in your browser](https://olivrrm.github.io/OpenRotMG-Unity/)** — On GitHub Pages, choose **Play** for singleplayer or **Tutorial** to learn the controls. For multiplayer on Windows, use the WebGL launcher below.
+
+**[WebGL online for Windows 64-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.5/OpenRotMG-Unity-WebGL-Windows64.zip)**
+
+1. Extract the entire ZIP and run `OpenRotMG-Web.exe` beside its `Web` folder. Keep the launcher window open.
+2. The game opens at [127.0.0.1:37851](http://127.0.0.1:37851/) in your default browser. If the tab does not open automatically, use that address while the launcher is running.
+3. Choose **Play → Play as guest** or **Sign in**, then pick a character. Choose **solo** on the title screen for offline play.
+4. Leave the realm before closing the tab. Close the launcher or press Ctrl+C in its window when finished.
+
+Use a desktop browser with WebGL enabled. GitHub Pages and the launcher have separate browser storage. Use the same browser profile to keep your guest identity, settings and solo progress. Clearing site data removes them. The launcher does not save your account password. Online death is permanent.
+
+Fullscreen is below the game. In **Options → Graphics**, enable **Enhanced Graphics** for reflections, shadows and lighting. Classic is the default. If the switch is locked to Classic, check that hardware acceleration is enabled.
 
 **Windows** — Choose the 64-bit archive on 64-bit Windows, or use the 32-bit player for compatibility. Extract the whole archive and run `Play.cmd`. Both archives use the same folder layout. Extract them separately if you want to keep both. Keep the executable and its data folder together. Close the game before replacing a build. The game keeps player settings, guest identity and singleplayer data between updates. Press F11 or open Options → Graphics → Fullscreen Mode to switch displays. Returning to windowed mode restores the previous window size. You can resize the window or rebind the shortcut in Hot Keys.
 
@@ -12,7 +23,7 @@
 
 If there is no verified address yet and the console cannot resolve `game.openrotmg.org` in 2.5 seconds, it tries the last authenticated IPv4 address or a bundled address for that service. Login still checks the original hostname and certificate. The game connection can reuse that address only for the same server. A change of server IP can make the fallback stale. Login and world entry have separate error messages. **Login TCP 443** means the game could not reach the HTTPS service. **TLS handshake** means it connected but could not complete secure login. Check the console clock and the two plugin files. **Roster response** means it is waiting for the character list. **Realm TCP 2050** means the list loaded but the game socket could not connect. Check outbound access on the indicated port. Port forwarding is unnecessary. A console that restricts title traffic to trusted services may still prevent direct play.
 
-**Online play** — Choose play, then Play as guest or Sign in. Select account on the title screen to open the sign-in dialog directly. Choose a character, or choose New character and an unlocked class. A new account starts with Wizard. Move up from the Nexus spawn to find realm portals. Stand on a portal and use the enter control. Escape to the Nexus before losing all HP. Menus do not pause the online world. The client uses the official HTTPS roster endpoint and the game host returned by OpenRotMG over TCP port 2050. Guest access is device specific. Remembering account credentials is opt-in.
+**Online play** — Choose play, then Play as guest or Sign in. On native builds, select account on the title screen to open the sign-in dialog directly. Choose a character, or choose New character and an unlocked class. A new account starts with Wizard. Move up from the Nexus spawn to find realm portals. Stand on a portal and use the enter control. Escape to the Nexus before losing all HP. Menus do not pause the online world. The client uses the official HTTPS roster endpoint and the game host returned by OpenRotMG over TCP port 2050. Guest access is device specific. Remembering credentials is opt-in on supported native devices.
 
 **Windows singleplayer** — Choose Play → Singleplayer or select Singleplayer under Servers and then Play. The included 64-bit OpenRotMG server starts on this PC and listens only on loopback. Allow time for the world to initialize. Choose New Character → Wizard, then walk north from the Nexus through the center aisle to a Realm entrance. Press 0 or click Enter to travel. You can return to the Nexus with Insert or controller X. Death is permanent for the local character. The local world keeps running while you use menus. Back to home closes the connection and stops the server.
 
@@ -246,17 +257,31 @@ The Targets command checks which platforms are licensed and installed. The Windo
 
 [Browser preview](Docs/Browser.png) · [Launch the game](https://olivrrm.github.io/OpenRotMG-Unity/)
 
-Install the WebGL module matching Unity 5.4.1f1. Run `./Tools/Build.ps1 Web` in PowerShell. Use `-EditorPath` to select a separate editor installation. Serve `Builds/Web` over HTTP. For GitHub Pages publish `.nojekyll`, `index.html`, `icon.png` and the four files in `Release/` at the root of the `gh-pages` branch. Keep the generated compressed filenames intact. The Unity loader handles decompression. Use a fresh browser profile to test first launch, movement, the tutorial and character persistence. Toggle Enhanced Graphics in the Nexus and check the water, shadows and return to Classic.
+GitHub Pages can serve the player, but OpenRotMG currently accepts browser requests from `https://openrotmg.org` only. The launcher serves the same WebGL game on loopback and uses OpenRotMG’s native HTTPS and TCP endpoints. Its listener is restricted to `127.0.0.1:37851`. It checks the browser origin and accepts a fixed list of operations. No port forwarding or inbound firewall exception is needed. If the roster works but the game fails to connect, check outbound TCP 2050 to `game.openrotmg.org`.
+
+Build with the WebGL module matching Unity 5.4.1f1. Use `-EditorPath` to select a separate editor installation.
+
+```powershell
+./Tools/Build.ps1 Web
+node Tests/WebTransport.js
+./Tools/BuildWebLauncher.ps1
+```
+
+The launcher build uses stable Rust with the MSVC toolchain on Windows x64. It puts `OpenRotMG-Web.exe` beside `Builds/Web`. Use `--no-open` to start it without opening a tab. On other desktop systems, build the launcher with `cargo build --release --locked --manifest-path Tools/WebBridge/Cargo.toml` and put the resulting executable beside the same Web folder. Only the Windows launcher has been tested.
+
+For GitHub Pages publish `.nojekyll`, `index.html`, `icon.png`, `online.js`, `jsencrypt.min.js`, `jsencrypt.LICENSE.txt` and the four compressed player and loader files in `Release/` at the root of the `gh-pages` branch. Keep the generated filenames intact. Unity handles decompression. The browser side uses [JSEncrypt 3.5.4](Web/jsencrypt.LICENSE.txt) for the existing game handshake. An operator-hosted path for the official website uses its secure WebSocket directly. This path requires OpenRotMG hosting and remains untested.
 
 ### Publishing an update
 
-For each version, update the WebGL player and GitHub Pages deployment, bump the Android version and code, update the download links and rebuild the players. Run the package script after signing the APK. Check the local packages against `Packages/SHA256SUMS.txt` and the tagged source. Attach the signed APK, both Windows ZIPs, the Xbox 360 ZIP, the source ZIP and the checksum file to a new draft release. After all six uploads match, publish as the latest release with the prerelease flag cleared. Verify the public `/releases/latest` endpoint, download links, hashes and README previews.
+Update the WebGL player, launcher, GitHub Pages deployment and download links. Rebuild affected native players and bump the Android version and code when shipping new Android binaries. Run the package script after signing the APK. Check the local packages against `Packages/SHA256SUMS.txt` and the tagged source. Attach the signed APK, both Windows ZIPs, the Xbox 360 ZIP, the WebGL launcher ZIP, the source ZIP and the checksum file to a new draft release. After all seven uploads match, publish as the latest release with the prerelease flag cleared. Verify the public `/releases/latest` endpoint, download links, hashes and README previews.
 
 ## Verification and limits
 
 An instrumented Xbox 360 Master player running in Xenia Canary loaded the guest roster, opened the official game socket on port 2050, entered the Nexus and received five world ticks. The diagnostic guest launcher is excluded from the release. Reaching the Nexus in Xenia does not establish whether a physical console permits these connections. A Windows test of the fallback also succeeded with forced DNS failure.
 
-Windows testing included guest sign-in, the live Nexus map stream, character fame updates, the local server and packet fixtures. Local tests cover protocol framing, timing, movement, equipment, trade messages, portable maps, local Realm entry, return to Nexus, death and saved-character recovery. The server does not report the client software used by the other players. A live teleport, realm combat, portal handoff, trade settlement, individual class behaviors, physical Xbox networking, controller feel, save-device behavior and performance still require play testing. Shop purchases, renaming, slot purchases and character deletion have not been exercised on live accounts. Guild administration, account registration, parts of the trade interface and some class-specific features remain incomplete.
+Chrome testing with the Windows WebGL launcher covered guest sign-in, creating and reopening a Wizard, movement, joining the live Nexus, entering the Flayer realm and returning to the Nexus. Registered account sign-in was not tested.
+
+Windows testing included guest sign-in, the live Nexus map stream, character fame updates, the local server and packet fixtures. Local tests cover protocol framing, timing, movement, equipment, trade messages, portable maps, local Realm entry, return to Nexus, death and saved-character recovery. The server does not report the client software used by the other players. A live teleport, realm combat, trade settlement, individual class behaviors, physical Xbox networking, controller feel, save-device behavior and performance still require play testing. Shop purchases, renaming, slot purchases and character deletion have not been exercised on live accounts. Guild administration, account registration, parts of the trade interface and some class-specific features remain incomplete.
 
 ### Xbox 360 hardware checklist
 

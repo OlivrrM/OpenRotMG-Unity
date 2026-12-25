@@ -46,6 +46,11 @@ sources = common + [root / n for n in ['Web/index.html','Tools/XboxBridge.py','T
     'Tools/ProtocolData.py','Tools/ImportArt.cs','Tools/ExaltArt.cs','Tools/ExaltPoses.cs','Tools/ImportArt.ps1','Tools/Package.py','Tools/BuildSolo.py','Tools/ImportSfx.ps1',
     'Tools/PrepareLogin.ps1','Tools/SignAndroid.ps1','Tools/Test.ps1','Tools/Review.ps1','Tools/Build.ps1','Tests/Checks.cs','Tests/PortableChecks.cs','Tests/packets.txt',
     'Play.cmd','.gitignore','.gitattributes']]
+web_files=['index.html','online.js','jsencrypt.min.js','jsencrypt.LICENSE.txt']
+sources += [root/'Web'/f for f in web_files[1:]]
+sources += [root/'Tools/BuildWebLauncher.ps1',root/'Tests/WebTransport.js']
+sources += [root/'Tools/WebBridge'/f for f in ('Cargo.toml','Cargo.lock','src/main.rs')]
+sources += [project/'Assets'/p for p in ('Plugins/WebGL.meta','Plugins/WebGL/OpenRealm.jslib','Plugins/WebGL/OpenRealm.jslib.meta')]
 sources += [project/'Assets'/p for p in ('Plugins.meta','Plugins/Android.meta',
     'Plugins/Android/AndroidManifest.xml','Plugins/Android/AndroidManifest.xml.meta')]
 sources += [project/'Assets/Tide/Editor/WindowsIcon.png',project/'Assets/Tide.meta',project/'ProjectSettings/ProjectVersion.txt']
@@ -100,6 +105,13 @@ for target, executable in [('Xbox360','default.xex'),('Windows','OpenRotMG-Unity
             shared.append(runtime)
         package(target,entries(common+[root/'Play.cmd']+shared)+
                 [(p,Path('Builds/Windows')/p.relative_to(base)) for p in binaries])
+web=root/'Builds/Web'
+for name in web_files:
+    if (web/name).read_bytes()!=(root/'Web'/name).read_bytes():
+        raise ValueError('Web build is stale: '+name)
+runtime=web_files+['icon.png','Release/UnityLoader.js','Release/Web.datagz','Release/Web.jsgz','Release/Web.memgz']
+package('WebGL-Windows64',[(root/'Builds/OpenRotMG-Web.exe',Path('OpenRotMG-Web.exe'))]+
+        [(web/name,Path('Web')/name) for name in runtime])
 with ZipFile(apk) as z:
     if z.testzip() is not None or not {'AndroidManifest.xml','lib/armeabi-v7a/libunity.so','classes.dex'} <= set(z.namelist()):
         raise ValueError('Incomplete Android package')
