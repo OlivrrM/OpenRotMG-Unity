@@ -109,23 +109,25 @@ partial class ImportArt {
         var players=new Dictionary<int,Grid>();
         var offsets=new Dictionary<int,Point>();
         var aligned=new SortedDictionary<string,Grid>(StringComparer.Ordinal);
+        var usedSources=new HashSet<string>();
         string chartPath=Path.Combine(Path.GetDirectoryName(Path.GetFullPath(folder)),"Exalt-Classes.png");
         int charts=0;
         if(File.Exists(chartPath)) {
             Grid masks=Grid.Classic("playerMasks");
-            Grid body=ClassPoses(chartPath,masks);
+            string knightPath=Path.Combine(Path.GetDirectoryName(chartPath),"Exalt-Knight.png");
+            Grid knight=File.Exists(knightPath)?Grid.Read(knightPath):null;
+            Grid body=ClassPoses(chartPath,masks,knight);
             aligned["playerMasks"]=masks;
             for(int id=0;id<13;id++) {
                 players[id]=body;
                 offsets[id]=new Point(0,id*24);
             }
-            charts=1;
+            charts=knight==null?1:2;
         } else FindPlayers(sources,players,offsets);
         Icons("lofiInterfaceBig",16,3,4,5,6,7,8,9);
         Icons("lofiInterface2",8,0,1,2,4,5,6,16,17,32,34,39,41,42,43,44,45,46,47,49,50,53,55);
         Icons("lofiObj3",8,224,225,423,504,505,506,507);
         for(int i=0;i<32;i++)Icons("lofiChar",8,464+i);
-        var usedSources=new HashSet<string>();
         var report=new List<string>{"destination,index,pose,width,height,source,x,y,result"};
         int equal=0,changed=0,missingPoses=0;
         foreach(Tile t in frames.Values) {
@@ -156,11 +158,12 @@ partial class ImportArt {
                     if((mask&(1<<step))==0)continue;
                     int width=step==5&&(mask&64)!=0?2*w:w;
                     int x=sx+step*w,y=sy+row*h;
+                    string sourceName=charts==2&&t.Source=="players"&&t.Index==5?"Exalt-Knight":src.Name;
                     int delta=CopyFrame(dst,dx+step*w,dy+row*h,src,x,y,width,h);
                     if(delta<0)missingPoses++;
                     else if(delta==0)equal++;
-                    else {changed++;usedSources.Add(src.Name);}
-                    report.Add(string.Join(",",t.Source,t.Index,row*7+step,width,h,src.Name,x,y,
+                    else {changed++;usedSources.Add(sourceName);}
+                    report.Add(string.Join(",",t.Source,t.Index,row*7+step,width,h,sourceName,x,y,
                         delta<0?"fallback":delta==0?"identical":"changed"));
                 }
             }

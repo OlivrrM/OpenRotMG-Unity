@@ -27,10 +27,17 @@ partial class ImportArt {
             for(int s=16;s>=0;s-=8)result=(result<<8)|Math.Min(255,((argb>>s)&255)+amount);
             return result;
         }
-        public ClassRig(Grid chart,int id) {
+        public ClassRig(Grid chart,int id,Grid knight) {
             this.id=id;
+            bool corrected=id==Knight&&knight!=null;
             int[] shade={0,0,0,0,2,9,15,21};
             for(int y=0;y<8;y++)for(int x=0;x<8;x++) {
+                // The separate Knight has a three-pixel border, 23px cells
+                // and flat colors. Sample the centers to exclude its outline.
+                if(corrected) {
+                    colors[At(x,y)]=knight.At(14+x*23,14+y*23);
+                    continue;
+                }
                 // Each cell has seven pixels of gutter and five pixels per texel.
                 // Skip the non-opaque drop shadow. The shader adds its own gradient.
                 int p=chart.At((id%5)*54+9+x*5,(id/5)*54+9+y*5);
@@ -46,7 +53,7 @@ partial class ImportArt {
                 if(y<4) {
                     if(Scarf&&y==3)channel=2;
                     else if(id==Rogue||id==Priest)channel=0;
-                    else if(id==Knight)channel=y==0||x==1?1:0;
+                    else if(id==Knight)channel=y==0||x==1&&!corrected?1:0;
                     else if(id==Paladin&&(x==0||x==6))channel=0;
                     else if(y<2||Hair&&(x==1||x==2||id==Mystic&&y==3&&x==0)||
                             y==2&&x==1&&id!=Archer||y==3&&x==1&&(id==Sorcerer||id==Necromancer))
@@ -101,10 +108,10 @@ partial class ImportArt {
         int HeadPart(char part) {
             switch(part) {
                 case 'h':return At(3,0);
-                case 'H':return id==Huntress?At(0,1):At(1,1);
+                case 'H':return id==Knight?At(1,0):id==Huntress?At(0,1):At(1,1);
                 case 'w':return At(0,0);
                 case 'f':return id==Knight?At(3,1):Scarf||id==Sorcerer?At(2,2):At(3,3);
-                case 's':return id==Knight?At(2,1):id==Necromancer?At(2,2):id==Archer?At(4,2):At(1,3);
+                case 's':return id==Knight?At(5,1):id==Necromancer?At(2,2):id==Archer?At(4,2):At(1,3);
                 case 'e':return At(3,2);
                 case 't':return At(3,3);
                 case 'T':return id==Huntress?At(1,1):At(1,3);
@@ -133,7 +140,7 @@ partial class ImportArt {
                 int belt=x;
                 if(dir==1&&x==3&&!Hair&&id!=Knight)belt=4;
                 if(dir==1&&x==4&&!Hair&&id!=Knight)belt=3;
-                if(dir==2)belt=id==Knight?3:Hair?x==1||x==5?6:3:Scarf?1:x==4?3:x;
+                if(dir==2)belt=id==Knight?5:Hair?x==1||x==5?6:3:Scarf?1:x==4?3:x;
                 if(x>=1&&x<=5)Copy(offset+x,5,belt,5);
                 if(x>=1&&x<=5)Copy(offset+x,6,dir==2&&id==Knight?3:x,6);
             }
@@ -250,8 +257,10 @@ partial class ImportArt {
             if(visible<24)throw new InvalidDataException("Missing animation for class "+id);
         }
     }
-    static Grid ClassPoses(string chartPath,Grid masks) {
+    static Grid ClassPoses(string chartPath,Grid masks,Grid knight) {
         var chart=Grid.Read(chartPath);
+        if(knight!=null&&(knight.Width!=190||knight.Height!=190))
+            throw new InvalidDataException("Expected the supplied 190 x 190 Knight reference");
         if(chart.Width!=270||chart.Height!=216)throw new InvalidDataException("Expected the supplied 270 x 216 Exalt class chart");
         Grid body=Grid.Classic("players");
         body.Name=chart.Name;
@@ -261,7 +270,7 @@ partial class ImportArt {
             if(t.Source!="players"||t.Index<0||t.Index>=13)continue;
             if(t.Rows!=3||t.W!=8||t.H!=8||!classes.Add(t.Index))
                 throw new InvalidDataException("Unexpected player grid");
-            var rig=new ClassRig(chart,t.Index);
+            var rig=new ClassRig(chart,t.Index,knight);
             for(int row=0;row<3;row++) {
                 int mask=(t.Poses>>(row*7))&127;
                 for(int step=0;step<=5;step++)if((mask&(1<<step))!=0) {
