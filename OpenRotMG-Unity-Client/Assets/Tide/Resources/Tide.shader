@@ -226,7 +226,7 @@ Shader "Tide/Coast" {
     #endif
     #if defined(TIDE_FLOOR)
     float2 w=artPixel(worldAt(i.screen.xy));
-    half3 terrain=tex2Dlod(_Terrain,float4((floor(w)+.5)/64,0,0)).rgb;
+    float3 terrain=tex2Dlod(_Terrain,float4((floor(w)+.5)/64,0,0)).rgb;
     #endif
     if(mode>15.5) {
      float2 mask=(floor(float2(mode-16,i.screen.w))+.5)*_MainTex_TexelSize.xy;
@@ -272,9 +272,10 @@ Shader "Tide/Coast" {
     // neighbours contribute their ground colour through the linear bank texture.
     // At a shore the blue channel is premultiplied by liquid coverage.
     // Decode it before shading dry pixels so only the vats tint their banks.
-    half solution=terrain.r>.5 ? terrain.b : bed.b/max(.001,bed.r);
-    half vat=step(.001,bed.r)*step(.46,abs(solution-.5));
-    half3 neon=lerp(half3(.39,1,.075),half3(.03,.68,1),step(.5,solution));
+    // Keep the material selectors at full precision for the GLES3 compiler.
+    float solution=terrain.r>.5 ? terrain.b : bed.b/max(.001,bed.r);
+    float vat=step(.001,bed.r)*step(.46,abs(solution-.5));
+    float3 neon=lerp(float3(.39,1,.075),float3(.03,.68,1),step(.5,solution));
     half lavaCoverage=saturate(bed.g);
     half3 rim=lerp(sand,half3(.82,.225,.056),.42);
     if(terrain.g>.5) {
@@ -321,7 +322,7 @@ Shader "Tide/Coast" {
       float seed=frac(dot(cell,float2(.317,.723))+.193*cell.x*cell.y);
       float age=frac(_Time.y*(.36+seed*.31)+seed*13);
       float2 offset=frac(w*1.6)-(.32+.36*frac(float2(7,19)*seed));
-      half bead=1-smoothstep(.045,.135,abs(length(offset)-.23*age));
+      float bead=1-smoothstep(.045,.135,abs(length(offset)-.23*age));
       bead*=smoothstep(.2,.57,age)*(1-smoothstep(.78,1,age))*step(.45,seed);
       half3 fluid=neon*(.49+.32*swirl+.15*streak+.14*bank.a);
       fluid+=half3(.46,.57,.39)*(bead+.25*streak*swirl);
