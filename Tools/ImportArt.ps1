@@ -12,6 +12,11 @@ try {
         Copy-Item -LiteralPath $theme -Destination .\OpenRotMG-Unity-Client\Assets\Tide\Resources\SuppliedTheme.mp3
     }
     & "$PSScriptRoot\ImportSfx.ps1"
+    $original=Join-Path (Split-Path -Parent (Resolve-Path -LiteralPath $Source)) 'original-client.swf'
+    if(Test-Path -LiteralPath $original) {
+        & python Tools/LegacyData.py $original $Source
+        if($LASTEXITCODE) { throw "Cannot import legacy selector and sounds" }
+    }
     $ffdec=Join-Path ${env:ProgramFiles(x86)} 'FFDec\ffdec-cli.exe'
     if(!(Test-Path $ffdec)) { throw "Install FFDec to import the original UI" }
     & $ffdec -selectid '4,9,15,30,33,36,37,38' -format 'sprite:png' -export 'sprite,font' 'Logs\Classic' $Source

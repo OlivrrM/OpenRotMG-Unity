@@ -103,19 +103,21 @@ namespace Tide {
             mat.SetFloat("_StageEdge",Wide||TouchRails?0:80);TouchRails=false;
             if(groundEnd!=0) {
                 groundPass.SetFloat("_StageEdge",Wide?0:80);castPass.SetFloat("_StageEdge",Wide?0:80);
-                groundPass.SetFloat("_Lit",1);groundPass.SetVector("_Lamp",lamp);
+                groundPass.mainTexture=selectorFrame?selector:atlas;
+                groundPass.SetFloat("_Lit",selectorFrame?0:1);groundPass.SetVector("_Lamp",lamp);
                 groundPass.SetVector("_Beacon",beacon);groundPass.SetVector("_Fire",fire);
             }
             for(int i=count;i<last;i++) vertices[i]=Vector3.zero;
             mesh.vertices=vertices; mesh.uv=uv; mesh.uv2=modes; mesh.uv3=origins; mesh.uv4=spans; mesh.colors32=colors;
             Batch(0,0,groundEnd);Batch(1,groundEnd,effectsEnd);Batch(2,effectsEnd,count);
-            groundEnd=effectsEnd=0;
+            groundEnd=effectsEnd=0;selectorFrame=false;
             mesh.bounds=new Bounds(new Vector3(320,180,600),new Vector3(700,400,1500));
             mat.SetFloat("_Lit",lit?1:0); mat.SetVector("_Lamp",lamp);
             mat.SetVector("_Beacon",beacon); mat.SetVector("_Fire",fire);
             last=count; count=0;
         }
         public void Dispose() {
+            ReleaseSelector();
             Object.Destroy(groundPass);Object.Destroy(castPass);
             if(wakes!=null) Object.Destroy(wakes);
             Object.Destroy(materialAtlas); Object.Destroy(waterMask); Object.Destroy(bankMap); Object.Destroy(ripples);

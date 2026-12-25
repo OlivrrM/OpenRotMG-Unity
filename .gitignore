@@ -24,6 +24,7 @@
 /Packages/
 **/Resources/SuppliedUI.bytes
 **/Resources/SuppliedUI.bytes.meta
+**/Resources/SuppliedLegacy*
 **/Resources/SuppliedTheme.mp3*
 **/Resources/SuppliedSfx*
 /ServerSource/target/

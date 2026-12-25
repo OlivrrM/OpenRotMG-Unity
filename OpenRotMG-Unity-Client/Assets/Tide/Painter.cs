@@ -14,8 +14,10 @@ namespace Tide {
         float size;
         public Painter(C canvas,Types data) { c=canvas; types=data; }
         public void Finish() { c.Finish(enhanced,lamp,beacon,fire); }
-        public void Title(bool home=false) {
+        public void Title(bool home=false,bool picking=false) {
             enhanced=false; c.Wide=false; c.Origin=80; c.Depth=1300;
+            if(picking&&c.LoadSelector()) return;
+            c.ReleaseSelector();
             c.BoxAt(0,0,640,360,0x161616);
             if(c.Background!=null) {
                 float x=Time.unscaledTime%128+10;

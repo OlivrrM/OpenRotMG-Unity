@@ -30,6 +30,28 @@ namespace Tide {
             c.Pointer(tip,tip-dir*11,5,color);
             for(int n=13;n<64;n+=4) Marker(tip-dir*(n+Time.time*14%4),.8f,color);
         }
+        // A Sign in the tutorial is the text itself. Keep its world anchor and
+        // authored line breaks and let characters walk over the lettering.
+        void FloorNotes(World w,Controls pad) {
+            bool vintage=c.Legacy;c.Legacy=false;
+            foreach(Actor sign in w.Actors.Values) {
+                if(sign.Type!=0x1c9||string.IsNullOrEmpty(sign.Name)) continue;
+                Vector2 p=Project(sign.X,sign.Y);
+                if(p.x<left-128||p.x>right+128||p.y<0||p.y>452) continue;
+                string note=sign.Name;
+                if(note.Contains("W-A-S-D")&&(pad.Pad||TouchDeck.Mobile)) note="Use the left stick|to move.";
+                string[] lines=note.Split('|');
+                float scale=size/30f*Mathf.Clamp(sign.Stat[2]>0?sign.Stat[2]:20,8,32)/20f;
+                float y=p.y/.6f-28*scale*lines.Length;
+                foreach(string row in lines) {
+                    float x=(p.x-c.Origin)/.6f;
+                    c.Label(row,x,y+1,24,0,true,true,460,true,scale);
+                    c.Label(row,x,y,24,0xffffff,true,true,460,true,scale);
+                    y+=28*scale;
+                }
+            }
+            c.Legacy=vintage;
+        }
         void Lesson(World w,Controls pad) {
             string tip="";
             Actor near=w.Near(false);
@@ -40,21 +62,20 @@ namespace Tide {
                 LessonBox(3,501,194,97);
                 tip=pad.Pad?"Press A to enter the Kitchen.":"Click Enter to travel to the Kitchen.";
             } else {
-                foreach(Actor sign in visible) {
+                foreach(Actor sign in w.Actors.Values) {
                     if(sign.Type!=0x1c9||sign.Distance2(player.X,player.Y)>9) continue;
                     string note=sign.Name.Replace('|',' ').Trim();
                     string lower=note.ToLowerInvariant();
-                    if(lower.Contains("w-a-s-d")) tip=pad.Pad?"Move with the left stick. Follow the arrows.":"Use the movement keys to follow the arrows.";
-                    else if(lower.Contains("minimap")) { LessonBox(2,2,196,196); tip="Check the minimap for nearby threats."; }
-                    else if(lower.Contains("red bar")) { LessonBox(10,254,180,20); tip="The red bar shows your health."; }
-                    else if(lower.Contains("equipment")) { LessonBox(11,361,178,46); tip="These four slots hold your equipment."; }
+                    if(lower.Contains("minimap")) LessonBox(2,2,196,196);
+                    else if(lower.Contains("red bar")) LessonBox(10,254,180,20);
+                    else if(lower.Contains("equipment")) LessonBox(11,361,178,46);
                     else if(lower.Contains("special power")) {
                         LessonBox(57,363,42,42);
                         tip=(pad.Pad?"LT":Harbour.KeyName(pad.Keys[7]))+" activates your special power.";
-                    } else if(tip=="") tip=note;
+                    }
                 }
-                if(tip=="") tip=pad.Pad?"Left stick to move. Aim with the right stick and fire with RT.":"Move through the passage. Aim with the mouse and hold left click to fire.";
             }
+            if(tip=="") return;
             float width=Mathf.Min(right-left-10,c.Measure(tip,16)*.6f+18);
             c.BoxAt(FocusX-width/2,7,width,19,0x10151b,219);
             c.Label(tip,(FocusX-c.Origin)/.6f,19,16,0xffffff,true,true,(width-10)/.6f);

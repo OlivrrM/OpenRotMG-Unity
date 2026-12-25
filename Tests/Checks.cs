@@ -316,6 +316,13 @@ class Checks {
             Check(hero.Me.Type==type&&hero.Me.Life>0&&hero.Me.Mana>0&&hero.Me.Stat[8]>0&&hero.Me.Stat[9]>0,"class starter kit");
             hero.Shoot(0);hero.Use(1,77.5f,70.5f);hero.Step(.02f,0,0);
             Check(Island.LocalRoster(hero.Save(),new Account())==type,"class persisted");
+            string prior=hero.Save();
+            Check(new Island(types,pack,prior,type,false,2).Me.Name=="Adventurer","six-field save readable");
+            hero.Me.Name="Hero[1]";
+            Check(Island.LocalRoster(hero.Save(),new Account())==type&&
+                new Island(types,pack,hero.Save(),type,false,2).Me.Name=="Hero[1]","portable name retained");
+            hero.Me.Name="a;b";
+            Check(hero.Save()==prior,"invalid name not serialized");
         }
         var lesson=new Island(types,pack,"",0x30e,true,1);
         Check(lesson.Save()==""&&lesson.Map=="Tutorial","training isolated");
@@ -324,7 +331,11 @@ class Checks {
         lesson.Me.Place(12.5f,164.5f);lesson.Step(.02f,0,0);
         bool sign=false;
         foreach(Actor a in lesson.Actors.Values) if(a.Type==0x1c9&&a.Name.Contains("minimap")) sign=true;
-        Check(sign,"tutorial signs");
+        Check(sign,"tutorial floor notes");
+        lesson.Me.Place(15.2f,180.14f);lesson.Step(.02f,0,0);
+        int notes=0;
+        foreach(Actor a in lesson.Actors.Values) if(a.Type==0x1c9&&(a.Name=="Awesome!"||a.Name=="Doing great!")&&a.Stat[2]==20) notes++;
+        Check(notes==2,"two tutorial messages with authored text size");
         lesson.Me.Place(12.5f,4.5f);lesson.Step(.02f,0,0);lesson.Enter();
         Check(lesson.Map=="Kitchen","kitchen transfer");
         lesson.Me.Place(7.5f,5.5f);lesson.Step(.02f,0,0);lesson.Enter();

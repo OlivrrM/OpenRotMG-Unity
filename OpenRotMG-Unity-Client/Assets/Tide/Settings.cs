@@ -16,7 +16,7 @@ namespace Tide {
 #else
             new int[]{-98,-1,-14,-16,-26,-1-Options.ProjectileGlow},
 #endif
-            new int[]{-12,-8,-11},
+            new int[]{-12,-8,-11,-1-Options.LegacySounds},
 #if UNITY_ANDROID && !UNITY_EDITOR
             new int[]{-4,-5,-17,-18,-19,-20,-21,-22,-1-Options.Maxed,-1-Options.ClassicChat,-1-Options.FameRanks}
 #else

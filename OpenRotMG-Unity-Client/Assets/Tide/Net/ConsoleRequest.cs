@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.Text;
 using System.Threading;
+using System.Net;
 using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -17,6 +18,32 @@ namespace Tide.Net {
         [DllImport("TideTls",CallingConvention=CallingConvention.Cdecl)] static extern int TlsWrite(IntPtr tls,int app,byte[] buf,int n);
         [DllImport("TideTls",CallingConvention=CallingConvention.Cdecl)] static extern void TlsRelease(IntPtr tls);
         const string Host="game.openrotmg.org";
+        // The IPv4 route may change. Use it only for the TLS connection if the
+        // console resolver fails. BearSSL must still authenticate the DNS name.
+        static readonly IPAddress bootstrap=new IPAddress(new byte[]{152,53,54,205});
+        static volatile IPAddress authenticated;
+        internal static IPAddress GameRoute(string host) {
+            return String.Equals(host,Host,StringComparison.OrdinalIgnoreCase)?authenticated:null;
+        }
+        static IPAddress LoginRoute() {
+#if TIDE_SIMULATE_DNS_FAILURE
+            return bootstrap;
+#else
+            try {
+                // Do not let an unresponsive resolver consume the 18s login deadline.
+                IAsyncResult lookup=Dns.BeginGetHostAddresses(Host,null,null);
+                if(lookup.AsyncWaitHandle.WaitOne(2500,false)) {
+                    foreach(IPAddress ip in Dns.EndGetHostAddresses(lookup)) {
+                        if(ip.AddressFamily==AddressFamily.InterNetwork && !IPAddress.IsLoopback(ip) &&
+                           !ip.Equals(IPAddress.Any) && !ip.Equals(IPAddress.Broadcast)) return ip;
+                    }
+                }
+            } catch(SocketException) {}
+              catch(NotSupportedException) {}
+              catch(NotImplementedException) {}
+            return authenticated??bootstrap;
+#endif
+        }
         const int Limit=1048576;
         public volatile bool isDone;
         public string text="",error="";
@@ -49,14 +76,15 @@ namespace Tide.Net {
                 new RNGCryptoServiceProvider().GetBytes(seed);
                 tls=TlsOpen(seed,(int)(now.Ticks/TimeSpan.TicksPerDay)+366,(int)now.TimeOfDay.TotalSeconds);
                 if(tls==IntPtr.Zero) { error="Unable to start secure login.";return; }
-                TcpClient s=new TcpClient(); socket=s;
+                IPAddress route=LoginRoute();
+                TcpClient s=new TcpClient(AddressFamily.InterNetwork); socket=s;
                 if(stopped) return;
-                s.Connect(Host,443);
+                s.Connect(route,443);
                 s.SendTimeout=s.ReceiveTimeout=12000;
                 using(NetworkStream stream=s.GetStream()) Exchange(stream,tls);
+                if(!stopped&&error==""&&text.Length>0) authenticated=route;
             } catch(SocketException ex) {
-                error=ex.ErrorCode==11001||ex.ErrorCode==11002?"DNS failed. Check the console network settings.":
-                    "Cannot reach login server on port 443 ("+ex.ErrorCode+").";
+                error="Cannot reach login server on port 443 ("+ex.ErrorCode+").";
             } catch(DllNotFoundException) { error="Missing TideTls. Extract the entire Media folder."; }
               catch(EntryPointNotFoundException) { error="Update both TideTls files in Media/Plugins."; }
               catch(CryptographicException) { error="Secure random source unavailable."; }

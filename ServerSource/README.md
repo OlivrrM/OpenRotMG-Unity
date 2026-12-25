@@ -1,20 +1,11 @@
-<h1><img src=".github/readme-icon.png" width="44" height="44" align="absmiddle" alt=""> Open RotMG / Server</h1>
+# OpenRotMG server for Windows singleplayer
 
-Rust backend for the Realm of the Mad God 2012 (123.5.1) client.
+The Windows downloads include a private 64-bit server. Open **Play → Singleplayer** to start it on your PC. The game stops the server when you return to the title screen. Xbox 360 and Android run a smaller simulation in the Unity player.
 
-See https://openrotmg.org/restoration/ to see what's completed.
+### Building the Windows server
 
+From the **repository root**, run `python Tools/BuildSolo.py`. The script copies this source and its runtime data into `Logs/SoloServer`, adapts the copy for local connections and builds the server for both Windows packages. See the [player and build guide](../GUIDE.md) for prerequisites and save locations.
 
-## Run locally
+This directory contains the Rust source and runtime files used by the port. The upstream web launcher, reference material and sound library are distributed separately. The [game data notes](data/README.md) describe the upstream dataset and its provenance.
 
-Install Rust/Cargo and Python 3, then run. The client downloads automatically:
-
-```sh
-./run.sh 8080
-```
-
-Open the URL printed when the server is ready.
-
----
-
-Join Discord: https://discord.gg/EwZWNzzYwP
+[OpenRotMG](https://openrotmg.org/) · [Upstream server](https://github.com/OpenRotMG/Open-RotMG-Server) · [Server license](LICENSE)

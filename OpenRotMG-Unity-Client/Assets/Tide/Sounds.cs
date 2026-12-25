@@ -6,11 +6,26 @@ namespace Tide {
         public const int Focus=-1,Select=6;
         static readonly string[] events={"","death_screen","enter_realm","level_up","loot_appears","no_mana","button_click","inventory_move_item","use_potion","error"};
         readonly RealmArt art;
+        readonly Net.Types types;
+        readonly HashSet<int> oldActors=new HashSet<int>();
+        readonly Dictionary<int,int> oldWeapons=new Dictionary<int,int>();
+        // Indices correspond to the supplied movie's loadEmbeds sound events.
+        static readonly string[] original={"","death","enterWorld","levelUp","lootAppeared","spellFail","","inventory","potion","error","nextChar",
+            "enemyHurt","enemyDeath","playerHurt","playerDeath","magicShoot","arrowShoot","bladeSwing","daggerSwing"};
+        bool vintage;
         readonly AudioSource effects,music;
         readonly Dictionary<string,AudioClip> library=new Dictionary<string,AudioClip>();
         bool quiet=true,weaponQuiet,playing;
-        public Sounds(GameObject root,RealmArt catalog) {
-            art=catalog;
+        public Sounds(GameObject root,RealmArt catalog,Net.Types data) {
+            art=catalog;types=data;
+            var mappings=Resources.Load<TextAsset>("SuppliedLegacySound");
+            if(mappings!=null) {
+                using(var r=new System.IO.BinaryReader(new System.IO.MemoryStream(mappings.bytes))) {
+                    for(int n=r.ReadInt32();n>0;n--) oldActors.Add(r.ReadInt32());
+                    for(int n=r.ReadInt32();n>0;n--) oldWeapons.Add(r.ReadInt32(),r.ReadInt32());
+                }
+                Resources.UnloadAsset(mappings);
+            }
             effects=root.AddComponent<AudioSource>();
             music=root.AddComponent<AudioSource>();
             effects.playOnAwake=music.playOnAwake=false;
@@ -21,12 +36,38 @@ namespace Tide {
         }
         public void Settings(Options opt,bool review) {
             quiet=review||opt.Values[7];weaponQuiet=opt.Values[10];
+            vintage=opt.Enabled(Options.LegacySounds);
             bool enabled=!review&&!opt.Values[11]&&music.clip!=null;
             if(enabled==playing) return;
             if(enabled) music.Play(); else music.Stop();
             playing=enabled;
         }
         public void Play(int id) { if(id>=0) Cue(-1,id); }
+        int OriginalEvent(int source,int kind) {
+            if(source<0) return kind>0&&kind<events.Length&&kind!=Select?kind:0;
+            int id;
+            if(kind==10) return oldWeapons.TryGetValue(source,out id)?id:0;
+            if(kind==11) return 4;
+            if(kind==0&&Key(source,kind)=="use_potion") return 8;
+            if((kind==1||kind==2)&&oldActors.Contains(source))
+                return (types.Get(source).Player?12:10)+kind;
+            return 0;
+        }
+        AudioClip Lookup(string key) {
+            if(string.IsNullOrEmpty(key)||key.Contains("..")) return null;
+            AudioClip clip;
+            if(!library.TryGetValue(key,out clip)) {
+                clip=Resources.Load<AudioClip>("SuppliedSfx/"+key);
+                library.Add(key,clip);
+            }
+            return clip;
+        }
+        public void Carousel(int id) {
+            if(quiet) return;
+            var clip=Lookup("legacy/"+original[id]);
+            if(clip!=null) effects.PlayOneShot(clip);
+            else Play(id==10?Select:id);
+        }
         public string Key(int source,int kind) {
             string key="";
             if(source>=0) {
@@ -42,16 +83,24 @@ namespace Tide {
         public void Cue(int source,int kind) {
             if(quiet||kind==10&&weaponQuiet) return;
             string key=Key(source,kind);
-            if(string.IsNullOrEmpty(key)||key.Contains("..")) return;
-            AudioClip clip;
-            if(!library.TryGetValue(key,out clip)) {
-                clip=Resources.Load<AudioClip>("SuppliedSfx/"+key);
-                library.Add(key,clip);
-            }
+            if(kind==11&&string.IsNullOrEmpty(key)) return;
+            int id=vintage?OriginalEvent(source,kind):0;
+            AudioClip clip=id==0?null:Lookup("legacy/"+original[id]);
+            if(clip==null) clip=Lookup(key);
             if(clip!=null) effects.PlayOneShot(clip,kind==10?.75f:1f);
         }
 #if UNITY_STANDALONE_WIN
         public void VerifyEffects() {
+            if(oldWeapons.Count!=0) {
+                if(OriginalEvent(0xa97,10)!=15||OriginalEvent(0xa00,10)!=17||OriginalEvent(0x30e,1)!=13||
+                    OriginalEvent(0x30e,2)!=14||OriginalEvent(0x325,1)!=0||OriginalEvent(-1,6)!=0)
+                    throw new System.InvalidOperationException("Legacy sound binding");
+                foreach(string key in original) if(key!="") {
+                    AudioClip sound=Lookup("legacy/"+key);
+                    if(sound==null||sound.length<=0) throw new System.InvalidOperationException("Missing legacy effect "+key);
+                }
+                Debug.Log("TIDE verified legacy event clips, "+oldWeapons.Count+" weapons and "+oldActors.Count+" actors");
+            }
             var keys=new HashSet<string>();
             foreach(Definition d in art.Definitions) {
                 keys.Add(d.Sound); keys.Add(d.WeaponSound); keys.Add(d.HitSound); keys.Add(d.DeathSound);

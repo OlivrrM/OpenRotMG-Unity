@@ -35,7 +35,7 @@ namespace Tide.Net {
         public static int LocalRoster(string save,Account a) {
             if(save.StartsWith("2,")) return 0x30e;
             string[] f=save.Split(';');
-            if(f.Length!=6||f[0]!="3") return 0;
+            if((f.Length!=6&&f.Length!=7)||f[0]!="3") return 0;
             int type;
             if(!int.TryParse(f[1],out type)) return 0;
             foreach(string pair in f[4].Split(',')) {
@@ -56,19 +56,25 @@ namespace Tide.Net {
             foreach(var p in a.BestLevel) records[p.Key]=p.Value;
             if(saved.StartsWith("3;")) {
                 string[] fields=saved.Split(';');
-                if(fields.Length!=6) throw new FormatException();
+                if(fields.Length!=6&&fields.Length!=7) throw new FormatException();
                 string[] items=fields[3].Split(',');
                 for(int i=0;i<8;i++) {
                     int item=int.Parse(items[i]);
                     if(item>=0&&item!=Compass&&types.Get(item).Slot>0) store[i]=item;
                 }
                 banked=int.Parse(fields[5]);saved=fields[2];
+                if(fields.Length==7&&ValidHeroName(fields[6])) hero.Name=fields[6];
             }
             if(previous!=hero.Type||!Load(saved)) {
                 WorldPack.Starter st=pack.Heroes[hero.Type];
                 hero.Stat[7]=1;hero.Stat[8]=st.Weapon;hero.Stat[9]=st.Ability;hero.Stat[12]=0xa22;
             }
             Visit(training?WorldPack.Lesson:WorldPack.Hub);
+        }
+        static bool ValidHeroName(string value) {
+            if(String.IsNullOrEmpty(value)||value.Length>7) return false;
+            foreach(char ch in value) if(!(ch>='a'&&ch<='z'||ch>='A'&&ch<='Z'||ch>='0'&&ch<='9'||ch=='['||ch==']')) return false;
+            return true;
         }
         string SaveLocal() {
             if(Tutorial) return "";
@@ -80,7 +86,8 @@ namespace Tide.Net {
             foreach(var p in records) levels.Add(p.Key+"="+p.Value);
             string[] items=new string[8];for(int j=0;j<8;j++) items[j]=store[j].ToString();
             return "3;"+(Ended?0:hero.Type)+";"+SaveHero()+";"+String.Join(",",items)+";"+
-                String.Join(",",levels.ToArray())+";"+(banked+(Ended?hero.Stat[57]:0));
+                String.Join(",",levels.ToArray())+";"+(banked+(Ended?hero.Stat[57]:0))+
+                (!Ended&&ValidHeroName(hero.Name)?";"+hero.Name:"");
         }
         void LocalStats() {
             int[] s=hero.Stat;

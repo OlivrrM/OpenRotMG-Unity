@@ -13,7 +13,7 @@ packages.mkdir(exist_ok=True)
 apk=root/'Builds/Android/OpenRotMG-Unity.apk'
 if not apk.is_file(): raise ValueError('Missing Android APK')
 common = [root / 'README.md',root / 'GUIDE.md',root / 'Notices/OpenRotMG-Server-LICENSE.txt']
-common += [root/'Docs'/(shot+'.png') for shot in ('Teleport','LocalNexus','Shots','Compact','Loot','Quality','Legacy','TrainingSign','Maxed')]
+common += [root/'Docs'/(shot+'.png') for shot in ('Teleport','LocalNexus','Shots','Compact','Loot','Quality','Legacy','TrainingSign','Maxed','MaxedLegacy','LegacyClasses','Carousel')]
 common.append(root/'Notices/BearSSL-LICENSE.txt')
 digests = []
 
@@ -39,8 +39,8 @@ def package(label, pairs):
 def entries(paths):
     return [(p,p.relative_to(root)) for p in paths]
 
-sources = common + [root / n for n in ['Tools/ClassicData.py','Tools/ClassicFont.java',
-    'Tools/PortableWorld.py','Tools/BuildConsoleTls.py','Tools/ConsoleTls.c','Tools/ConsoleRoots.h',
+sources = common + [root / n for n in ['Tools/Carousel.js','Tools/ClassicData.py','Tools/ClassicFont.java',
+    'Tools/PortableWorld.py','Tools/LegacyData.py','Tools/BuildConsoleTls.py','Tools/ConsoleTls.c','Tools/ConsoleRoots.h',
     'Tools/ProtocolData.py','Tools/ImportArt.cs','Tools/ImportArt.ps1','Tools/Package.py','Tools/BuildSolo.py','Tools/ImportSfx.ps1',
     'Tools/PrepareLogin.ps1','Tools/SignAndroid.ps1','Tools/Test.ps1','Tools/Review.ps1','Tools/Build.ps1','Tests/Checks.cs','Tests/packets.txt',
     'Play.cmd','.gitignore','.gitattributes']]
@@ -51,11 +51,14 @@ sources += [p for p in (project/'Assets/Tide').rglob('*') if p.is_file() and
             p.suffix in {'.cs','.shader','.meta','.unity','.bytes'} and not any(x.startswith('Supplied') for x in p.parts)]
 server=root/'ServerSource'
 if not server.exists(): server=root/'Supplied/Open-RotMG-Server-main'
-server_files=[server/name for name in ('Cargo.toml','Cargo.lock','LICENSE','README.md','rust-toolchain.toml')]
+server_files=[server/name for name in ('Cargo.toml','Cargo.lock','LICENSE','rust-toolchain.toml')]
 server_files += [p for p in (server/'src').rglob('*') if p.is_file()]
 game_data=[p for p in (server/'data').rglob('*') if p.is_file() and
            p.relative_to(server/'data').parts[0] not in ('sfx','reference')]
 server_source=[(p,Path('ServerSource')/p.relative_to(server)) for p in server_files+game_data]
+# Keep the upstream checkout intact. Its web launcher is absent from this distribution.
+server_guide=root/'Notices/ServerSource.md' if server.parent.name=='Supplied' else server/'README.md'
+server_source.append((server_guide,Path('ServerSource/README.md')))
 package('Source', entries(sources)+server_source)
 for target, executable in [('Xbox360','default.xex'),('Windows','OpenRotMG-Unity.exe'),('Windows64','OpenRotMG-Unity.exe')]:
     base=root/'Builds'/target

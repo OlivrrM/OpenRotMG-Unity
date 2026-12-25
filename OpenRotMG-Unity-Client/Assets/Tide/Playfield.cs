@@ -57,6 +57,7 @@ namespace Tide {
             visible.Clear();
             linked.Clear();
             foreach(Actor a in w.Actors.Values) {
+                if(a.Type==0x1c9&&w.Map=="Tutorial") continue;
                 Vector2 p=Project(a.X,a.Y);
                 Definition obj=c.Catalog.Find(a.Type);
                 if(obj!=null && (obj.Connected!=0||obj.Cap.W!=0)) linked[World.Cell((int)a.X,(int)a.Y)]=a.Type;
@@ -111,6 +112,7 @@ namespace Tide {
                 c.Label(gate.Name,(p.x-c.Origin)/.6f,(p.y+3)/.6f,16,0xffffff,true,true,210);
             }
             Firewatch(w);
+            if(w.Map=="Tutorial") FloorNotes(w,pad);
             c.GroundDepth(groundOverlays,focusY,pivot.z-.9f);
             foreach(Actor a in visible) {
                 c.Depth=Point(a.X,a.Y).z-size*.35f;

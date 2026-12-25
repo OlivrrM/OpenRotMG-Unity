@@ -15,6 +15,10 @@ namespace Tide {
             return "";
         }
         void ChooseClass() {
+            if(c.Legacy&&c.LoadSelector()) LegacyClassScreen();
+            else ChooseGrid();
+        }
+        void ChooseGrid() {
             if(choosingLocal) c.Label("Singleplayer",400,28,24,0xffffff,true,true);
             else if(!AccountHeader(false)) return;
             int n=classes.Length;

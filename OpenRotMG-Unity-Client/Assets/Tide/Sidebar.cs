@@ -244,7 +244,7 @@ namespace Tide {
             else c.Portrait(player.Type,24,217,24,previewClothing,previewTrim);
             int end=TouchDeck.Mobile?160:184;
             c.Label(player.Name==""?c.Catalog.Label(player.Type):player.Name,60,212,18,0xffffff,true,false,end-60-(maxCount>=0?35:0),false);
-            if(maxCount>=0) c.Label(maxCount+"/8",end-16,214,14,MaxGold,true,true,33,false);
+            if(maxCount>=0) c.Label(maxCount+"/8",end-16,214,14,maxCount==8?MaxGold:0xffffff,true,true,33,false);
             if(TouchDeck.Mobile) c.Label("...",178,208,18,Gray,true,true);
             bool hover=!pad.Pad&&px>56&&px<184&&py>=232&&py<282;
             bool fame=player.Stat[7]>=20;
@@ -268,7 +268,7 @@ namespace Tide {
             else {
                 c.Portrait(player.Type,10,204,20,previewClothing,previewTrim);
                 c.Label(player.Name==""?c.Catalog.Label(player.Type):player.Name,38,205,20,Gray,true,false,maxCount>=0?92:129);
-                if(maxCount>=0) c.Label(maxCount+"/8",149,208,16,MaxGold,true,true,34);
+                if(maxCount>=0) c.Label(maxCount+"/8",149,208,16,maxCount==8?MaxGold:0xffffff,true,true,34);
                 bool safe=w.Map=="Nexus"||w.Map=="Vault"||w is Island&&((Island)w).Survival;
                 Frame wrench=c.Catalog.Interface(safe?5:6);
                 if(wrench.W>0) c.Outline(wrench,right+103,122,11,11);
