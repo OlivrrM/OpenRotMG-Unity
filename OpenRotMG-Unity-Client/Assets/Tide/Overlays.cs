@@ -272,10 +272,12 @@ namespace Tide {
             float h=16+lines*17,w=Mathf.Floor(width)+16;
             float x=Mathf.Clamp((p.x-c.Origin)/.6f-w*.5f,(left-c.Origin)/.6f+1,(right-c.Origin)/.6f-w-1);
             float y=bottom-h;
-            c.BalloonShadow(x,y,w,h);
+            // Keep the pointer and its shadow together as the body clamps to either edge.
+            float anchor=Mathf.Clamp((p.x-c.Origin)/Canvas2D.Unit,x+9,x+w-9);
+            c.BalloonShadow(x,y,w,h,true,255,anchor-(x+w*.5f));
             c.Bevel(x-1,y-1,w+2,h+2,border,5);
             c.Bevel(x+1,y+1,w-2,h-2,fill,3);
-            Vector2 root=new Vector2(Mathf.Clamp(p.x,c.Origin+(x+9)*.6f,c.Origin+(x+w-9)*.6f),bottom*.6f);
+            Vector2 root=new Vector2(c.Origin+anchor*Canvas2D.Unit,bottom*Canvas2D.Unit);
             c.Pointer(root+Vector2.up*8.25f,root-Vector2.up*.6f,5.83f,border);
             c.Pointer(root+Vector2.up*6.05f,root-Vector2.up*1.25f,4.88f,fill);
             for(int i=0;i<lines;i++) c.Label(parts[i],x+8,y+9+i*17,14,ink,bold,false,w-15,false);

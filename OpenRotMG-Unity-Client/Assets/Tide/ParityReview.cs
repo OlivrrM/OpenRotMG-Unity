@@ -28,6 +28,67 @@ namespace Tide {
             Destroy(patch);
             return gaps;
         }
+        IEnumerator ReviewBarsAndBubbles() {
+            // Put the same speech at both clamped positions and in the middle.
+            Actor me=world.Me;
+            float rate=Time.timeScale;
+            Time.timeScale=0;
+            int[] stats=(int[])me.Stat.Clone();
+            me.Stat[0]=me.Stat[3]=100;me.Life=72;me.Mana=53;
+            options.Values[3]=options.Values[17]=true;
+            for(int y=40;y<=60;y++) for(int x=40;x<=60;x++) world.Tiles[World.Cell(x,y)]=0xb9;
+            for(int i=0;i<3;i++) {
+                Actor shop=new Actor(71+i,0x1ca,types.Get(0x1ca));
+                shop.Stat[34]=0xa22;shop.Stat[44]=25;
+                shop.Place(me.X+(i-1)*5.6f,me.Y-2.25f);world.Actors.Add(shop.Id,shop);
+            }
+            Actor other=new Actor(74,0x30e,types.Get(0x30e));
+            other.Stat[0]=100;other.Life=40;
+            other.Place(me.X+2,me.Y);world.Actors.Add(other.Id,other);
+            world.Launch(2,0,me.X,me.Y+.2f,0,new Tide.Net.Motion { Speed=0,Life=10 },true,false,0xd50,0);
+            yield return null;yield return null;yield return new WaitForEndOfFrame();Capture("BarsAndBubbles");
+            me.Life=100;
+            yield return null;yield return new WaitForEndOfFrame();Capture("FullHealth");
+            for(int id=71;id<=74;id++) world.Actors.Remove(id);
+            world.Bolts.Clear();stats.CopyTo(me.Stat,0);
+            options.Values[3]=options.Values[17]=false;Time.timeScale=rate;
+        }
+        IEnumerator ReviewSnow() {
+            int[] ground={0x81,0xb9,0x80,0x56,0x01};
+            int[] source={0x917,0x651,0xd50,0x1740,0xa3c};
+            int[] index={1,0,0,6,0};
+            float rate=Time.timeScale;
+            Time.timeScale=0;controls.Rotation=0;
+            options.Values[1]=true;options.ZoomSteps=2;
+            // ProjectileGlow stores an opt-out bit.
+            bool priorGlow=options.Values[Options.ProjectileGlow];
+            options.Values[0]=true;options.Values[Options.ProjectileGlow]=false;
+            for(int y=38;y<=62;y++) for(int x=38;x<=62;x++)
+                world.Tiles[World.Cell(x,y)]=ground[Mathf.Clamp((x-43)/3,0,4)];
+            world.Bolts.Clear();
+            float[] weights=new float[source.Length];
+            for(int row=0;row<source.Length;row++) {
+                Definition d=c.Catalog.Projectile(source[row],index[row]);
+                if(d==null||d.Tiles.Length==0) throw new InvalidOperationException("Missing snow test shot");
+                Frame f=d.Select(0,0,Time.time);
+                weights[row]=c.Catalog.LightShape(f).Pale;
+                Debug.Log("TIDE snow shot "+d.Name+" pale="+weights[row]+" ground="+painter.BrightGround(world,44.5f+3*row,50.5f));
+                for(int col=0;col<5;col++) {
+                    world.Launch(2,0,44.5f+col*3,45.8f+row*1.3f+(row<3?0:1.7f),.62f,new Tide.Net.Motion { Speed=0,Life=10 },true,false,source[row],index[row]);
+                    world.Bolts[world.Bolts.Count-1].Age=1;
+                }
+            }
+            if(painter.BrightGround(world,44.5f,50.5f)<.6f||painter.BrightGround(world,53.5f,50.5f)>0||
+                painter.BrightGround(world,56.5f,50.5f)>0||weights[0]<.2f)
+                throw new InvalidOperationException("Projectile contrast or terrain thresholds");
+            yield return null;yield return null;yield return new WaitForEndOfFrame();Capture("SnowShots");
+            options.Values[Options.ProjectileGlow]=true;
+            yield return null;yield return new WaitForEndOfFrame();Capture("SnowNoGlow");
+            options.Values[0]=false;
+            yield return null;yield return new WaitForEndOfFrame();Capture("SnowClassic");
+            options.Values[1]=false;options.ZoomSteps=0;options.Values[Options.ProjectileGlow]=priorGlow;
+            world.Bolts.Clear();Time.timeScale=rate;
+        }
         IEnumerator ReviewDepth() {
             // Two fixed bolts straddling a wall. Turning the camera must swap which one is visible.
             for(int i=0;i<3;i++) {
@@ -121,6 +182,8 @@ namespace Tide {
                     yield return new WaitForEndOfFrame();Capture("Shore"+i+"b");
                 }
                 options.Values[1]=false;options.ZoomSteps=0;
+                yield return StartCoroutine(ReviewBarsAndBubbles());
+                yield return StartCoroutine(ReviewSnow());
                 yield return StartCoroutine(ReviewDepth());
                 Title();
             }

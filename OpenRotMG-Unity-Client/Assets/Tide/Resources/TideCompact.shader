@@ -44,7 +44,11 @@ Shader "Tide/Compact" {
     fixed4 body=i.tint;
     if(mode< -4.5) {
      float2 gap=abs(uv)-i.frame.zw;
-     body=fixed4(0,0,0,.38*saturate(1-length(max(0,gap))/9)*body.a);
+     float d=length(max(0,gap));
+     float tail=uv.y-i.frame.w;
+     float tip=max(abs(uv.x-i.frame.x)+.66*tail-9,tail-13.75);
+     if(i.screen.w>.5) d=min(d,max(tip,-tail));
+     body=fixed4(0,0,0,.38*saturate(1-d/9)*body.a);
     } else if(mode< -1.5) {
      float2 lo=floor(uv-i.screen.w),hi=floor(uv+i.screen.w);
      fixed4 pixel=sampleCell(floor(uv),i.frame);

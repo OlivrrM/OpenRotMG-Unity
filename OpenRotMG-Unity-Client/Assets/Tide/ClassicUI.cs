@@ -234,14 +234,15 @@ namespace Tide {
             for(int i=start*4;i<count;i++) colors[i].a=(byte)(colors[i].a*Mathf.Clamp01(opacity));
         }
         public void PanelShadow(float x,float y,float w,float h,int opacity=255) { BalloonShadow(x,y,w,h,false,opacity); }
-        public void BalloonShadow(float x,float y,float w,float h,bool pointer=true,int opacity=255) {
+        public void BalloonShadow(float x,float y,float w,float h,bool pointer=true,int opacity=255,float pointerOffset=0) {
             int i=count;
-            float pad=14;
-            RectAt(x-pad,y-pad,w+pad*2,h+pad*2,0,opacity);
+            float pad=14,lower=pointer?26:pad;
+            RectAt(x-pad,y-pad,w+pad*2,h+pad+lower,0,opacity);
             if(count==i) return;
             Vector2 halfSize=new Vector2(w*.5f,h*.5f);
             for(int k=0;k<4;k++) {
-                uv[i+k]=new Vector2((k==1||k==2?1:-1)*(halfSize.x+pad),(k<2?-1:1)*(halfSize.y+pad));
+                uv[i+k]=new Vector2((k==1||k==2?1:-1)*(halfSize.x+pad),k<2?-halfSize.y-pad:halfSize.y+lower);
+                origins[i+k]=new Vector2(pointerOffset,0);
                 modes[i+k]=new Vector2(-5,pointer?1:0);spans[i+k]=halfSize;
             }
         }

@@ -231,7 +231,7 @@ namespace Tide {
         // Derive an ellipse from opaque texels, including diagonal shafts in square frames.
         // Stored in sprite coordinates with Y down, before the projectile's spin is applied.
         public struct Footprint {
-            public float Angle,Stretch,X,Y;
+            public float Angle,Stretch,X,Y,Pale;
         }
         readonly Dictionary<long,Footprint> emitters=new Dictionary<long,Footprint>();
         public Footprint LightShape(Frame f) {
@@ -242,9 +242,13 @@ namespace Tide {
         void CacheLight(Texture2D atlas,Frame f) {
             long key=FrameKey(f);
             if(emitters.ContainsKey(key)) return;
-            float xx=0,yy=0,xy=0,sum=0,mx=0,my=0;
+            float xx=0,yy=0,xy=0,sum=0,mx=0,my=0,pale=0;
             for(int y=0;y<f.H;y++) for(int x=0;x<f.W;x++) {
-                float a=atlas.GetPixel(f.X+x,f.Y+f.H-1-y).a;
+                Color texel=atlas.GetPixel(f.X+x,f.Y+f.H-1-y);
+                float a=texel.a;
+                // Count bright, low-chroma pixels across the visible frame. A
+                // white glint on an otherwise saturated shot is not a white shot.
+                pale+=a*Mathf.InverseLerp(.58f,.88f,Mathf.Min(texel.r,Mathf.Min(texel.g,texel.b)));
                 mx+=a*x;my+=a*y;sum+=a;
                 xx+=a*x*x;yy+=a*y*y;xy+=a*x*y;
             }
@@ -253,6 +257,7 @@ namespace Tide {
             xx=xx/sum-mx*mx; yy=yy/sum-my*my; xy=xy/sum-mx*my;
             float d=Mathf.Sqrt((xx-yy)*(xx-yy)+4*xy*xy);
             var result=new Footprint();
+            result.Pale=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.12f,.65f,pale/sum));
             result.Stretch=Mathf.SmoothStep(0,1,Mathf.InverseLerp(.26f,.92f,d/(.4f+xx+yy)))*Mathf.Clamp01(d/3f);
             result.Angle=.5f*Mathf.Atan2(2*xy,xx-yy);
             result.X=(mx+.5f-f.W*.5f)*.1f;

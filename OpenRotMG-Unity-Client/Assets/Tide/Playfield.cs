@@ -168,6 +168,13 @@ namespace Tide {
                 float scale=Mathf.Clamp(d.Size/100f,.35f,2)*size/10;
                 float angle=ShotAngle(bolt,d);
                 float bw=f.W*scale,bh=f.H*scale;
+                if(enhanced&&c.QuadCount<10800) {
+                    float pale=c.Catalog.LightShape(f).Pale;
+                    if(pale>0) {
+                        int opacity=Mathf.RoundToInt(155*pale*BrightGround(w,bolt.X,bolt.Y));
+                        if(opacity>0) ShotEdge(f,p,bw,bh,angle,opacity);
+                    }
+                }
                 c.Draw(f,p.x-bw*.5f,p.y-bh*.5f,bw,bh,enhanced?4:0,false,0xffffff,255,false,angle);
             }
             c.GroundDepth(flight,focusY,pivot.z+cameraUp.z*.5f);
@@ -233,8 +240,11 @@ namespace Tide {
                 }
             }
             if(left!=0) { c.BoxAt(0,0,left,360,0x080808); c.BoxAt(560,0,80,360,0x080808); }
+            // Keep both personal bars in the HUD pass. Other actors retain their world ordering.
+            bool ownHealth=opt.Values[3]&&player.Life>0&&player.Life<player.Stat[0];
+            if(ownHealth) HealthBar(player,FocusX,focusY);
             if(opt.Values[17]&&player.Stat[3]>0) {
-                float y=focusY+(opt.Values[3]&&player.Life<player.Stat[0]?8:2);
+                float y=focusY+(ownHealth?8:2);
                 c.BoxAt(FocusX-11,y,22,4,0x10162b);
                 c.BoxAt(FocusX-10,y+1,20*Mathf.Clamp01((float)player.Mana/player.Stat[3]),2,0x619aff);
             }
@@ -243,6 +253,31 @@ namespace Tide {
             Sidebar(w,pad);
             if(coast!=null&&coast.Survival) TravelGuide(coast);
             if(w.Map=="Tutorial") Lesson(w,pad);
+        }
+        // Blend the four nearest tile centres. The edge fades continuously at
+        // snow boundaries, independent of screen position or camera rotation.
+        float GroundLight(World w,int x,int y) {
+            int tile=Terrain(w,x,y);
+            if(tile<0||tile>=253||IsWater(tile)||IsLava(tile)) return 0;
+            Definition ground=c.Catalog.Find(-1-tile);
+            if(ground==null) return 0;
+            int rgb=ground.Color;
+            float brightness=.21f*(rgb>>16)+.72f*((rgb>>8)&255)+.07f*(rgb&255);
+            return Mathf.SmoothStep(0,1,Mathf.InverseLerp(142,214,brightness));
+        }
+        internal float BrightGround(World w,float x,float y) {
+            int tx=Mathf.FloorToInt(x-.5f),ty=Mathf.FloorToInt(y-.5f);
+            float u=x-tx-.5f,v=y-ty-.5f;
+            return Mathf.Lerp(Mathf.Lerp(GroundLight(w,tx,ty),GroundLight(w,tx+1,ty),u),
+                Mathf.Lerp(GroundLight(w,tx,ty+1),GroundLight(w,tx+1,ty+1),u),v);
+        }
+        void ShotEdge(Frame f,Vector2 center,float width,float height,float angle,int alpha) {
+            // Reuse the rotated alpha mask at flight depth. The original
+            // projectile covers the centre and retains its exact lighting.
+            float r=Mathf.Clamp(size*.022f,.6f,.98f);
+            for(int i=0;i<4;i++)
+                c.Draw(f,center.x-width*.5f+((i&1)==0?-r:r),center.y-height*.5f+(i<2?-r:r),
+                    width,height,-1,false,0x284369,alpha,false,angle);
         }
         // Draw the pool of light on the ground, then trails behind every bolt.
         // Leave room for the original projectiles, actors and HUD in crowded fights.
@@ -394,10 +429,11 @@ namespace Tide {
             if(projecting) return;
             c.Depth=0;
             if(a.Stat[29]!=0) Conditions(a,p.x,foot-sh);
-            if(opt.Values[3] && a.Life>0 && a.Life<a.Stat[0]) {
-                c.BoxAt(p.x-10,foot+2,20,4,0x131313);
-                c.BoxAt(p.x-9,foot+3,18f*a.Life/a.Stat[0],2,a.Kind.Enemy?0xee3d3d:0x4ad54e);
-            }
+            if(a!=player && opt.Values[3] && a.Life>0 && a.Life<a.Stat[0]) HealthBar(a,p.x,foot);
+        }
+        void HealthBar(Actor a,float x,float foot) {
+            c.BoxAt(x-10,foot+2,20,4,0x131313);
+            c.BoxAt(x-9,foot+3,18f*a.Life/a.Stat[0],2,a.Kind.Enemy?0xee3d3d:0x4ad54e);
         }
     }
 }

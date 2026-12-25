@@ -154,7 +154,7 @@ Shader "Tide/Coast" {
      float2 q=abs(uv)-i.frame.zw;
      float d=length(max(q+4,0))-4;
      float tail=uv.y-i.frame.w;
-     float tip=max(abs(uv.x)+.67*tail-8,tail-12);
+     float tip=max(abs(uv.x-i.frame.x)+.66*tail-9,tail-13.75);
      if(i.screen.w>.5) d=min(d,max(tip,-tail));
      float alpha=.53*(1-smoothstep(-5,12,d));
      clip(alpha-.003);
