@@ -25,9 +25,10 @@ namespace Tide {
             if(merchant&&!vault&&npc.Stat[42]<=0) { action="Sold out";price=0; }
             else if(merchant&&price<=0) action="Unavailable";
             if(type>0) c.Emblem(type,10,513,32);
-            c.Label(title,50,518,18,vault?0xffffff:Gray,true,false,143);
+            ItemTitle(title,50,518,18,vault?0xffffff:Gray,143);
             if(merchant&&npc.Stat[45]>player.Stat[30]) {
-                c.Label("Rank Required:",32,558,16);
+                const string rank="Rank Required:";
+                c.Label(rank,Mathf.Min(32,140-c.Measure(rank,16)),558,16);
                 c.Bevel(146,554,38,24,0x1d1d1d,6);
                 c.Label(npc.Stat[45].ToString(),156,558,16,Gray,true,true,18);
                 c.RankStar(npc.Stat[45],165,558,16,false);

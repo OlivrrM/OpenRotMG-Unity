@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 using Tide.Net;
 using C = Tide.Canvas2D;
 
@@ -113,8 +114,14 @@ namespace Tide {
                 c.Soft(p.x,p.y-.7f,1.34f*span,.62f*span,146);
                 c.Soft(p.x,p.y-.36f*span,1.32f*span,1.38f*span,57);
             }
+            float overlayDepth=pivot.z-.9f;
+            // Even a faint glow or shadow writes depth. Keep the entire floor stack
+            // behind the wall foot, including when there is no tile under the wall.
+            // Shift actors and shots together to preserve their relative depth.
+            pivot.z=overlayDepth-Canvas2D.OverlayDepthSpan-.1f;
             bool glow=enhanced&&opt.Enabled(Options.ProjectileGlow);
-            if(glow) ShotLight(w,true,true);
+            float density=Mathf.Clamp(45f/Mathf.Max(1,w.Bolts.Count),.34f,1);
+            PrepareShots(w,glow,density);
             // Anchor every object caption to its owner in the floor pass. A
             // passing player covers the text without changing its position.
             foreach(Actor owner in visible) {
@@ -128,20 +135,30 @@ namespace Tide {
             }
             Firewatch(w);
             if(w.Map=="Tutorial") FloorNotes(w,pad);
-            float overlayDepth=pivot.z-.9f;
             c.GroundDepth(groundOverlays,focusY,overlayDepth);
-            // Even a faint glow or shadow writes depth. Keep the entire floor stack
-            // behind the wall foot, including when there is no tile under the wall.
-            // Shift actors and shots together to preserve their relative depth.
-            pivot.z=overlayDepth-Canvas2D.OverlayDepthSpan-.1f;
             pointedMerchant=null;
             inspectMerchants=MapHover&&w is Session&&!pad.Pad&&!pad.TouchAim&&InventoryIndex<0&&HeldIndex<0&&
                 pad.Pointer.x>=left&&pad.Pointer.x<right&&pad.Pointer.y>=0&&pad.Pointer.y<360;
             merchantPointer=pad.Pointer;
+            // Draw solid geometry first so translucent light blends over the
+            // wall texture. Merge the two billboard lists from far to near.
+            sprites.Clear();
             foreach(Actor a in visible) {
-                c.Depth=Point(a.X,a.Y).z-size*.35f;
+                Definition d=c.Catalog.Find(a.Type);
+                if(d!=null&&(d.Connected!=0||d.Cap.W>0||c.Models.ContainsKey(a.Type))) {
+                    c.Depth=Point(a.X,a.Y).z-size*.35f;
+                    DrawActor(w,a,opt);
+                } else sprites.Add(a);
+            }
+            int nextShot=0,lights=ShotBudget(w);
+            foreach(Actor a in sprites) {
+                float z=Point(a.X,a.Y).z-size*.35f;
+                while(nextShot<shots.Count&&shots[nextShot].Depth>z)
+                    DrawShot(w,shots[nextShot++],glow,density,ref lights);
+                c.Depth=z;
                 DrawActor(w,a,opt);
             }
+            while(nextShot<shots.Count) DrawShot(w,shots[nextShot++],glow,density,ref lights);
             c.Depth=0;
             if(enhanced) {
 #if UNITY_STANDALONE_WIN
@@ -151,33 +168,6 @@ namespace Tide {
 #endif
                     Spray();
             }
-            // Flight effects share a plane above the terrain. Apply depth per vertex
-            // so an oblique wall can hide just part of a bolt or its trail.
-            int flight=c.QuadCount;
-            if(enhanced) ShotLight(w,false,glow);
-            foreach(Bolt bolt in w.Bolts) {
-                Vector2 p=Project(bolt.X,bolt.Y);
-                if(p.x<left-30 || p.x>right+30 || p.y< -30 || p.y>390) continue;
-                Definition d=c.Catalog.Projectile(bolt.Source,bolt.Index);
-
-                if(d==null||d.Tiles.Length==0) {
-                    c.BoxAt(p.x-2,p.y-2,5,5,bolt.Hostile?C.Coral:C.Gold);
-                    continue;
-                }
-                Frame f=d.Select(bolt.Number,0,Time.time);
-                float scale=Mathf.Clamp(d.Size/100f,.35f,2)*size/10;
-                float angle=ShotAngle(bolt,d);
-                float bw=f.W*scale,bh=f.H*scale;
-                if(enhanced&&c.QuadCount<10800) {
-                    float pale=c.Catalog.LightShape(f).Pale;
-                    if(pale>0) {
-                        int opacity=Mathf.RoundToInt(155*pale*BrightGround(w,bolt.X,bolt.Y));
-                        if(opacity>0) ShotEdge(f,p,bw,bh,angle,opacity);
-                    }
-                }
-                c.Draw(f,p.x-bw*.5f,p.y-bh*.5f,bw,bh,enhanced?4:0,false,0xffffff,255,false,angle);
-            }
-            c.GroundDepth(flight,focusY,pivot.z+cameraUp.z*.5f);
             // Conditions can arrive together (e.g. Stunned, Speedy and Hexed
             // in the lab). Preserve the stagger and keep older captions above.
             statusRows.Clear();
@@ -287,60 +277,105 @@ namespace Tide {
                 c.Draw(f,center.x-width*.5f+((i&1)==0?-r:r),center.y-height*.5f+(i<2?-r:r),
                     width,height,-1,false,0x284369,alpha,false,angle);
         }
-        // Draw the pool of light on the ground, then trails behind every bolt.
-        // Leave room for the original projectiles, actors and HUD in crowded fights.
+        // Shots face the camera just like other sprites. A sloped floor
+        // depth across their corners cuts them in half on contact with a sprite.
+        // Sort a render-only list so collision and packet order never change.
+        struct Flight : System.IComparable<Flight> {
+            public Bolt Bolt;
+            public Vector2 Position;
+            public float Depth;
+            public Definition Art;
+            public int Order;
+            public int CompareTo(Flight other) {
+                int byDepth=other.Depth.CompareTo(Depth);
+                return byDepth!=0?byDepth:Order.CompareTo(other.Order);
+            }
+        }
+        readonly List<Flight> shots=new List<Flight>();
+        readonly List<Actor> sprites=new List<Actor>();
+        int ShotBudget(World w) {
+            return enhanced?Mathf.Min(192,Mathf.Max(0,(8800-c.QuadCount-w.Bolts.Count)/7)):0;
+        }
+        void PrepareShots(World w,bool glow,float density) {
+            shots.Clear();
+            int lights=glow?ShotBudget(w):0;
+            foreach(Bolt bolt in w.Bolts) {
+                Vector2 p=Project(bolt.X,bolt.Y);
+                if(p.x<left-30||p.x>right+30||p.y< -30||p.y>390) continue;
+                Definition d=c.Catalog.Projectile(bolt.Source,bolt.Index);
+                if(lights>0&&ShotLight(bolt,d,p,true,true,density)) lights--;
+                shots.Add(new Flight { Bolt=bolt,Position=p,Art=d,Order=shots.Count,
+                    Depth=Point(bolt.X,bolt.Y).z+cameraUp.z*.5f });
+            }
+            if(shots.Count>1) shots.Sort();
+        }
+        void DrawShot(World w,Flight shot,bool glow,float density,ref int lights) {
+            Bolt bolt=shot.Bolt;
+            Vector2 p=shot.Position;
+            Definition d=shot.Art;
+            c.Depth=shot.Depth;
+            if(lights>0&&ShotLight(bolt,d,p,false,glow,density)) lights--;
+            if(d==null||d.Tiles.Length==0) {
+                c.BoxAt(p.x-2,p.y-2,5,5,bolt.Hostile?C.Coral:C.Gold);
+                return;
+            }
+            Frame f=d.Select(bolt.Number,0,Time.time);
+            float scale=Mathf.Clamp(d.Size/100f,.35f,2)*size/10;
+            float angle=ShotAngle(bolt,d);
+            float bw=f.W*scale,bh=f.H*scale;
+            if(enhanced&&c.QuadCount<10800) {
+                float pale=c.Catalog.LightShape(f).Pale;
+                if(pale>0) {
+                    int opacity=Mathf.RoundToInt(155*pale*BrightGround(w,bolt.X,bolt.Y));
+                    if(opacity>0) ShotEdge(f,p,bw,bh,angle,opacity);
+                }
+            }
+            c.Draw(f,p.x-bw*.5f,p.y-bh*.5f,bw,bh,enhanced?4:0,false,0xffffff,255,false,angle);
+        }
         float ShotAngle(Bolt b,Definition art) {
             return b.Angle+rotation+art.Correction*.7853982f+(art.Rotation==0?0:Time.time*1000/art.Rotation);
         }
-        void ShotLight(World w,bool ground,bool glow) {
-            int limit=Mathf.Min(192,Mathf.Max(0,(8800-c.QuadCount-w.Bolts.Count)/7));
-            if(limit==0) return;
-            float density=Mathf.Clamp(45f/Mathf.Max(1,w.Bolts.Count),.34f,1);
-            foreach(Bolt b in w.Bolts) {
-                Vector2 tip=Project(b.X,b.Y);
-                if(tip.x<left-22||tip.x>right+22||tip.y< -22||tip.y>382) continue;
-                Definition art=c.Catalog.Projectile(b.Source,b.Index);
-                float emission=RealmArt.Emission(types.Get(b.Source).Slot,art);
-                if(emission<=0) continue;
-                int ink=art.ShotColor;
-                int high=Mathf.Max(ink>>16,Mathf.Max((ink>>8)&255,ink&255));
-                float brightness=Mathf.Clamp01(high/230f)*density*(b.Hostile?.79f:b.Local?1:.64f);
-                float intensity=brightness*emission;
-                float scale=size*Mathf.Clamp(art.Size*.01f,.38f,1.35f);
-                float shape=0,axis=0;
-                Vector2 center=tip;
-                if(glow&&art.Tiles.Length>0) {
-                    RealmArt.Footprint light=c.Catalog.LightShape(art.Select(b.Number,0,Time.time));
-                    float angle=ShotAngle(b,art),co=Mathf.Cos(angle),si=Mathf.Sin(angle);
-                    center+=new Vector2(co*light.X-si*light.Y,si*light.X+co*light.Y)*scale;
-                    shape=light.Stretch;axis=angle+light.Angle;
-                }
-                if(ground) {
-                    c.Soft(center.x,center.y+scale*.12f,scale*(1.9f+.18f*shape),scale*(1.23f-.24f*shape),
-                        (int)(53*intensity),ink,shape>.35f?axis:0);
-                } else {
-                    if(glow) c.Soft(center.x,center.y,scale*(1.1f+.48f*shape),scale*(1.1f-.41f*shape),
-                        (int)(76*intensity),ink,shape>0?axis:0);
-                    float duration=Mathf.Min(b.Age,Mathf.Min(.086f,.9f/Mathf.Max(1,b.Pattern.Speed)));
-                    Vector2 last=tip;
-                    for(int j=1;j<=3&&duration>.005f;j++) {
-                        float x,y;
-                        b.Sample(b.Age-duration*j/3,out x,out y);
-                        Vector2 next=Project(x,y);
-                        if((next-tip).sqrMagnitude>size*size) break;
-                        if((next-last).sqrMagnitude<.25f) continue;
-                        float width=Mathf.Max(1,scale*(.22f-.052f*j));
-                        // Retain the short motion cue even when the halo is disabled.
-                        c.Stroke(last,next,width,ink,(int)(brightness*(.5f+.5f*emission)*(105-27*j)));
-                        if(glow&&j==2&&intensity>.45f) {
-                            float tail=Mathf.Max(1,scale*.07f);
-                            c.BoxAt(next.x-tail*.5f,next.y-tail*.5f,tail,tail,ink,(int)(intensity*159));
-                        }
-                        last=next;
-                    }
-                }
-                if(--limit==0) break;
+        bool ShotLight(Bolt b,Definition art,Vector2 tip,bool ground,bool glow,float density) {
+            float emission=RealmArt.Emission(types.Get(b.Source).Slot,art);
+            if(emission<=0) return false;
+            int ink=art.ShotColor;
+            int high=Mathf.Max(ink>>16,Mathf.Max((ink>>8)&255,ink&255));
+            float brightness=Mathf.Clamp01(high/230f)*density*(b.Hostile?.79f:b.Local?1:.64f);
+            float intensity=brightness*emission;
+            float scale=size*Mathf.Clamp(art.Size*.01f,.38f,1.35f);
+            float shape=0,axis=0;
+            Vector2 center=tip;
+            if(glow&&art.Tiles.Length>0) {
+                RealmArt.Footprint light=c.Catalog.LightShape(art.Select(b.Number,0,Time.time));
+                float angle=ShotAngle(b,art),co=Mathf.Cos(angle),si=Mathf.Sin(angle);
+                center+=new Vector2(co*light.X-si*light.Y,si*light.X+co*light.Y)*scale;
+                shape=light.Stretch;axis=angle+light.Angle;
             }
+            if(ground) {
+                c.Soft(center.x,center.y+scale*.12f,scale*(1.9f+.18f*shape),scale*(1.23f-.24f*shape),
+                    (int)(53*intensity),ink,shape>.35f?axis:0);
+            } else {
+                if(glow) c.Soft(center.x,center.y,scale*(1.1f+.48f*shape),scale*(1.1f-.41f*shape),
+                    (int)(76*intensity),ink,shape>0?axis:0);
+                float duration=Mathf.Min(b.Age,Mathf.Min(.086f,.9f/Mathf.Max(1,b.Pattern.Speed)));
+                Vector2 last=tip;
+                for(int j=1;j<=3&&duration>.005f;j++) {
+                    float x,y;
+                    b.Sample(b.Age-duration*j/3,out x,out y);
+                    Vector2 next=Project(x,y);
+                    if((next-tip).sqrMagnitude>size*size) break;
+                    if((next-last).sqrMagnitude<.25f) continue;
+                    float width=Mathf.Max(1,scale*(.22f-.052f*j));
+                    // Retain the short motion cue even when the halo is disabled.
+                    c.Stroke(last,next,width,ink,(int)(brightness*(.5f+.5f*emission)*(105-27*j)));
+                    if(glow&&j==2&&intensity>.45f) {
+                        float tail=Mathf.Max(1,scale*.07f);
+                        c.BoxAt(next.x-tail*.5f,next.y-tail*.5f,tail,tail,ink,(int)(intensity*159));
+                    }
+                    last=next;
+                }
+            }
+            return true;
         }
         void Marker(Vector2 p,float r,int color) {
             c.BoxAt(p.x-r-1,p.y-r-1,2*r+2,2*r+2,0x111111);
@@ -348,11 +383,13 @@ namespace Tide {
         }
         void BagContents() {
             foreach(Actor bag in visible) {
-                if(!bag.Kind.Bag||bag.Distance2(player.X,player.Y)>25) continue;
+                if(!bag.Kind.Bag) continue;
+                // The actor list includes a margin outside the playfield for large models.
+                Vector2 p=Project(bag.X,bag.Y);
+                if(p.x<left||p.x>=right||p.y<0||p.y>=360) continue;
                 int count=0;
                 for(int i=8;i<16;i++) if(bag.Stat[i]>=0) count++;
                 if(count==0) continue;
-                Vector2 p=Project(bag.X,bag.Y);
                 int width=12*Mathf.Min(4,count)+2,height=count>4?26:14;
                 float x=Mathf.Clamp(p.x-width/2,left+2,right-width-2),y=p.y-24-height;
                 if(y<0) y=p.y+3;

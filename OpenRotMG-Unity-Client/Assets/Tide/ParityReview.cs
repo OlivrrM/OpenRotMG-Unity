@@ -89,6 +89,75 @@ namespace Tide {
             options.Values[1]=false;options.ZoomSteps=0;options.Values[Options.ProjectileGlow]=priorGlow;
             world.Bolts.Clear();Time.timeScale=rate;
         }
+        // A shot crossing a billboard must pass as a whole. Watch the same
+        // centre patch on opposite sides of the sprite's depth threshold.
+        Color32[] CentrePatch(float x,float y) {
+            Texture2D patch=new Texture2D(18,18,TextureFormat.RGB24,false);
+            patch.ReadPixels(new Rect(Mathf.Round(2*(260+x*options.Scale))-9,
+                Screen.height-Mathf.Round(2*(controls.CenterY+y*options.Scale))-9,18,18),0,0,false);
+            patch.Apply();
+            Color32[] result=patch.GetPixels32();Destroy(patch);
+            return result;
+        }
+        int BallPixels(float x,float y) {
+            int count=0;
+            foreach(Color32 pixel in CentrePatch(x,y))
+                if(pixel.r>197&&pixel.g>217&&pixel.b>229) count++;
+            return count;
+        }
+        IEnumerator ReviewBallOverlap() {
+            float saved=Time.timeScale;
+            Time.timeScale=0;
+            int[] kinds={0x107,0x31d,0x654};
+            for(int y=42;y<=58;y++) for(int x=42;x<=58;x++) world.Tiles[World.Cell(x,y)]=0x56;
+            for(int pass=0;pass<2;pass++) {
+                options.Values[0]=pass==1;
+                controls.Rotation=pass==0?0:Mathf.PI*.25f;
+                for(int i=0;i<6;i++) {
+                    int kind=kinds[i%3];
+                    var actor=new Actor(210+i,kind,types.Get(kind));
+                    Vector2 delta=Controls.Rotate(new Vector2((i%3-1)*2.3f,i<3?-1.6f:2.1f),-controls.Rotation);
+                    actor.Place(50.5f+delta.x,50.5f+delta.y);world.Actors[actor.Id]=actor;
+                    float dy=i<3?-.23f:-.11f;
+                    Vector2 shift=Controls.Rotate(new Vector2(0,dy),-controls.Rotation);
+                    world.Launch(50,20+i,actor.X+shift.x,actor.Y+shift.y,.37f,
+                        new Tide.Net.Motion { Speed=0,Life=10 },true,false,0x1740,6);
+                }
+                yield return null;yield return null;yield return new WaitForEndOfFrame();
+                Capture("BallOverlap"+pass);
+                for(int col=0;col<3;col++) {
+                    float x=(col-1)*2.3f;
+                    int rear=BallPixels(x,-1.83f),front=BallPixels(x,1.99f);
+                    Debug.Log("TIDE ball overlap "+pass+"/"+col+" rear="+rear+" front="+front);
+                    // Behind, small gaps between feet are allowed. In front,
+                    // the entire 18x18 centre of the white ball must be visible.
+                    if(rear>65||front<315) {
+                        Application.Quit(); throw new InvalidOperationException("Projectile crossing sprite");
+                    }
+                }
+                for(int i=0;i<6;i++) world.Actors.Remove(210+i);
+                world.Bolts.Clear();
+            }
+            controls.Rotation=0;options.Values[0]=false;
+            options.Values[1]=true;
+            for(int i=0;i<2;i++) {
+                var bag=new Actor(230+i,0x500,types.Get(0x500));
+                bag.Place(50.5f+(i==0?11:-14),50.5f);
+                bag.Stat[8]=0xb3e;world.Actors[bag.Id]=bag;
+            }
+            yield return null;yield return null;yield return new WaitForEndOfFrame();
+            Color32[] distant=CentrePatch(11,-1.5f),outside=CentrePatch(-12.55f,-1.5f);
+            options.Values[18]=true;
+            yield return null;yield return new WaitForEndOfFrame();Capture("FarLoot");
+            int items=PoseDifference(distant,CentrePatch(11,-1.5f));
+            int edge=PoseDifference(outside,CentrePatch(-12.55f,-1.5f));
+            Debug.Log("TIDE distant loot pixels at 11 tiles="+items+" offscreen="+edge);
+            if(items<45||edge!=0) {
+                Application.Quit(); throw new InvalidOperationException("Loot preview range");
+            }
+            world.Actors.Remove(230);world.Actors.Remove(231);
+            options.Values[18]=options.Values[1]=false;Time.timeScale=saved;
+        }
         IEnumerator ReviewDepth() {
             // Two fixed bolts straddling a wall. Turning the camera must swap which one is visible.
             for(int i=0;i<3;i++) {
@@ -184,6 +253,7 @@ namespace Tide {
                 options.Values[1]=false;options.ZoomSteps=0;
                 yield return StartCoroutine(ReviewBarsAndBubbles());
                 yield return StartCoroutine(ReviewSnow());
+                yield return StartCoroutine(ReviewBallOverlap());
                 yield return StartCoroutine(ReviewDepth());
                 Title();
             }
@@ -345,9 +415,20 @@ namespace Tide {
                 shop.Place(i==0?50.15f:i==1?54.2f:48.25f,i==0?35.5f:37.3f);world.Actors.Add(shop.Id,shop);
             }
             yield return null; yield return new WaitForEndOfFrame();Capture("Details");
-            world.Actors[41].Stat[45]=7;
-            world.Actors[41].Stat[34]=0xa50;
+            Actor amuletVendor=world.Actors[41];
+            amuletVendor.Stat[34]=0xb3e;
+            if(c.Measure(c.Catalog.Label(amuletVendor.Stat[34]),18)<=143)
+                throw new InvalidOperationException("Expected a long merchant title");
+            reviewPointer=new Vector2((options.Values[1]?520:440)+52,319);
+            yield return null;yield return new WaitForEndOfFrame();Capture("Amulet");
+            reviewPointer=Vector2.zero;
+            amuletVendor.Stat[45]=7;
+            options.Values[Options.Legacy]=true;
+            yield return null;yield return new WaitForEndOfFrame();Capture("AmuletLegacy");
+            options.Values[Options.Legacy]=false;
+            amuletVendor.Stat[34]=0xa50;
             yield return null;yield return new WaitForEndOfFrame();Capture("Rank");
+            Debug.Log("TIDE long shop title, tooltip and legacy rank panel captured");
             world.Actors[41].Stat[45]=0;
             world.Actors[41].Stat[34]=0xa22;
             reviewPointer=new Vector2(109,142);

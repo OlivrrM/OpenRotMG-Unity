@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.12)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.13)
 
 ## Start playing
 
@@ -149,7 +149,7 @@ Press Esc or Start to open Options. The six tabs are Controls, Hot Keys, Chat, G
 
 **Show fame gain** displays orange `+N Fame` and yellow `+N Gold` above your character. They scroll up like XP and stack when earned together. Loading a character, changing maps, spending gold or changing your account fame won’t trigger a popup.
 
-Damage Flash defaults to on. Other QoL options default to off. Saved preferences carry over. Item Tiers adds T0 and higher or UT to equipment. Mana Bar shows MP at your feet. When Health Bars is enabled, your own HP and MP bars stay together above the action. The HP bar hides at full health. Bag Previews uses only known item slots within five tiles. Potion Counts shows the number of doses available to each shortcut on the HP and MP bars.
+Damage Flash defaults to on. Other QoL options default to off. Saved preferences carry over. Item Tiers adds T0 and higher or UT to equipment. Mana Bar shows MP at your feet. When Health Bars is enabled, your own HP and MP bars stay together above the action. The HP bar hides at full health. Bag Previews shows the known contents of every loot bag on screen. You still need to approach a bag to take items. Potion Counts shows the number of doses available to each shortcut on the HP and MP bars.
 
 * **Maxed Stats** highlights capped attributes in gold and adds an X/8 count next to your name. The count stays white until all eight are maxed, when it turns gold. HP and MP count too. Equipment bonuses are subtracted before comparing each stat with your class limit. Hover over a stat in either HUD to see **base stat / class cap**. A Paladin with 45 DEF including 20 from gear sees **Base DEF 25/25**. Hover over HP or MP to compare your base capacity with the class cap. Taking damage or casting a spell leaves that number unchanged. The highlighted row follows your pointer.
   * The number after **|** on each stat tells you how many standard potions you need at your current level. Life and Mana potions add five points each, so a gap of six takes two potions. Other stat potions add one point each. Moving away restores the usual display, including any HP and MP potion counts.

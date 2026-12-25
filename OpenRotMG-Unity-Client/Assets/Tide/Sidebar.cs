@@ -218,6 +218,35 @@ namespace Tide {
             if(line.StartsWith("Magic: ")) line="+"+line.Substring(7);
             TipLine(line,EffectYellow);
         }
+        // The shop panel and the tooltip both reserve a fixed header beside the icon.
+        // Balance long names across two lines before reducing the font uniformly.
+        void ItemTitle(string title,float x,float y,int size,int color,float width) {
+            float full=c.Measure(title,size);
+            if(full<=width) {
+                c.Label(title,x,y,size,color);
+                return;
+            }
+            float used=0,widest=full;
+            int split=-1;
+            for(int i=0;i<title.Length;i++) {
+                float advance=c.Advance(title[i],size,true);
+                if(title[i]==' '&&i>0&&i+1<title.Length) {
+                    float line=Mathf.Max(used,full-used-advance);
+                    if(line<widest) { widest=line;split=i; }
+                }
+                used+=advance;
+            }
+            float scale=Mathf.Min(1,width/widest);
+            float height=size*scale;
+            float top=y+(size-height)*.5f;
+            if(split<0) {
+                c.Label(title,x,top,size,color,true,false,width,true,scale);
+                return;
+            }
+            float halfLine=(height+2)*.5f;
+            c.Label(title.Substring(0,split),x,top-halfLine,size,color,true,false,width,true,scale);
+            c.Label(title.Substring(split+1),x,top+halfLine,size,color,true,false,width,true,scale);
+        }
         Actor pointedMerchant;
         bool inspectMerchants;
         Vector2 merchantPointer;
@@ -290,7 +319,7 @@ namespace Tide {
             c.Bevel(x+1,y+1,248,h-2,unusable?0x442222:Dark,4);
             c.Emblem(item,x+13,y+12,28);
             bool tier=d!=null&&!k.InventoryUse&&k.Slot!=0;
-            c.Label(c.Catalog.Label(item),x+54,y+18,16,unusable?0xfcdf42:0xffffff,true,false,tier?150:187);
+            ItemTitle(c.Catalog.Label(item),x+54,y+18,16,unusable?0xfcdf42:0xffffff,tier?150:187);
             if(tier) c.Label(d.Tier<0?"UT":"T"+d.Tier,x+224,y+18,16,d.Tier<0?0x8a2be2:0xffffff,false,true,32);
             y+=52;
             for(int i=0;i<tipCount;i++) {
