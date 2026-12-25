@@ -259,7 +259,11 @@ namespace Tide {
                 case 0x31e:group=1;break; // knight
                 case 0x30e:group=2;break; // wizard
                 case 0x31d:group=3;break; // warrior
-                case 0x300:group=4;break; // rogue
+                case 0x300:
+                    // The fourth red hood is the bandit, not a Rogue. Use the
+                    // green cloak from the player sheet, also used by Build 100.
+                    Definition rogue=Find(type);
+                    return rogue!=null&&rogue.Tiles.Length>0?rogue.Tiles[0].Pose(direction,0):fallback;
                 case 0x31f:group=5;break; // paladin
                 case 0x310:group=6;break; // priest
                 default:return fallback;

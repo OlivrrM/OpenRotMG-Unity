@@ -152,9 +152,10 @@ namespace Tide {
                 c.Label(label.Text,(p.x-c.Origin)/.6f,y-14,24,label.Color,true,true,360);
             }
             Details(w,pad,opt);
+            if(c.FameRanks||w.Map=="Nexus")
+                c.RankPanel((left-c.Origin)/.6f+6,player.Stat[30],player.Stat[57],114);
             if(w.Map=="Nexus") {
-                float rx=(right-c.Origin)/.6f-24,lx=(left-c.Origin)/.6f+6;
-                c.RankPanel(lx,player.Stat[30],player.Stat[57],114);
+                float rx=(right-c.Origin)/.6f-24;
                 string credits=player.Stat[35].ToString(),fame=player.Stat[39].ToString();
                 float goldX=rx-c.Measure(credits,18,false)-6;
                 c.Label(credits,goldX,10,18,0xffffff,false); c.Coin(true,rx,10,16);

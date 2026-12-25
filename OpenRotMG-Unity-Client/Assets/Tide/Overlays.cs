@@ -64,14 +64,21 @@ namespace Tide {
             }
         }
         void Insignia(int rank,float x,float y,float size) {
-            if(rank<=0) return;
+            if(rank<=0) {
+                // A hollow chevron marks a character below the first fame threshold.
+                float u=size/16;
+                for(int i=0;i<5;i++) {
+                    RectAt(x+(3+i)*u,y+(5+i)*u,2*u,2*u,0xbfc3ce);
+                    RectAt(x+(11-i)*u,y+(5+i)*u,2*u,2*u,0xbfc3ce);
+                }
+                return;
+            }
             int slot=127+(rank-1)%9;
             Sprite(slot,Origin+x*Unit,(y+1)*Unit,size*Unit,0,false,0,195);
             Sprite(slot,Origin+x*Unit,y*Unit,size*Unit,0,false,metalColors[(rank-1)/9]);
         }
         public void PlayerRank(Actor who,float x,float y) {
             if(!FameRanks) { RankStar(who.Stat[30],x,y);return; }
-            if(who.Badge==0) return;
             Soft(Origin+(x+8)*Unit,(y+8)*Unit,16,16,225);
             Bevel(x,y,16,16,0x121212,4,165);
             Insignia(who.Badge,x,y,16);
@@ -84,12 +91,10 @@ namespace Tide {
                 return;
             }
             int rank=FameRank.Of(fame);
-            if(rank==0) return;
-            int metal=(rank-1)/9;
-            string title=badgeNames[rank-1];
+            string title=rank==0?"Unranked":badgeNames[rank-1];
             Bevel(x,6,Measure(title,16)+34,25,0,6,165);
             Insignia(rank,x+3,8,20);
-            Label(title,x+26,9,16,metalColors[metal]);
+            Label(title,x+26,9,16,rank==0?0xbfc3ce:metalColors[(rank-1)/9]);
         }
         public void RankStar(int stars,float x,float y,float diameter=16,bool backing=true) {
             int color=stars==-2?0x373737:stars<0?0xaaaaaa:stars<13?0x8a98de:stars<26?0x314ddb:stars<39?0xc1272d:stars<52?0xf7931e:stars<65?0xffff00:0xffffff;
@@ -224,7 +229,7 @@ namespace Tide {
                 }
                 if(a==player||!a.Kind.Player||a.Name.Length==0) continue;
                 Vector2 p=Project(a.X,a.Y);
-                int gap=c.FameRanks&&a.Badge==0?0:20;
+                int gap=20;
                 float width=Mathf.Min(120,c.Measure(a.Name,16)),x=(p.x-c.Origin)/.6f-(width+gap)/2,y=p.y/.6f+5;
                 c.PlayerRank(a,x,y);
                 c.Label(a.Name,x+gap,y,16,NameColor(a),true,false,120);
@@ -338,7 +343,7 @@ namespace Tide {
                 int color=m.To=="*Guild*"?0x66ff66:tell?0x66ffff:0xffffff;
                 if(sys) color=(classic||c.Legacy)&&m.Name!="*Error*"?0xffff00:m.Name=="*Error*"?0xff3333:m.Name=="@ANNOUNCEMENT"?0xffcc00:m.Name=="*Discord*"?0x9999ff:0x1438ff;
                 string prefix=sys?"":classic&&!npc?m.Name+": ":"<"+(npc?m.Name.Substring(1):m.Name)+"> ";
-                bool badge=c.FameRanks?m.Speaker!=null&&m.Speaker.Badge>0:m.Stars>=0;
+                bool badge=c.FameRanks?m.Speaker!=null:m.Stars>=0;
                 float x=start+(badge&&!sys&&!npc?18:0);
                 float offset=Mathf.Min(175,c.Measure(prefix,14));
                 int cut=m.Body.Length;

@@ -12,15 +12,15 @@ namespace Tide {
 #endif
             new int[]{20,-10,28,29,30,31,32,-15},
 #if (UNITY_XBOX360 || UNITY_ANDROID) && !UNITY_EDITOR
-            new int[]{-1,-14,-16,-26,-1-Options.ProjectileGlow},
+            new int[]{-1,-14,-16,-99,-1-Options.ProjectileGlow},
 #else
-            new int[]{-98,-1,-14,-16,-26,-1-Options.ProjectileGlow},
+            new int[]{-98,-1,-14,-16,-99,-1-Options.ProjectileGlow},
 #endif
-            new int[]{-12,-8,-11,-1-Options.LegacySounds},
+            new int[]{-12,-8,-11},
 #if UNITY_ANDROID && !UNITY_EDITOR
-            new int[]{-4,-5,-17,-18,-19,-20,-21,-22,-1-Options.Maxed,-1-Options.ClassicChat,-1-Options.FameRanks}
+            new int[]{-4,-5,-17,-18,-19,-20,-21,-22,-1-Options.Maxed}
 #else
-            new int[]{-2,-4,-5,-17,-18,-19,-20,-21,-22,-6,-7,-1-Options.Maxed,-1-Options.ClassicChat,-1-Options.FameRanks}
+            new int[]{-2,-4,-5,-17,-18,-19,-20,-21,-22,-6,-7,-1-Options.Maxed}
 #endif
         };
         static readonly string[] gamepad={"Left stick","Right stick","RT","","LB","RB","RS click","LT","X","A","Y","LS click",
@@ -35,6 +35,28 @@ namespace Tide {
             new string[]{"Wear or use","Double-tap an item","Swap","Drag to another slot","Take loot","Double-tap a bag item","Health potion","Tap Potion","Interact","Tap Use","Return to Nexus","Tap Nexus","Teleport","Tap Map or a minimap marker"}
         };
         int optionsTab,editing=-1;
+        bool legacySettings;
+        static readonly int[] earlyRows={Options.Legacy,Options.FameRanks,Options.LegacySounds,Options.ClassicChat,Options.LegacyMenus};
+        void LegacySettings() {
+            int n=earlyRows.Length-(options.Values[Options.Legacy]?0:1);
+            c.Label("Graphics   /   Legacy",400,34,30,0xffffff,true,true);
+            c.RectAt(140,88,520,2,0x777777);
+            Move(n+1);
+            for(int i=0;i<n;i++) {
+                int option=earlyRows[i],y=110+62*i;
+                bool hit=Select(i,Hover(140,y,520,50));
+                bool on=options.Enabled(option),here=selected==i;
+                c.Bevel(140,y,520,50,here?0x646464:0x393939,5);
+                c.Label(options.Names[option],159,y+12,22,here?0xffffff:Silver,true,false,330);
+                c.Bevel(530,y+8,112,34,0x242424,4);
+                c.Label(on?"On":"Off",586,y+13,20,on?0xffdc85:Silver,true,true,95);
+                if(here) c.Label(options.Help[option],400,458,16,Silver,false,true,735);
+                if(hit) { options.Toggle(option);return; }
+            }
+            if(Link(n,"back",400,36,520)||Back) {
+                legacySettings=false;selected=System.Array.IndexOf(rows[3],-99);
+            }
+        }
         // Remove the final row from both rendering and controller navigation.
         int GraphicsCount() { return rows[3].Length-(options.Enabled(0)&&!c.Compact?0:1); }
         internal static string KeyName(KeyCode key) {
@@ -49,6 +71,7 @@ namespace Tide {
                 float extension=c.Wide?80/.6f:0;
                 if(!c.Graphic(4,-extension,504,800+2*extension)) c.RectAt(-extension,520,800+2*extension,52,0x545454);
             }
+            if(legacySettings) { LegacySettings();return; }
             c.Label("Options",400,18,36,0xffffff,true,true);
             bool capture=editing>=0;
             if(Ready&&capture) {
@@ -90,6 +113,15 @@ namespace Tide {
             for(int i=0;i<count;i++) {
                 int x=i%2==0?20:415,y=122+i/2*44,key=entries[i],index=-key-1;
                 bool pressed=!capture && Select(i,Hover(x,y,365,38));
+                if(key==-99) {
+                    c.Bevel(x,y,124,32,selected==i?0x999999:0x666666,4);
+                    c.Bevel(x+2,y+2,120,28,0x262626,3);
+                    c.Label("Open",x+62,y+5,20,selected==i?Amber:0xffffff,true,true,110);
+                    c.Label("Legacy",x+137,y+6,18,selected==i?0xffffff:Silver);
+                    if(selected==i) tip="Choose early interfaces, menus, sounds, rankings and chat.";
+                    if(pressed) { legacySettings=true;selected=0;return; }
+                    continue;
+                }
                 bool help=key==-97||key==-96,display=key==-98,isKey=key>=0,on=selected==i;
                 string name=help?(key==-97?"Players":"Teleport"):display?"Fullscreen Mode":isKey?controls.KeyNames[key]:options.Names[index];
                 string val=help?(key==-97?"D-pad up":"D-pad down"):display?(Screen.fullScreen?"On":"Off"):isKey?(controls.Pad?gamepad[key]:KeyName(controls.Keys[key])):

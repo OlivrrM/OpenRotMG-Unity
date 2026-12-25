@@ -53,8 +53,9 @@ def rgba(sheet):
         out[j+3]=a
     return out
 
-pack=bytearray(b'L100')
-for key,w,h in [(40,800,600),(55,255,85),(46,48,54),(52,202,76),(38,195,68)]:
+pack=bytearray(b'L101')
+for key,w,h in [(40,800,600),(55,255,85),(46,48,54),(52,202,76),(38,195,68),
+                (36,547,300),(42,263,115),(35,245,95)]:
     if old[key][:2]!=(w,h): raise ValueError('Expected the supplied Build 100 selector')
     pack+=struct.pack('<ii',w,h)+rgba(old[key])
 for sheet,count in [(old[41],7),(new[165],6)]:
@@ -71,6 +72,15 @@ for sheet,count in [(old[41],7),(new[165],6)]:
             y=24*(7+i)+8
         for row in range(y,y+8):pack+=pixels[row*w*4:row*w*4+32]
 (resources/'SuppliedLegacy.bytes').write_bytes(pack)
+# Build 100 composes the death illustration from four separate 8x8 tiles.
+grave=bytearray()
+for key,index in [(48,19),(43,243),(43,244),(48,17)]:
+    w=old[key][0]
+    pixels=rgba(old[key])
+    for row in range(8):
+        start=((index//16*8+row)*w+index%16*8)*4
+        grave+=pixels[start:start+32]
+(resources/'SuppliedLegacyGrave.bytes').write_bytes(grave)
 pack=bytearray()
 keys={key for key,obj in objects.items() if obj.findtext('Class') in ('Character','Player','Enemy') or obj.findtext('HitSound') or obj.findtext('DeathSound')}
 weapons={key:obj.findtext('OldSound') for key,obj in objects.items() if obj.findtext('OldSound')}

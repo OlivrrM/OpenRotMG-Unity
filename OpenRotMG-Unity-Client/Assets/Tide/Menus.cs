@@ -48,7 +48,7 @@ namespace Tide {
                 case Page.Rename: case Page.ConfirmName: case Page.Buy: case Page.BuySlot: case Page.Notice: case Page.Delete:
                     ConfirmDialog();break;
                 case Page.MapPlayers: MapPlayers(); break;
-                case Page.Title: HomeScreen(); break;
+                case Page.Title: if(UsesSunset) LegacyHome();else HomeScreen();break;
                 case Page.Servers: case Page.Legends: case Page.Credits: case Page.Quit: OtherScreen(); break;
                 case Page.Online:
                     if(!controls.Pad) { DesktopAccount();break; }
@@ -71,7 +71,7 @@ namespace Tide {
                     else LoginDialog();
                     break;
                 case Page.Classes: ChooseClass(); break;
-                case Page.Roster: Characters(); break;
+                case Page.Roster: if(UsesSunset) LegacyCharacters();else Characters();break;
                 case Page.Waiting:
                     Loading();
                     if(Back) Title();
@@ -158,7 +158,7 @@ namespace Tide {
         bool uppercase,symbols;
         static readonly string Symbols="!@#$%^&*()_+-=[]{};:'\",.<>/?\\|~` 0123456789".PadRight(50);
         void Keyboard() {
-            bool pickName=page==Page.Classes,rename=page==Page.Rename||pickName,chat=page==Page.Chat||rename;
+            bool rename=page==Page.Rename,chat=page==Page.Chat||rename;
             Panel(rename?"Choose a name":chat?"Chat":field==0?"Email":"Password",chat?"A   TYPE     Y   CASE     X   DELETE     START   SEND":
                 "A   TYPE     Y   CASE     X   DELETE     START   NEXT");
             string text=chat?line:field==0?user:password;
@@ -176,7 +176,7 @@ namespace Tide {
             }
             Hint((symbols?"SYMBOLS":uppercase?"UPPERCASE":"LOWERCASE")+"     RB   SYMBOLS     B   CANCEL");
             if(!Ready) return;
-            if(controls.Cancel) { if(pickName) nameKeyboard=false; else if(chat) Go(Page.Playing); else { password=user=""; Go(Page.Online); } return; }
+            if(controls.Cancel) { if(chat) Go(Page.Playing); else { password=user=""; Go(Page.Online); } return; }
             if(Input.GetKeyDown(KeyCode.JoystickButton5)) symbols=!symbols;
             if(Input.GetKeyDown(KeyCode.JoystickButton3)) { uppercase=!uppercase;symbols=false; }
             if(Input.GetKeyDown(KeyCode.JoystickButton0)) text+=letters[selected];
@@ -184,11 +184,6 @@ namespace Tide {
             if((Input.GetKeyDown(KeyCode.JoystickButton2)||Input.GetKeyDown(KeyCode.Backspace))&&text.Length!=0)
                 text=text.Substring(0,text.Length-1);
             text=text.Substring(0,Mathf.Min(text.Length,rename?10:chat?100:field==0?245:128));
-            if(pickName) {
-                line=AllowedName(text);
-                if(Input.GetKeyDown(KeyCode.JoystickButton7)||Input.GetKeyDown(KeyCode.Return)) {heroName=line;nameKeyboard=false;}
-                return;
-            }
             if(chat) line=text; else if(field==0) user=text; else password=text;
             if(text.Length>0 && (Input.GetKeyDown(KeyCode.JoystickButton7)||Input.GetKeyDown(KeyCode.Return))) {
                 if(rename) CheckName();

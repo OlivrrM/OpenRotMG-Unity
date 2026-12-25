@@ -142,7 +142,7 @@ namespace Tide {
         void TextInput(string text) {
             bool secret=page==Page.Login&&field==1;
             input=TouchScreenKeyboard.Open(text,page==Page.Login&&!secret?TouchScreenKeyboardType.EmailAddress:TouchScreenKeyboardType.Default,
-                false,false,secret,false,page==Page.Chat?"Chat":page==Page.Rename||page==Page.Classes?"Character name":secret?"Password":"Email");
+                false,false,secret,false,page==Page.Chat?"Chat":page==Page.Rename?"Character name":secret?"Password":"Email");
         }
         void ReadMobile() {
             bool playing=page==Page.Playing&&focused;
@@ -161,7 +161,6 @@ namespace Tide {
                     if(Hover(238,228+i*80,324,41)) { field=i; TextInput(i==0?user:password); }
                 }
                 if(page==Page.Rename&&controls.Click&&Hover(232,272,336,39)) TextInput(line);
-                if(page==Page.Classes&&choosingLocal&&!browseClasses&&c.Legacy&&controls.Click&&Hover(289,510,222,46)) TextInput(heroName);
             }
             if(input!=null&&input.done&&focused) {
                 if(!input.wasCanceled) {
@@ -169,7 +168,6 @@ namespace Tide {
                     int limit=page==Page.Login?field==0?245:128:page==Page.Rename?10:100;
                     if(value.Length>limit) value=value.Substring(0,limit);
                     if(page==Page.Login) { if(field==0) user=value; else password=value; }
-                    else if(page==Page.Classes) {heroName=AllowedName(value);nameSelected=false;}
                     else { line=value; controls.Ok=page==Page.Chat; }
                 } else if(page==Page.Chat) controls.Cancel=true;
                 input=null;

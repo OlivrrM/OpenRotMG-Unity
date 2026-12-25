@@ -99,6 +99,12 @@ namespace Tide {
             tallyStart=Mathf.Max(tallyStart,Time.unscaledTime);
         }
         void DeathBackdrop() {
+            if(options.EarlyMenus) {
+                if(world!=null&&world.Me!=null) painter.WorldView(world,options,controls);
+                else painter.Title();
+                c.BoxAt(0,0,640,360,0,154);
+                return;
+            }
             float t=Time.unscaledTime-deathStart;
             if(t<.6f&&world.Me!=null) {
                 painter.WorldView(world,options,controls);
@@ -109,6 +115,7 @@ namespace Tide {
             }
         }
         void DeathScreen() {
+            if(options.EarlyMenus) { LegacyDeath();return; }
             float now=Time.unscaledTime,t=now-deathStart;
             if(t<.6f||report==null) return;
             float entry=Mathf.SmoothStep(0,1,(t-.6f)/.76f);
@@ -131,6 +138,9 @@ namespace Tide {
             bool exit=Link(0,"continue",400,36,520)||Back;
             c.FadeFrom(start,entry);
             if(!exit||entry<1||fastForward) return;
+            ExitDeath();
+        }
+        void ExitDeath() {
             if(island!=null||review) { Title();return; }
             Disconnect();SignIn(false);
         }

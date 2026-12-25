@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.4.8)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.4.9)
 
 ## Start playing
 
@@ -91,20 +91,24 @@ Press Esc or Start to open Options. The six tabs are Controls, Hot Keys, Chat, G
 Damage Flash defaults to on. Other QoL options default to off. Saved preferences carry over. Item Tiers adds T0 and higher or UT to equipment. Mana Bar shows MP at your feet. Bag Previews uses only known item slots within five tiles. Potion Counts shows backpack totals on the HP and MP bars.
 
 * **Maxed Stats** highlights capped attributes in gold and adds an X/8 count next to your name. The count stays white until all eight are maxed, when it turns gold. HP and MP count too. Equipment bonuses are subtracted before comparing each stat with your class limit.
-* **Legacy Rankings** replaces player stars with the 36 Bronze, Steel, Gold and Platinum badges from the [2011 chart](https://www.realmeye.com/wiki/class-quests). The client uses current character fame for everyone. One fame earns Bronze 1. A player with zero or unknown fame has no badge. Class quests, shop requirements and account balances keep their normal values.
-* **Classic Chat** uses yellow system messages and a colon after player names with either interface.
 
 Below 20% HP, player sprites pulse red in both graphics modes. Damage Flash controls the separate flash at the screen edges.
 
-In **Options → Graphics**, enable Enhanced Graphics for sharp water reflections, gentle ripples and short, color-matched projectile trails. Water stays along the original shoreline. Ambient occlusion adds contact shading around solid objects and along the foot of block walls. Sprite shadows soften as they turn edge-on. The original player skin palette gets a gentler response than metal and cloth.
+In **Options → Graphics**, enable Enhanced Graphics for sharp water reflections, gentle ripples and short, color-matched projectile trails. Ripples fade as they reach the shoreline and at the end of their lifetime. Ambient occlusion adds contact shading around solid objects and along the foot of block walls. Sprite shadows soften as they turn edge-on. The original player skin palette gets a gentler response than metal and cloth.
 
 Enhanced Graphics includes color grading on supported GPUs. The lightweight renderer skips this pass. **Projectile Glow** appears when Enhanced Graphics is active. It starts on and remembers your choice. Physical shots generally use 20% of the magic glow. The pale White Bullet uses 29%. Weapons determine player shot lighting, and each enemy attack has its own setting. Turning glow off keeps short motion trails.
 
-**Options → Graphics → Legacy UI** switches to bitmap lettering, compact bars, an inset inventory and yellow system messages. It works independently of Enhanced Graphics. The supplied client has Myriad Pro, so the pixel alphabet is a recreation. The early lofiChar sheet supplies east-facing 6×6 portrait crops for Rogue, Archer, Wizard, Priest, Warrior, Knight and Paladin. Other classes and custom outfits use their regular sprites. All characters keep their full movement and attack animations in the world. The Nexus shows your rank, gold and fame in both interfaces. The minimap zoom controls appear on hover or touch.
+### Graphics → Legacy
 
-With **Legacy UI** enabled, select a new character slot to open the Build 100 sunset carousel. Use the arrows, D-pad or stick to turn, then press Enter or A. The original seven portraits share the carousel with six later classes. Offline on Xbox 360 and Android, select the name box or press Y to edit a new character’s name. Online and Windows server characters keep their server names and unlock rules. The Classes link lets you browse without creating a character.
+Open **Options → Graphics → Legacy** to change these settings. Your existing choices carry over. [See the settings](Docs/LegacySettings.png).
 
-**Options → Sound → Legacy Sounds** switches supported weapons, hits, deaths, items and game events to the early effects. Newer events keep their regular sounds. The carousel uses its own original turn and entry cues whenever sound effects are on. All 17 mapped legacy events have clips. The standard effect `spell/heal_nova` is missing from the supplied sound folder and stays silent.
+* **Legacy UI** switches to pixel lettering, compact bars, an inset inventory, yellow system messages and the sunset character screens. Enhanced Graphics works with either UI. The pixel alphabet is a recreation. Early portraits are used where available. Other classes and custom outfits use their regular sprites. World movement and attack animations stay the same.
+* **Legacy Menus** appears only when Legacy UI is on and starts off. It adds the [Play and Servers title](Docs/LegacyTitle.png) and the [gravestone over the game world](Docs/EarlyDeath.png). Press Esc or Start for Options on the title. Use Tab, controller Y or More in the lower right for the full menu. Exit on the gravestone returns you to the character flow.
+* **Legacy Rankings** replaces player stars with the 36 Bronze, Steel, Gold and Platinum badges from the [2011 chart](https://www.realmeye.com/wiki/class-quests). Ranks use current character fame for everyone. Your rank stays in the upper left outside the Nexus too. A hollow chevron marks [Unranked](Docs/Unranked.png) when fame is zero or unavailable. Bronze 1 starts at one fame. Class quests, shop requirements and account balances are unchanged.
+* **Classic Chat** uses yellow system messages and a colon after player names with either interface.
+* **Legacy Sounds** switches supported weapons, hits, deaths, items and game events to the early effects. Newer events keep their regular sounds. The carousel uses its own original turn and entry cues whenever sound effects are on. All 17 mapped legacy events have clips. The standard effect `spell/heal_nova` is missing from the supplied sound folder and stays silent.
+
+On the [saved character screen](Docs/EarlyRoster.png), switch slots with the arrows or D-pad. Enter or A plays the selected hero. Delete opens a confirmation. Tab, controller Y or Manage in the lower left opens the full list for account and slot actions. Select an empty slot for the [class carousel](Docs/Carousel.gif). Use the arrows, D-pad or stick to rotate through all 13 classes, each in its own place. The name is read-only. The Classes link in the full menu lets you browse without creating a hero.
 
 During Confused, a purple notice above your character stays visible while movement directions are scrambled.
 
@@ -175,7 +179,7 @@ For the Xbox step, save the [BearSSL 0.6 archive](https://www.bearssl.org/bearss
 
 The Android signing helper creates a local preview certificate and a protected password under Logs. Keep both private and preserve them for updates. Use your own signing setup for distribution. Run `.\Tools\Review.ps1 -Compact` to exercise the lightweight shader, touch layout and offline braziers in the Windows player.
 
-Prepare creates the input axes and configures the launch scene in a fresh extraction. The scene is `OpenRotMG-Unity-Client/Assets/Tide/Harbour.unity`. Windows review writes screenshots under `Logs` and exits. After a standard Windows review with the original assets, run `node Tools/Carousel.js` to package the captured selector frames as the animated README preview. `-Display` exercises fullscreen and window restoration. `-Solo` creates an isolated test folder under Logs, starts and stops the server twice, checks character persistence, walks through the Nexus, enters a Realm, fires, returns home and enters the tutorial. The optional live review is for a separately provisioned private test guest. The teleport test uses an in-memory session with no outbound connection. Local tests use recorded packet fixtures and loopback TCP. The packaged Xbox player never deploys itself.
+Prepare creates the input axes and configures the launch scene in a fresh extraction. The scene is `OpenRotMG-Unity-Client/Assets/Tide/Harbour.unity`. Windows review writes screenshots under `Logs` and exits. After a Windows review with the original assets, run `npm install --prefix Logs/PreviewTools --ignore-scripts gifenc@1.0.3 pngjs@7.0.0` and `node Tools/Previews.js` to encode the four README GIFs from the review frames. Use `node Tools/Carousel.js` for the lossless animated PNG. `-Display` exercises fullscreen and window restoration. `-Solo` creates an isolated test folder under Logs, starts and stops the server twice, checks character persistence, walks through the Nexus, enters a Realm, fires, returns home and enters the tutorial. The optional live review is for a separately provisioned private test guest. The teleport test uses an in-memory session with no outbound connection. Local tests use recorded packet fixtures and loopback TCP. The packaged Xbox player never deploys itself.
 
 The Targets command checks which platforms are licensed and installed. The Windows64 command writes to `Builds/Windows64`. Add `-Win64` to Review.ps1 to test it. The Windows archives each include the local server.
 

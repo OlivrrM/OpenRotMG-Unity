@@ -270,7 +270,10 @@ Shader "Tide/Coast" {
      c.rgb=lerp(molten,sand*half3(.82,.61,.54),bank.a*1.11);
      c.rgb+=half3(.068,.045,.014)*heat;
     } else if(terrain.r>.5) {
-     half3 wake=wakeAt(w);
+     // Let wakes and foam dissipate across the last few wet pixels.
+     // Keep the underlying liquid mask discrete for mirror clipping.
+     half wet=smoothstep(.43,.86,bed.r);
+     half3 wake=wakeAt(w)*wet;
      half4 waves=ripplesAt(w,wake);
      half depth=bed.b;
      half2 n=waves.xy-.5;
@@ -284,15 +287,18 @@ Shader "Tide/Coast" {
      water=lerp(c.rgb,water,.48)*(.88+.18*waves.z);
      water+=sky*sky*half3(.075,.11,.14)+sun*half3(.23,.216,.16)+caustic*(1-depth)*.105;
      half runup=sin(8*bank.a-1.34*_Time.y+waves.g*1.45+.65*sin(dot(w,float2(1.15,.86))+.52*_Time.y));
-     half foam=smoothstep(.59,.99,runup)*smoothstep(.025,.34,bank.a);
+     half foam=smoothstep(.39,.99,runup)*smoothstep(.025,.29,bank.a)*wet;
      water+=half3(.44,.37,.225)*ray*ray*(.13+.87*sun);
      half crest=smoothstep(.016,.18,length(wake.xy)+abs(wake.z)*.44);
      water+=half3(.13,.21,.24)*crest+clamp(wake.z*1.7,-.14,.12);
-     c.rgb=lerp(water,sand,bank.a*1.15)+foam*half3(.16,.20,.19);
+     half3 edge=lerp(sand,half3(.21,.57,.69),bed.r*.76);
+     c.rgb=lerp(water,edge,smoothstep(.02,.52,bank.a))+foam*half3(.16,.20,.19);
     } else {
      // Restrict the tint to the original bilinear shoreline. No water on dry tiles.
      half wash=sin(12*(1-bed.r)-1.34*_Time.y+1.2);
-     c.rgb=lerp(c.rgb,half3(.21,.57,.69),bed.r*(.76+.19*wash));
+     half fade=smoothstep(0,.5,bed.r);
+     half3 beach=lerp(c.rgb,sand,fade*fade);
+     c.rgb=lerp(beach,half3(.21,.57,.69),.38*fade*(1+.25*wash*(1-fade)));
      c.rgb+=half3(.18,.059,.008)*bed.g;
      c.rgb=lerp(c.rgb*half3(1,1-.44*bed.g,1-.63*bed.g),half3(.82,.22,.052),bed.g*.75);
     }

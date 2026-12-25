@@ -217,7 +217,7 @@ namespace Tide {
 
     public sealed class Options {
         public readonly string[] Names={"Enhanced Graphics","Wide View","","Health Bars","Large Reticle","Stick Fires","Swap Sticks","Play Sound Effects","Allow Camera Rotation","Show Chat","Play Weapon Sounds","Play Music","","Draw Shadows","Text Bubbles","Show Quest Portraits",
-            "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts","","","","Legacy UI","Projectile Glow","Maxed Stats","Classic Chat","Legacy Rankings","Legacy Sounds"};
+            "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts","","","","Legacy UI","Projectile Glow","Maxed Stats","Classic Chat","Legacy Rankings","Legacy Sounds","Legacy Menus"};
         public readonly string[] Help={
             "Lighting, reflections, shadows and color grading",
             "See more of the surrounding terrain",
@@ -239,10 +239,12 @@ namespace Tide {
             "Show maxed stats in gold and count them out of eight. Gear bonuses don't count.",
             "Show yellow system messages and old-style chat names without changing the HUD.",
             "Use 2011 badges based on each character's current fame. Shop rules stay the same.",
-            "Play the original effects where available. Keep newer sounds and music unchanged."
+            "Play the original effects where available. Keep newer sounds and music unchanged.",
+            "Use the early Play and Servers title screen and gravestone death screen."
         };
         // Keep the retired graphics bits reserved for existing profiles.
-        public const int Legacy=25,ProjectileGlow=26,Maxed=27,ClassicChat=28,FameRanks=29,LegacySounds=30,Count=31;
+        public const int Legacy=25,ProjectileGlow=26,Maxed=27,ClassicChat=28,FameRanks=29,LegacySounds=30,LegacyMenus=31,Count=32;
+        public bool EarlyMenus { get { return Values[Legacy]&&Values[LegacyMenus]; } }
         // Default-on options store the opt-out bit, including on pre-existing profiles.
         public bool Enabled(int i) { return Values[i]^(i>=7&&i<=15||i==19||i==ProjectileGlow); }
         public readonly bool[] Values=new bool[Count];

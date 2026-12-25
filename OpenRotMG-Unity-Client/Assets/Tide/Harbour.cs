@@ -105,7 +105,10 @@ namespace Tide {
             if(destination==Page.Pause&&!controls.Pad) { back=Page.Playing; destination=Page.Options; }
             editing=-1; tapOwner=null;
             drag=-1; dragOwner=null; holder=null; page=destination; selected=destination==Page.Classes?2:0; blocked=true; slot=-1; changed=Time.frameCount;
-            nameKeyboard=false;
+            legacySettings=false;
+            if(page==Page.Title) moreTitle=false;
+            if(page==Page.Roster) { manageRoster=false;poseStart=-1; }
+            if(page==Page.Roster) legacySlot=Mathf.Max(0,lastHero);
             if(page==Page.Classes&&options.Values[Options.Legacy]) BeginSelector();
             if(destination==Page.Bag&&world!=null&&world.Me!=null) OpenInventory();
             if(destination!=Page.Playing) Cursor.visible=true;
@@ -381,7 +384,7 @@ namespace Tide {
             painter.OfflineWorld=localGame||island!=null&&!island.Survival&&!island.Portable;
             if(page==Page.Finish) DeathBackdrop();
             else if(page!=Page.Waiting && world!=null && world.Me!=null) painter.WorldView(world,options,controls);
-            else painter.Title(page==Page.Title,page==Page.Classes&&c.Legacy);
+            else painter.Title(page==Page.Title,UsesSunset);
             if(page!=Page.Playing) Menu();
             if(drag>=0 && world!=null && world.Me!=null)
                 c.Icon(dragItem,controls.Pointer.x-12,controls.Pointer.y-12,24);
@@ -591,7 +594,7 @@ namespace Tide {
             island.Me.Place(44.5f,44.5f);island.Labels.Clear();
             yield return null; yield return new WaitForEndOfFrame(); Capture("Survival");
             Title(); Solo(); island.Labels.Clear(); island.Notice=0;
-            Go(Page.Options); optionsTab=5;selected=11;
+            Go(Page.Options); optionsTab=5;selected=rows[5].Length-1;
             yield return null; yield return new WaitForEndOfFrame(); Capture("Quality");
             Go(Page.Playing); reviewPad=false;options.Values[1]=false;island.Notice=0;
             island.Width=island.Height=89; island.Map="Vault"; island.Tiles.Clear();
@@ -699,6 +702,25 @@ namespace Tide {
             if(world.Map!="Realm") throw new InvalidOperationException("Portable Realm entrance");
             controls.Rotation=.65f;
             yield return null;yield return new WaitForEndOfFrame();Capture("LocalRealm");
+            // Frame the densest nearby group of monsters from this seeded Realm.
+            // Only the local review player ever moves to a fixture location.
+            Actor group=null;int most=0;
+            foreach(Actor enemy in world.Actors.Values) if(enemy.Kind.Enemy) {
+                int density=0;
+                foreach(Actor other in world.Actors.Values)
+                    if(other.Kind.Enemy&&enemy.Distance2(other.X,other.Y)<30) density++;
+                if(density>most) { most=density;group=enemy; }
+            }
+            if(group!=null) {
+                world.Me.Place(group.X+2.1f,group.Y+2.8f);
+                options.Values[0]=true;
+                island.Shoot(-2.21f);
+                island.Use(1,group.X,group.Y);
+                for(int tick=0;tick<6;tick++) world.Step(.016f,0,0);
+                world.Notice=0;
+                yield return null;yield return new WaitForEndOfFrame();Capture("LocalBattle");
+                options.Values[0]=false;
+            }
             Actor loot=new Actor(390000,0x500,types.Get(0x500));
             loot.Place(world.Me.X+.46f,world.Me.Y+.54f);
             loot.Stat[10]=0xa23;loot.Stat[12]=0xa98;loot.Stat[13]=0xa24;world.Actors.Add(loot.Id,loot);
@@ -709,6 +731,7 @@ namespace Tide {
             TakeSelection(loot,2,loot);
             Inventory();
             if(selected!=16||world.Me.Stat[13]!=0xa23) throw new InvalidOperationException("Controller take");
+            yield return null;yield return new WaitForEndOfFrame();Capture("LootTaken");
             world.Actors.Remove(loot.Id); Inventory();
             if(selected!=5) throw new InvalidOperationException("Return to received item");
             Debug.Log("TIDE controller bag selection, take, portable tutorial and Realm OK");
@@ -770,6 +793,22 @@ namespace Tide {
                 throw new InvalidOperationException("Projectile light by weapon and enemy attack");
             options.Values[Options.ProjectileGlow]=true;
             yield return null;yield return new WaitForEndOfFrame();Capture("NoGlow");
+            options.Values[Options.ProjectileGlow]=false;
+            if(Array.IndexOf(Environment.GetCommandLineArgs(),"-tide-display")>=0) {
+                // Real gameplay renderer with a repeatable moving showcase for the README.
+                Time.timeScale=1;Time.captureFramerate=18;
+                for(int frameIndex=0;frameIndex<36;frameIndex++) {
+                    float phase=frameIndex*Mathf.PI/18;
+                    controls.Rotation=.24f+Mathf.Sin(phase)*.18f;
+                    for(int k=0;k<island.Bolts.Count;k++) {
+                        Bolt b=island.Bolts[k];
+                        b.Age=0;
+                        b.Advance((.58f+((frameIndex+3*(k%2))%18)*.32f)/Mathf.Max(1,b.Pattern.Speed));
+                    }
+                    yield return null;yield return new WaitForEndOfFrame();Capture("Coast"+frameIndex);
+                }
+                Time.captureFramerate=0;Time.timeScale=0;
+            }
             options.Values[1]=false;
             options.Values[Options.ProjectileGlow]=false;
             if(post.Available&&!post.enabled) throw new InvalidOperationException("Missing color grading");
@@ -790,6 +829,12 @@ namespace Tide {
             if(!oldOptions.Enabled(Options.ProjectileGlow)||GraphicsCount()!=rows[3].Length-1)
                 throw new InvalidOperationException("Glow preference migration or visibility");
             oldOptions.Toggle(Options.ProjectileGlow);
+            oldOptions.Toggle(Options.LegacyMenus);
+            if(oldOptions.EarlyMenus) throw new InvalidOperationException("Menu dependency");
+            oldOptions.Toggle(Options.Legacy);oldOptions.Toggle(Options.LegacySounds);
+            Options savedEarly=new Options(migration);
+            if(!savedEarly.EarlyMenus||!savedEarly.Enabled(Options.LegacySounds))
+                throw new InvalidOperationException("Saved legacy options");
             oldOptions.Toggle(0);
             if(new Options(migration).Enabled(Options.ProjectileGlow))
                 throw new InvalidOperationException("Glow disabled preference");
@@ -862,13 +907,40 @@ namespace Tide {
             options.Values[Options.FameRanks]=options.Values[Options.ClassicChat]=false;
             options.Values[Options.Maxed]=false;options.Values[Options.Legacy]=true;
             Debug.Log("TIDE legacy walking and shooting match normal world frames");
-            Go(Page.Options);optionsTab=3;selected=GraphicsCount()-1;
+            hero.Stat[57]=0;island.Map="Vault";options.Values[Options.FameRanks]=true;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Unranked");
+            options.Values[Options.FameRanks]=false;
+            options.Values[Options.LegacyMenus]=true;
+            hero.Type=0x307;hero.Kind=types.Get(0x307);hero.Name="Rob";hero.Stat[7]=1;hero.Stat[8]=0xa04;
+            hero.Stat[9]=hero.Stat[10]=hero.Stat[11]=-1;
+            for(int pos=12;pos<20;pos++) hero.Stat[pos]=-1;
+            controls.Rotation=.33f;island.ChatLog.Clear();island.Messages.Clear();
+            BeginDeath();report.Killer="Black Bat";
+            yield return null;yield return new WaitForEndOfFrame();Capture("EarlyDeath");
+            Title();Go(Page.Options);optionsTab=3;selected=Array.IndexOf(rows[3],-99);
             yield return null;yield return new WaitForEndOfFrame();Capture("LegacyOptions");
+            legacySettings=true;selected=4;
+            yield return null;yield return new WaitForEndOfFrame();Capture("LegacySettings");
             Title();
             yield return null;yield return new WaitForEndOfFrame();Capture("LegacyTitle");
             account=new Account {Name="Hi",Capacity=1};
+            account.Characters.Add(new Character {Type=0x30e,Level=1,Id=7});
+            Go(Page.Roster);
+            yield return null;yield return new WaitForEndOfFrame();Capture("EarlyRoster");
+            poseStart=Time.unscaledTime-.36f;poseLeft=true;
+            yield return null;yield return new WaitForEndOfFrame();Capture("RosterAttack");
+            poseStart=-1;
+            account.Characters[0].Type=0x300;
+            options.Values[Options.FameRanks]=true;
+            yield return null;yield return new WaitForEndOfFrame();Capture("EarlyRogue");
+            Frame cloak=c.Catalog.Find(0x300).Tiles[0].Pose(0,0);
+            Frame portrait=c.Catalog.VintageHero(0x300,0,false,new Frame());
+            if(portrait.X!=cloak.X||portrait.Y!=cloak.Y) throw new InvalidOperationException("Rogue class portrait");
+            manageRoster=true;
+            yield return null;yield return new WaitForEndOfFrame();Capture("RosterRogue");
+            options.Values[Options.LegacyMenus]=options.Values[Options.FameRanks]=false;
             foreach(int id in new int[]{0x300,0x307,0x30e,0x310,0x31e}) account.BestLevel[id]=20;
-            choosingLocal=true;browseClasses=false;Go(Page.Classes);heroName="Hi";
+            choosingLocal=false;browseClasses=false;Go(Page.Classes);heroName="Hi";
             yield return null;yield return new WaitForEndOfFrame();Capture("LegacyClasses");
             if(!c.LoadSelector()||selected!=2) throw new InvalidOperationException("Legacy class selection");
             int frame=0;
