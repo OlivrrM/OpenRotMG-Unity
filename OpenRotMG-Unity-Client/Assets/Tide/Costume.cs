@@ -32,7 +32,12 @@ namespace Tide {
                 } else {
                     Frame swatch;
                     if(period<2||!Catalog.Cloth.TryGetValue(code,out swatch)) continue;
-                    swatch.X+=(5*i)%period;swatch.Y+=9-(5*j)%period;
+#if !UNITY_XBOX360
+                    if((code&0xffff00)==0xf10000) {
+                        swatch.X+=i%period;swatch.Y+=period-1-j%period;swatch.W=swatch.H=1;
+                    } else
+#endif
+                    { swatch.X+=(5*i)%period;swatch.Y+=9-(5*j)%period; }
                     int gray=Mathf.Max(0,shade-dark);
                     Draw(swatch,px,py,step,step,0,flip,gray*0x010101,alpha);
                 }

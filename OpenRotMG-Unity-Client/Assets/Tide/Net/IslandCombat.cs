@@ -3,6 +3,9 @@ using System;
 namespace Tide.Net {
     public sealed partial class Island {
         public override bool Shoot(float angle) {
+#if !UNITY_XBOX360
+            if(Story!=null&&hero.Condition(7))return false;
+#endif
             int item=hero.Stat[8];
             if(fireDelay>0||Ended||item<0) return false;
             Kind k=types.Get(item);
@@ -17,6 +20,9 @@ namespace Tide.Net {
         public override void Use(int index,float x,float y) {
             if(Ended||index<0||index>=12) return;
             int item=hero.Stat[8+index];
+#if !UNITY_XBOX360
+            if(Story!=null&&(index==1&&hero.Condition(2)||CustomUse(index,item,x,y)))return;
+#endif
             if(index==1 && item>=0) {
                 Kind k=types.Get(item);
                 if(cooldown>0) return;
@@ -48,6 +54,9 @@ namespace Tide.Net {
             } else Label(hero,"+"+gain+" XP",0x8bf451);
             Actors.Remove(a.Id);
             int x=(int)a.X,y=(int)a.Y;
+#if !UNITY_XBOX360
+            if(Story!=null){StoryKill(a,x,y);return;}
+#endif
             if(Portable) {LocalKill(a,x,y);return;}
             if(Survival) {
                 if(random.Next(7)==0&&Actors.Count<670) {
@@ -119,6 +128,9 @@ namespace Tide.Net {
             if(b.Local && (Portable||types.Get(b.Source).Slot==17))
                 baseDamage=(int)(baseDamage*(.5f+hero.Stat[20]/50f));
             int damage=Math.Max((baseDamage+6)/7,baseDamage-a.Stat[21]);
+#if !UNITY_XBOX360
+            if(Story!=null&&a==hero)ApplyCustomHit(b);
+#endif
             a.Life=Math.Max(0,a.Life-damage); a.Flash=.11f; EnemyHit(a,b,a.Life==0);
             Label(a,"-"+damage,0xff5555);
             if(a==hero) { Hurt=.27f; if(hero.Life<=0) Ended=Dirty=true; }
@@ -132,11 +144,18 @@ namespace Tide.Net {
             hero.Mana=Math.Min(hero.Stat[3],hero.Mana+(int)mana); mana-=(int)mana;
             int tile=Ground((int)hero.X,(int)hero.Y);
             float dist=dt*(4+5.6f*hero.Stat[22]/75)*(tile>=0?types.Speed[tile]:1);
+#if !UNITY_XBOX360
+            if(Story!=null)dist*=hero.Condition(14)?0:hero.Condition(4)?.45f:1;
+#endif
             Move(hero,dx*dist,dy*dist);
             if(Survival) { Explore(); if(Ended) return; }
             if(Portable) {
                 if(berserk>0&&(berserk-=dt)<=0) hero.Stat[29]&=~(1<<19);
+#if !UNITY_XBOX360
+                if(Story!=null)StoryStep(dt,tile);else
+#endif
                 ServerTick(dt,tile);
+                if(Ended)return;
             } else foreach(Actor a in Actors.Values) if(a.Kind.Enemy) Enemy(a,dt);
             for(int i=Bolts.Count-1;i>=0&&!Ended;i--) {
                 Bolt b=Bolts[i]; float ox=b.X,oy=b.Y; b.Advance(dt);

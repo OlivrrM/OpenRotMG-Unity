@@ -82,6 +82,9 @@ namespace Tide {
         }
     }
     public sealed class Definition {
+#if !UNITY_XBOX360
+        public Definition Clone(){return (Definition)MemberwiseClone();}
+#endif
         public float ProjectileEmission;
         public string Name,Action,Sound,WeaponSound,HitSound,DeathSound;
         public int SoundIndex,BloodColor;
@@ -131,7 +134,7 @@ namespace Tide {
         }
     }
 
-    public sealed class RealmArt {
+    public sealed partial class RealmArt {
         readonly Dictionary<int,Definition> definitions=new Dictionary<int,Definition>();
         readonly Dictionary<int,int> shots=new Dictionary<int,int>();
         public readonly Vector2[] Masks=new Vector2[5];
@@ -161,6 +164,10 @@ namespace Tide {
             return d==null?"#"+id:d.Name;
         }
         public Definition Projectile(int source,int index) {
+            #if !UNITY_XBOX360
+            Definition special;
+            if(workShots.TryGetValue(source,out special))return special;
+#endif
             int n; return shots.TryGetValue(source*256+index,out n)&&n>=0?Find(n):null;
         }
         const float Physical=.20f;

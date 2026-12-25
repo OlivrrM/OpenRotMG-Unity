@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.5.2)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.0)
 
 ## Start playing
 
@@ -81,6 +81,26 @@ When the server supplies your account lists, select another player to lock or ig
 The controller keyboard uses A to type, Y to change case, RB for symbols, X to delete and Start to submit. The trade window highlights offered items. Review the exchange with Y or Tab before accepting. Changes to either offer reset the confirmation.
 
 The controller aim line is faint by default. Turn on Aim Guide for stronger contrast. When lining up a cast the guide turns gold. A quick LT tap casts at the last target.
+
+## Workshop
+
+On the title screen choose **Workshop** or press **F2**. Use a mouse and keyboard. The editor is in Windows, WebGL and Android builds. For comfortable editing, use a desktop. Xbox 360 omits the editor and custom adventure player.
+
+Start with **Ember Coast**. Press **F5** to play the current room with a Sunspike staff. Take the northern portal and defeat the captain. F5 returns to the editor. Playtests have their own hero, loot, map state and rules. They cannot modify an online realm or your singleplayer save. To try another starting class or play from the first room, go to **World**.
+
+### Build and test
+
+- **Map** — Choose terrain, scenery, an enemy or a portal, then paint. Right-click samples the top visible layer. Scroll to zoom around the pointer and drag the middle button to pan. B paints, I inspects and E erases. Shift + erase affects just the brush layer. Copy a rectangle and paste it into this room or another room. Use the layer buttons below the map to look underneath an object. Home centers the view on the starting square.
+- **World** — Generate a plain, island, keep or woodland from a seed. Each adventure can hold 16 rooms of 8 to 256 cells per side and 3,000 marks per room. Use Spawn to set the entrance. Paint a portal in each direction, then use Inspect to choose its destination. Visitors appear at the destination's spawn. The hero's first four slots are equipment. The other eight are backpack slots.
+- **Pixels** — Choose Sprite, Tile or Cloth and a size before clicking **+ New art**. Paint, mirror, sample, flood fill or enter six hex digits. Copy a frame to animate it. Drawings through 16 px can hold four frames. 32 px drawings use a single frame. Load or save one frame as a square PNG up to 128 KiB. Alpha below 50% becomes transparent. Tiles use 8 × 8 pixels and inherit physics from the terrain you select. Use Wear cloth for the main color or pick a trim under World. The project can hold 34 drawings.
+- **Designs** — Create up to 128 items or enemies using game templates. Set a sprite and shot art from Pixels. An item's template determines its equipment slot. Choose a compatible hero, or put the item in a loot bag. Set an ability or consumable effect, stat bonus, tier and projectile path. For an enemy, edit movement, health, volleys, status effects and second phase. Set the HP threshold to zero to skip that phase. Timing marked / 10 uses tenths of a second. Use **Sync all placed copies** to replace behavior and sprite overrides on existing enemies. Loot, signals and size are preserved.
+- **Rules** — Click **+ Rule**, choose a trigger and action, and place the marker. Rules run once per visit unless you choose Every N sec. Try **All defeated → Finish**. To unlock a portal after a boss fight, set the enemy's Kill signal and the portal's Unlock signal to the same positive number. Signals persist across rooms. A separate **On signal** rule can open a wall at target X and Y. Use more rules to spawn reinforcements, award items, fire projectiles, change terrain or enemy behavior, or update the checkpoint for the next visit. Rules are built-in actions. Projects cannot run arbitrary code.
+
+### Share and reopen
+
+Use **Files → Export everything** or Ctrl + S to save a single **.realm** bundle up to 8 MiB. Export before closing the application or browser. On Windows, choose **Open folder** to find your file. Your friend can put it in their own Workshop folder, click **Open .realm**, select the file and press F5. In a browser, choose the file directly. Everyone needs a compatible client. You can undo edits with Ctrl + Z and redo with Ctrl + Y.
+
+**Export current room** writes a compressed **.wmap** for server map tools. It contains terrain, a spawn region and one object per cell. An encounter takes precedence over scenery at the same position. Custom tiles and actors fall back to their base game IDs. Rules, inventory, drops, art and inter-room links require the .realm file. The editor reads .realm projects and PNG art. It only exports .wmap.
 
 ## Portal names
 

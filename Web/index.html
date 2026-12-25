@@ -51,7 +51,7 @@ footer{padding-top:14px;gap:8px;font-size:12px;color:#a5a8b0}
 </div>
 <footer>
 <span class="mode" title="Progress is stored in this browser. Use Downloads for multiplayer.">Singleplayer</span>
-<div class="keys"><span><kbd>WASD</kbd> Move</span><span><kbd>Click</kbd> Fire</span><span><kbd>Space</kbd> Ability</span><span><kbd>Esc</kbd> Options</span></div>
+<div class="keys"><span><kbd>WASD</kbd> Move</span><span><kbd>Click</kbd> Fire</span><span><kbd>Space</kbd> Ability</span><span><kbd>F2</kbd> Workshop</span></div>
 <button id="expand"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/></svg>Fullscreen</button>
 </footer>
 </main>
@@ -77,6 +77,40 @@ function resize(){
 }
 document.addEventListener("fullscreenchange",resize);
 window.addEventListener("resize",function(){if(document.fullscreenElement)resize()});
+var workshopName,workshopFile,workshopChunks;
+function workshopTarget(name){workshopName=name}
+function workshopStart(name){workshopChunks=[];workshopFile=name}
+function workshopPart(chunk){
+  var bytes=atob(chunk),array=new Uint8Array(bytes.length);
+  for(var i=0;i<bytes.length;i++)array[i]=bytes.charCodeAt(i);
+  workshopChunks.push(array);
+}
+function workshopEnd(){
+  var link=document.createElement('a');
+  link.download=workshopFile;
+  link.href=URL.createObjectURL(new Blob(workshopChunks,{type:'application/octet-stream'}));
+  document.body.appendChild(link);link.click();link.remove();workshopChunks=[];
+  setTimeout(function(){URL.revokeObjectURL(link.href)},60000);
+}
+function workshopOpen(png){
+  var input=document.createElement('input');
+  input.type='file';input.accept=png?'.png':'.realm';
+  input.onchange=function(){
+    var f=input.files[0];
+    if(!f)return;
+    if(f.size>(png?131072:8388608)){alert('File too large for the Workshop.');return}
+    var reader=new FileReader();
+    reader.onload=function(){
+      var data=reader.result.split(',')[1];
+      var send=function(s){SendMessage(workshopName,'WorkshopRead',s)};
+      send(png?'png':'realm');
+      for(var i=0;i<data.length;i+=16384)send(data.slice(i,i+16384));
+      send('end');screenCanvas.focus();
+    };
+    reader.readAsDataURL(f);
+  };
+  input.click();
+}
 function UnityProgress(){
   this.SetMessage=function(){};
   this.SetProgress=function(value){if(isFinite(value))document.getElementById("meter").value=value};

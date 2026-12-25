@@ -52,7 +52,11 @@ namespace Tide {
 #endif
             mat=new Material(Compact?Resources.Load<Shader>("TideCompact"):coast); mat.mainTexture=atlas;
             if(!Compact) BakeSurfaces();
+#if UNITY_XBOX360
             atlas.Apply(false,true);
+#else
+            atlas.Apply(false,false);
+#endif
             groundPass=new Material(mat);groundPass.EnableKeyword("TIDE_FLOOR");groundPass.renderQueue=2998;
             castPass=new Material(mat);castPass.EnableKeyword("TIDE_CAST");castPass.renderQueue=2999;
             if(!Compact) {

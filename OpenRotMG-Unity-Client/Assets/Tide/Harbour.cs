@@ -18,6 +18,9 @@ namespace Tide {
         int chosenClass=0x30e,drag=-1;
         float nextSave;
         void Store(bool force) {
+#if !UNITY_XBOX360
+            if(island!=null&&island.Story!=null)return;
+#endif
             if(island==null||island.Survival||island.Tutorial||review||!island.Dirty||profile.UserChanged) return;
             if(!force && Time.unscaledTime<nextSave) return;
             nextSave=Time.unscaledTime+3;
@@ -327,6 +330,9 @@ namespace Tide {
             if(profile.UserChanged) {
                 Title(); profile.UserChanged=false; options.Reload(); best=0;
             }
+#if !UNITY_XBOX360
+            if(WorkshopUpdate())return;
+#endif
             if(page==Page.Playing&&focused&&!review) options.ZoomCamera((controls.Press(34)?1:0)-(controls.Press(35)?1:0));
             controls.Read(cam,options.Scale,options.Values[5],options.Values[6],page==Page.Playing&&focused&&!review,options.Values[1],options.Values[8],
                 world!=null&&world.Me!=null&&world.Me.Condition(11));
@@ -397,6 +403,9 @@ namespace Tide {
                 if(island!=null) {
                     if(island.TutorialDone) { Title();return; }
                     Store(island.Ended);
+#if !UNITY_XBOX360
+                    if(island.Ended&&testing){EndTest(island.Result.Length>0?island.Result:"Playtest ended");return;}
+#endif
                     if(island.Ended) BeginDeath();
                 }
             }
@@ -725,6 +734,25 @@ namespace Tide {
             }
             yield return StartCoroutine(ReviewLighting());
             Title();
+            OpenStudio();
+            foreach(int section in new int[]{0,1,2,3,4}) {
+                studio.ReviewPage(section);
+                yield return null;yield return new WaitForEndOfFrame();Capture("Studio"+section);
+            }
+            studio.RunRoom=0;
+            yield return null;yield return null;
+            if(!testing||!island.Story.Designs[0].Monster||world.Me.Stat[8]!=Adventure.First+1)
+                throw new InvalidOperationException("Playtest failed");
+            System.IO.File.WriteAllBytes(Application.dataPath+"/../../../Logs/Workshop.wmap",studio.Doc.MapBytes(0,c.Catalog.Label));
+            System.IO.File.WriteAllBytes(Application.dataPath+"/../../../Logs/Workshop.realm",studio.Doc.Encode());
+            world.Shoot(.6f);
+            for(int frame=0;frame<5;frame++){
+                yield return new WaitForSeconds(.09f);yield return new WaitForEndOfFrame();Capture("StudioPlay"+frame);
+            }
+            EndTest("Review complete");
+            if(types.Get(Adventure.First).Enemy||c.Catalog.Find(Adventure.First)!=null)
+                throw new InvalidOperationException("Workshop leaked into normal game");
+            Debug.Log("TIDE Workshop edits, exports, play and teardown OK");
             Debug.Log("TIDE review complete"); Application.Quit();
         }
         IEnumerator ReviewPortable() {

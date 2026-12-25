@@ -44,6 +44,13 @@ namespace Tide {
                 int tile=Terrain(w,x,y);
                 if(w.Ground(x,y)==253) { Composite(w,x,y,tile); continue; }
                 if(tile<0) continue;
+#if !UNITY_XBOX360
+                Island test=w as Island;
+                if(test!=null&&test.Story!=null) {
+                    int look=test.FloorLook(x,y);
+                    if(look>=0){Floor(x,y,Canvas2D.ArtFrame(test.Story,look,Time.time),types.Water[tile]?2:1,0);continue;}
+                }
+#endif
                 Definition art=c.Catalog.Find(-1-tile);
                 if(art==null || art.Tiles.Length==0) {
                     c.Sprite(types.Water[tile]?C.Water:types.Speed[tile]==0?C.Pave:C.Grass,p.x-size/2,p.y-size/2,size,1);
@@ -303,10 +310,18 @@ namespace Tide {
             }
             if(d.Ground) return;
             Frame tile=d.Select(a.Id,a.Stat[61],Time.time);
+            bool drawn=false;
+#if !UNITY_XBOX360
+            Island testWorld=w as Island;
+            if(testWorld!=null&&testWorld.Story!=null&&a.Look>=0) {
+                tile=Canvas2D.ArtFrame(testWorld.Story,a.Look,Time.time);drawn=true;
+            }
+#endif
             Canvas2D.ModelVertex[] mesh;
-            if(c.Models.TryGetValue(a.Type,out mesh)) { Model(a.X,a.Y,tile,mesh,a.Stat[2]*.01f); return; }
+            if(!drawn&&c.Models.TryGetValue(a.Type,out mesh)) { Model(a.X,a.Y,tile,mesh,a.Stat[2]*.01f); return; }
             if(tile.W<=0 || a.Stat[2]==0) return;
             float scale=Mathf.Clamp(a.Stat[2]*.01f,.3f,4)*size*.1f;
+            if(drawn)scale*=8f/tile.W;
             if(d.Dye&&tile.W==40) scale*=.2f;
             float fx=a.FaceX*cos-a.FaceY*sin,fy=a.FaceX*sin+a.FaceY*cos;
             a.Orient(fx,fy);
@@ -321,8 +336,8 @@ namespace Tide {
                 // Atlas Y starts at the bottom of the sprite.
                 f.Y+=2; f.H-=2; sh=f.H*scale;
             }
-            if(d.Connected!=0) { ConnectedWall(a,d,f); return; }
-            if(d.Cap.W!=0) { Wall(a.X,a.Y,f,d.Cap,Mathf.Max(.4f,a.Stat[2]*.01f),projecting?Connections(a):0,enhanced&&!projecting&&!opt.Values[13]); return; }
+            if(!drawn&&d.Connected!=0) { ConnectedWall(a,d,f); return; }
+            if(!drawn&&d.Cap.W!=0) { Wall(a.X,a.Y,f,d.Cap,Mathf.Max(.4f,a.Stat[2]*.01f),projecting?Connections(a):0,enhanced&&!projecting&&!opt.Values[13]); return; }
             int alpha=a.Condition(13)?94:255;
             int first=c.QuadCount;
             c.Outline(f,sx,foot-sh,sw,sh,flip,a.Flash>0?0xff5959:0xffffff,alpha,4,a.Kind.Player&&a.Stat[59]!=-1);

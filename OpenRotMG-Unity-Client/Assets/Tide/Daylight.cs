@@ -20,6 +20,9 @@ namespace Tide {
             Color32[] src=atlas.GetPixels32(),dst=new Color32[width*height];
             for(int j=0;j<dst.Length;j++) {
                 Color32 p=src[j];
+#if !UNITY_XBOX360
+                if(j/width>=985&&j%width<1224){dst[j]=new Color32(128,128,230,2);continue;}
+#endif
                 if(p.a==0) continue;
                 int x=j%width,y=j/width,mid=HeightOf(p);
                 int gx=((x&7)==0?mid:HeightOf(src[j-1]))-((x&7)==7?mid:HeightOf(src[j+1]));

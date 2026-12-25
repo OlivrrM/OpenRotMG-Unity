@@ -146,11 +146,17 @@ namespace Tide.Net {
         public override void Enter() {
             if(Survival) return;
             var door=Near(true);
+#if !UNITY_XBOX360
+            if(Story!=null) {StoryEnter(door);return;}
+#endif
             if(Portable) {Portal(door);return;}
             if(door!=null) Travel(door.Type);
             else Say("Move closer to a portal");
         }
         public override void Home() {
+#if !UNITY_XBOX360
+            if(Story!=null){Ended=true;Result="Test stopped";return;}
+#endif
             if(Survival||Area==Nexus||Ended) return;
             if(Tutorial) TutorialDone=true;
             else if(Portable) Visit(WorldPack.Hub);

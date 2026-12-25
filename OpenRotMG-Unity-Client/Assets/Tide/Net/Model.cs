@@ -30,7 +30,7 @@ namespace Tide.Net {
         public byte[] Slots;
         public float Rate=1, Arc;
     }
-    public sealed class Types {
+    public sealed partial class Types {
         public readonly float[] Speed=new float[256];
         public readonly float[] PushX=new float[256],PushY=new float[256];
         public readonly bool[] Water=new bool[256], Hazard=new bool[256];
@@ -72,6 +72,9 @@ namespace Tide.Net {
     }
 
     public sealed class Actor {
+#if !UNITY_XBOX360
+        public int Look=-1;
+#endif
         public int Id, Type;
         public bool HasFame;
         public int Badge { get { return HasFame?FameRank.Of(Stat[57]):0; } }

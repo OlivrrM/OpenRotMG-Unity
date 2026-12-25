@@ -298,6 +298,7 @@ class Checks {
     static void PortableChecks(Types types) {
         var pack=new WorldPack(File.ReadAllBytes("OpenRotMG-Unity-Client/Assets/Tide/Resources/PortableWorld.bytes"));
         Check(pack.Heroes.Count==13,"starter catalog");
+        Workshop(types,pack);
         Check(FameRank.Minimum.Length==36&&FameRank.Of(int.MaxValue)==36,"all four fame tiers");
         for(int i=0;i<36;i++) {
             Check(FameRank.Of(FameRank.Minimum[i]-1)==i,"one below badge cutoff");
@@ -382,6 +383,66 @@ class Checks {
             Check(resumed.Map==WorldPack.Names[portal==0x717?2:portal==0x71a?3:7],"dungeon transfer");
             resumed.Home(); Check(resumed.Map=="Nexus","return to Nexus");
         }
+    }
+    static void Workshop(Types types,WorldPack pack) {
+        Adventure original=Adventure.Example();
+        var art=new Adventure.Artwork(1,8);
+        art.Frames[0][9]=0xffc343+1;
+        original.Art.Add(art);original.Rooms[0].Floor[12]=256;
+        original.Rooms[0].Put(20,15,new Adventure.Stamp(Adventure.Rule,0){When=1,Action=7,Amount=2});
+        original.Rooms[0].At(11*40+20,2).Signal=2;
+        byte[] saved=original.Encode();
+        var doc=Adventure.Decode(saved);
+        Check(doc.Rooms.Count==2&&doc.Art[0].Frames[0][9]==0xffc344,"round trip embedded tile");
+        saved[7]^=1;bool refused=false;
+        try {Adventure.Decode(saved);} catch(InvalidDataException){refused=true;}
+        Check(refused,"corrupt bundle");
+        var w=new Island(types,pack,doc,0);
+        Check(w.Map=="Ember Coast"&&w.FloorLook(12,0)==0&&w.Ground(12,0)==72,"room terrain");
+        w.Me.Place(20.5f,11.5f);w.Enter();
+        Check(w.RoomIndex==0,"locked entrance");
+        w.Step(.04f,0,0);w.Enter();
+        Check(w.RoomIndex==1&&w.Me.Life>0,"signal and room transition");
+        w.Me.Place(11.5f,19.5f);w.Enter();Check(w.RoomIndex==0,"return portal");
+        w.Me.Place(22.5f,16.5f);var bag=w.Near(false);
+        w.Swap(bag,0,w.Me,8);Check(w.Me.Stat[16]==0xa22,"loot");
+        w.Me.Place(20.5f,11.5f);w.Enter();w.Me.Place(11.5f,19.5f);w.Enter();
+        w.Me.Place(22.5f,16.5f);Check(w.Near(false).Stat[8]==-1,"loot stays taken");
+        doc.Rooms[0].Put(18,18,new Adventure.Stamp(Adventure.Rule,0){When=1,Action=8,Text="Clear"});
+        var win=new Island(types,pack,doc,0);win.Step(.05f,0,0);
+        Check(win.Won&&win.Result=="Clear","custom win condition");
+        var data=Adventure.Decode(Adventure.Showcase().Encode());
+        var personal=new Types(File.ReadAllBytes("OpenRotMG-Unity-Client/Assets/Tide/Resources/Types.bytes"));
+        var privatePack=new WorldPack(File.ReadAllBytes("OpenRotMG-Unity-Client/Assets/Tide/Resources/PortableWorld.bytes"));
+        var tonic=new Adventure.Design {Name="Ice",Source=0xa22};tonic.Values[9]=3;tonic.Values[10]=12;
+        data.Designs.Add(tonic);data.Gear[6]=Adventure.First+2;
+        personal.Custom(data,privatePack);
+        var battle=new Island(personal,privatePack,data,0);
+        Check(!types.Get(Adventure.First).Enemy&&personal.Get(Adventure.First).Enemy,"offline only");
+        Check(battle.Me.Stat[8]==Adventure.First+1&&battle.Shoot(0)&&battle.Bolts.Count==3,"custom staff");
+        battle.Me.Mana=0;battle.Use(6,0,0);Check(battle.Me.Mana==12&&battle.Me.Stat[14]==-1,"custom potion");
+        int bats=0;foreach(var actor in battle.Actors.Values)if(actor.Type==Adventure.First){bats++;actor.Life=40;actor.Delay=0;}
+        Check(bats==2,"custom enemy");
+        for(int i=0;i<15;i++)battle.Step(.016f,0,0);
+        int phaseShots=0;foreach(var b in battle.Bolts)if(b.Hostile&&b.Source==Adventure.First)phaseShots++;
+        Check(phaseShots==18,"two nine-shot second phase attacks");
+        data.Rooms[0].Put(20,18,new Adventure.Stamp(Adventure.Rule,Adventure.First){When=9,HP=Adventure.First+2,Action=14,Count=4,Spread=360});
+        data.Rooms[0].Put(19,18,new Adventure.Stamp(Adventure.Rule,0){When=8,HP=0xa22+1,Action=13,Amount=9,Delay=8});
+        data.Rooms[0].Put(17,18,new Adventure.Stamp(Adventure.Rule,0){When=10,Radius=5,Action=17});
+        var triggered=new Island(personal,privatePack,Adventure.Decode(data.Encode()),0);
+        triggered.Step(.016f,0,0);
+        Check(triggered.Bolts.Count==4&&triggered.Me.Condition(11),"gear triggers volley, inventory triggers confusion");
+        Check(triggered.Story.Rooms[0].X==17&&data.Rooms[0].X==20,"checkpoint stays inside playtest");
+        for(int j=0;j<58;j++)triggered.Step(.016f,0,0);
+        Check(!triggered.Me.Condition(11),"timed status expires");
+        var big=Adventure.Example();
+        big.Rooms[0]=Adventure.Generate("Full room",256,256,0,42);
+        Check(Adventure.Decode(big.Encode()).Rooms[0].Floor[65535]==72,"65536-cell run splits correctly");
+        File.WriteAllBytes("Logs/BigWorkshop.wmap",big.MapBytes(0,id=>"Template "+id));
+        File.WriteAllBytes("Logs/CheckWorkshop.wmap",data.MapBytes(0,id=>"Template "+id));
+        data.Designs[1].Values[23]=32;refused=false;
+        try{Adventure.Decode(data.Encode());}catch(InvalidDataException){refused=true;}
+        Check(refused,"invalid custom projectile rejected");
     }
     static void Main() {
         Types types=new Types(File.ReadAllBytes("OpenRotMG-Unity-Client/Assets/Tide/Resources/Types.bytes"));
