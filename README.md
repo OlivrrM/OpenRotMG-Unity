@@ -4,12 +4,12 @@ This **Unity 5.4.1f1 port of the original [OpenRotMG](https://openrotmg.org/) Fl
 
 Available for **Windows (32-bit and 64-bit), Android (ARMv7) and Xbox 360**.
 
-**[Latest release](https://github.com/OlivrrM/OpenRotMG-Unity/releases/latest)** &nbsp; [Windows 64-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.15/OpenRotMG-Unity-Windows64.zip) · [Windows 32-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.15/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.15/OpenRotMG-Unity.apk) · [Xbox 360](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.15/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
+**[Latest release](https://github.com/OlivrrM/OpenRotMG-Unity/releases/latest)** &nbsp; [Windows 64-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.16/OpenRotMG-Unity-Windows64.zip) · [Windows 32-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.16/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.16/OpenRotMG-Unity.apk) · [Xbox 360](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.16/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
 
 <table>
 <tr>
 <td width="50%" valign="top"><img src="Docs/Online.png" alt="Players gathered in the online Nexus"><br><b>Online co-op</b><br>Join other players in the official OpenRotMG realms to clear dungeons and take on bosses together.</td>
-<td width="50%" valign="top"><img src="Docs/LocalBattle.png" alt="A Wizard casts a spell in a beach battle"><br><b>Singleplayer</b><br>Windows runs a local OpenRotMG server on your PC. Xbox 360 and Android skip the server and bots to keep offline play lightweight.</td>
+<td width="50%" valign="top"><img src="Docs/LocalBattle.png" alt="A Wizard casts a spell in a beach battle"><br><b>Singleplayer</b><br>On Windows, play solo or add up to 20 bots to your local OpenRotMG server. Xbox 360 and Android skip the server and bots to keep offline play lightweight.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="Docs/Legacy.gif" alt="Legacy HUD, title, saved Wizard, rotating class selection and gravestone"><br><b>Legacy UI and sounds</b><br>Browse all 13 classes on the rotating Legacy Menus screen. Mix early Flash sounds, pixel lettering and fame badges with your preferred graphics.</td>

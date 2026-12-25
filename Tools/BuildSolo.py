@@ -23,13 +23,15 @@ def patch(filename,old,new):
 # Unity provides the entire client. Publish no browser assets or network-facing sockets.
 patch('config.rs','impl Config {','''impl Config {
     pub fn unity(args: &[String]) -> Result<Self> {
-        ensure!(args.len()==2 && args[0]=="--unity-solo", "expected --unity-solo STATE");
+        ensure!(matches!(args.len(),2|3) && args[0]=="--unity-solo", "expected --unity-solo STATE [BOTS]");
+        let bots=args.get(2).map(|v| v.parse::<usize>()).transpose()?.unwrap_or(0);
+        ensure!(bots<=20,"choose between 0 and 20 bots");
         let dir=std::env::current_exe()?.parent().context("missing server directory")?.to_owned();
         let mut c:Config=serde_json::from_value(serde_json::json!({
             "bind":"127.0.0.1:0","origin":"http://127.0.0.1:0",
             "native":{"bind":"127.0.0.1:0","host":"127.0.0.1"},
             "data":dir.join("data"),"client":dir,"state":args[1],
-            "max_players":85,"behind_proxy":false,"shore_bots":false,"bot_llm":false
+            "max_players":85,"behind_proxy":false,"shore_bots":bots>0,"bot_population":bots,"bot_llm":false
         }))?;
         c.desktop=true;
         c.validate(false)?;
@@ -37,6 +39,9 @@ patch('config.rs','impl Config {','''impl Config {
     }''')
 patch('config.rs','!self.desktop,\n                "offline desktop servers forbid public native sockets"',
       'native.bind.ip().is_loopback() && native.host=="127.0.0.1",\n                "only local native sockets are allowed"')
+# Permit the included local adventurers only. Keep network-backed dialogue disabled.
+patch('config.rs','!self.shore_bots && !self.bot_llm,','!self.bot_llm && (!self.shore_bots || (1..=20).contains(&self.bot_population)),')
+patch('config.rs','--desktop requires shore_bots:false and bot_llm:false','--desktop requires local bots only, maximum 20')
 patch('config.rs','native.bind.port() == 2050,','native.bind.port() == 0,')
 patch('main.rs','let (config, dev_control) = config::Config::load(&args)?;',
       'let (config, dev_control) = (config::Config::unity(&args)?, false);')

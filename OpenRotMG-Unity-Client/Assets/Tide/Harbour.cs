@@ -14,7 +14,7 @@ namespace Tide {
     public sealed partial class Harbour : MonoBehaviour {
         public const string GameName="OpenRotMG-Unity";
         enum Page { Title, Online, LoginChoice, Login, Waiting, Roster, Classes, Playing, Pause, Options, Finish, Failure, Bag, Chat, Guild, GuildInput, Rename, ConfirmName, Buy, BuySlot, Notice, Delete,
-            Players, Player, Trade, ConfirmTrade, Drop, Servers, Credits, Legends, Quit, MapPlayers }
+            Players, Player, Trade, ConfirmTrade, Drop, Servers, Credits, Legends, Quit, MapPlayers, SoloSettings }
         Page page,back;
         Options options;
         readonly Profile profile=new Profile();
@@ -184,7 +184,8 @@ namespace Tide {
         }
         void Solo() {
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
-            if(!review||soloReview) { StartLocal(); return; }
+            if(!review) { ChoosePopulation(); return; }
+            if(soloReview) { StartLocal(); return; }
 #else
             if(!review) {BeginPortable(false);return;}
 #endif

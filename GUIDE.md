@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.15)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.16)
 
 ## Start playing
 
@@ -12,7 +12,7 @@ If there is no verified address yet and the console cannot resolve `game.openrot
 
 **Online play** — Choose play, then Play as guest or Sign in. Select account on the title screen to open the sign-in dialog directly. Choose a character, or choose New character and an unlocked class. A new account starts with Wizard. Move up from the Nexus spawn to find realm portals. Stand on a portal and use the enter control. Escape to the Nexus before losing all HP. Menus do not pause the online world. The client uses the official HTTPS roster endpoint and the game host returned by OpenRotMG over TCP port 2050. Guest access is device specific. Remembering credentials is opt-in on supported native devices.
 
-**Windows singleplayer** — Choose Play → Singleplayer or select Singleplayer under Servers and then Play. The included 64-bit OpenRotMG server starts on this PC and listens only on loopback. Allow time for the world to initialize. Choose New Character → Wizard, then walk north from the Nexus through the center aisle to a Realm entrance. Press 0 or click Enter to travel. You can return to the Nexus with Insert or controller X. Death is permanent for the local character. The local world keeps running while you use menus. Back to home closes the connection and stops the server.
+**Windows singleplayer** — Choose Play → Singleplayer or select Singleplayer under Servers and then Play. Choose **Off** (the default) to play alone, or set **Bots** to 1–20 with the arrows or D-pad. Select **Play** to remember your choice and start. This is the number of adventurers across the local world. They may be in different areas. The included 64-bit OpenRotMG server starts on this PC and listens only on loopback. Allow time for the world to initialize. Choose New Character → Wizard, then walk north from the Nexus through the center aisle to a Realm entrance. Press 0 or click Enter to travel. You can return to the Nexus with Insert or controller X. Death is permanent for the local character. The local world keeps running while you use menus. Back to home closes the connection and stops the server.
 
 The local database and offline guest identity are in `%USERPROFILE%\AppData\LocalLow\OpenRotMG-Unity\OpenRotMG-Unity\Singleplayer`. Back up that whole folder with the game closed. Online and offline identities and progress remain separate. The local client implements the offline game loop from [OpenRotMG Single Player](https://openrotmg.org/single-player/). The desktop launcher’s world hosting, joining friends, and import of live accounts are unavailable here.
 

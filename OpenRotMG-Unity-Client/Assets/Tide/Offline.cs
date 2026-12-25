@@ -15,6 +15,40 @@ namespace Tide {
         int localHttp,localPort;
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
         const string SoloLabel="Singleplayer";
+        const int BotLimit=20;
+        const string BotKey="Tide.SoloBots";
+        int soloBots;
+        Page soloBack;
+        void ChoosePopulation() {
+            soloBack=page==Page.Online?Page.Online:Page.Title;
+            soloBots=Mathf.Clamp(PlayerPrefs.GetInt(BotKey,0),0,BotLimit);
+            Go(Page.SoloSettings);selected=1;
+        }
+        void SoloSettings() {
+            Panel("Singleplayer","Play on your own or add adventurers to your local world.");
+            Move(3);
+            bool less=Hover(386,218,56,50),more=Hover(574,218,56,50);
+            bool hit=Select(0,Hover(168,218,462,50));
+            int delta=Ready&&selected==0?controls.Side:0;
+            if(hit) delta=less?-1:more?1:soloBots==0?1:-soloBots;
+            if(Ready&&Hover(168,218,462,50)&&Input.mouseScrollDelta.y!=0)
+                delta=Input.mouseScrollDelta.y>0?1:-1;
+            soloBots=Mathf.Clamp(soloBots+delta,0,BotLimit);
+            int ink=selected==0?Amber:0xffffff;
+            c.Label("Bots",172,231,24,ink);
+            c.Bevel(386,218,56,50,less?0x646464:0x464646,5);
+            c.Bevel(574,218,56,50,more?0x646464:0x464646,5);
+            c.Label("-",414,229,26,soloBots>0?ink:Silver,true,true);
+            c.Label("+",602,229,26,soloBots<BotLimit?ink:Silver,true,true);
+            c.Label(soloBots==0?"Off":soloBots.ToString(),508,231,24,ink,true,true);
+            c.Label(soloBots==0?"No bots will join.":"Bots explore and fight across the Realms.",400,291,18,Silver,false,true,548);
+            if(Row(1,"Play",219,181,278,32)) {
+                PlayerPrefs.SetInt(BotKey,soloBots);PlayerPrefs.Save();
+                StartLocal();return;
+            }
+            if(Row(2,"Back",257,181,278,32)||Back) { Go(soloBack);return; }
+            Hint(controls.Pad?"D-pad left or right to change the count":"Use the arrows or scroll to choose up to 20 bots.");
+        }
         // Only this child can publish a local endpoint. Never take a host from a command line or roster.
         sealed class LocalServer {
             public Process child;
@@ -53,7 +87,7 @@ namespace Tide {
                 Process child=new Process();
                 child.StartInfo.FileName=exe;
                 child.StartInfo.WorkingDirectory=Path.GetDirectoryName(exe);
-                child.StartInfo.Arguments="--unity-solo \""+state+"\"";
+                child.StartInfo.Arguments="--unity-solo \""+state+"\" "+soloBots;
                 child.StartInfo.UseShellExecute=false;
                 child.StartInfo.CreateNoWindow=true;
                 child.StartInfo.RedirectStandardOutput=true;

@@ -279,6 +279,12 @@ namespace Tide {
             offline=true;options.Values[Options.Legacy]=true;
             yield return null;yield return new WaitForEndOfFrame();Capture("ServerColumnsLegacy");
             options.Values[Options.Legacy]=false;offline=previousServer;
+            Go(Page.SoloSettings);selected=1;
+            soloBots=0;
+            yield return null;yield return new WaitForEndOfFrame();Capture("SoloEmpty");
+            soloBots=BotLimit;selected=0;
+            yield return null;yield return new WaitForEndOfFrame();Capture("SoloBots");
+            soloBots=0;
             Go(Page.Options);optionsTab=0;back=Page.Title;
             yield return null; yield return new WaitForEndOfFrame();Capture("Bindings");
             sounds.VerifyEffects();

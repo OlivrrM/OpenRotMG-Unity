@@ -45,6 +45,9 @@ namespace Tide {
         void Menu() {
             if(controls.Pointer!=oldPointer&&!controls.Pad) keyboardFocus=false;
             switch(page) {
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+                case Page.SoloSettings: SoloSettings(); break;
+#endif
                 case Page.Rename: case Page.ConfirmName: case Page.Buy: case Page.BuySlot: case Page.Notice: case Page.Delete:
                     ConfirmDialog();break;
                 case Page.Guild: GuildMenu();break;
