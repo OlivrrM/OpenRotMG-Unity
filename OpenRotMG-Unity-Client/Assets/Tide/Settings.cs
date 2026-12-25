@@ -31,7 +31,7 @@ namespace Tide {
             new int[]{20,-10,-15}
         };
         static readonly string[][] touchHelp={
-            new string[]{"Move","Drag the left stick","Aim and fire","Drag the right stick","Ability","Tap for current target","Precise cast","Drag Ability into Fire, then release","Cancel cast","Slide back onto Ability before releasing","Rotate","Hold the arrows. Tap Reset to recenter","Camera zoom","Use minus and plus"},
+            new string[]{"Move","Drag the left stick","Aim and fire","Drag the right stick","Quick cast","Tap Ability to cast at the crosshair","Aim a spell","Hold Ability. Slide into the Fire circle","Cast","Aim inside the circle, then lift your finger","Cancel","Slide back to Ability before lifting","Rotate","Hold the arrows. Tap Reset to recenter","Camera zoom","Use minus and plus"},
             new string[]{"Wear or use","Double-tap an item","Swap","Drag to another slot","Take loot","Double-tap a bag item","Potions","Tap HP for health or MP for mana","Interact","Tap Use","Return to Nexus","Tap Nexus","Teleport","Tap Map or a minimap marker"}
         };
         int optionsTab,editing=-1;

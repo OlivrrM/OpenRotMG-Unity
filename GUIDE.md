@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.5.1)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.5.2)
 
 ## Start playing
 
@@ -24,7 +24,11 @@ The portable simulation reads the supplied Nexus, Vault, 2048×2048 Realm, Pirat
 
 **Android** — Install the signed APK on a device that can run 32-bit ARMv7 apps. This Unity 5.4.1f1 build declares API 9 as its minimum and targets API 26. ARM64-only systems are incompatible. Test a guest first. Compatibility with individual devices, old HTTPS stacks and recent Android releases still needs testing. Older GPUs use the lightweight classic renderer. Touch controls occupy the side margins in landscape.
 
-Use the left stick to walk and the right stick to fire. HP and MP occupy one row and count the potions in your backpack. Tap either to drink one. Tap Ability at the current target, or drag from Ability into the right stick circle to aim in any direction and release to cast. Slide back to Ability to cancel. Use the arrows to turn and minus or plus to zoom the camera. Double-tap inventory items to equip or use them. Tap Items in Options for controls. Android uses a session-only password.
+Move with the left stick and shoot with the right stick. HP and MP show how many health and mana potions you have. Tap one to drink it.
+
+Tap **Ability** to cast at the crosshair. To aim somewhere else, keep your finger on **Ability** and slide it up into the circular **Fire** control. Move around inside the circle to set the direction and distance. Lift your finger to cast. To cancel, slide back onto **Ability** before lifting.
+
+Use the arrows to turn and minus or plus to zoom the camera. Double-tap inventory items to equip or use them. Tap Items in Options for controls. Android uses a session-only password.
 
 ### Offline activities
 
@@ -77,6 +81,10 @@ When the server supplies your account lists, select another player to lock or ig
 The controller keyboard uses A to type, Y to change case, RB for symbols, X to delete and Start to submit. The trade window highlights offered items. Review the exchange with Y or Tab before accepting. Changes to either offer reset the confirmation.
 
 The controller aim line is faint by default. Turn on Aim Guide for stronger contrast. When lining up a cast the guide turns gold. A quick LT tap casts at the last target.
+
+## Portal names
+
+The realm entrances in the Nexus show the realm name and player count. These labels stay anchored to the entrance when you walk past. For a dungeon such as Pirate Cave, stand by the entrance to see its name in the lower right above **Enter**.
 
 ## Graphics and settings
 

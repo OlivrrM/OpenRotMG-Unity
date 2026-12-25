@@ -374,6 +374,12 @@ namespace Tide {
             gate.Place(me.X,me.Y-1.5f);
             yield return null;yield return new WaitForEndOfFrame();Capture("PortalClear");
             world.Actors.Remove(106);
+            // Portal.draw only labels NexusPortal entrances. Dungeons use the action panel.
+            Actor cave=new Actor(106,0x717,types.Get(0x717));cave.Name="Pirate Cave";cave.Place(me.X,me.Y-.45f);
+            world.Actors[106]=cave;
+            if(!cave.Kind.Portal||c.Catalog.Find(cave.Type).ShowName) throw new InvalidOperationException("Dungeon label");
+            yield return null;yield return new WaitForEndOfFrame();Capture("DungeonEntrance");
+            world.Actors.Remove(106);
             Actor bank=new Actor(107,0x1cb,types.Get(0x1cb));bank.Stat[2]=60;bank.Place(me.X+.2f,me.Y-.9f);
             world.Actors[107]=bank;
             if(world.Service()!=bank) throw new InvalidOperationException("Money changer proximity");
