@@ -433,7 +433,6 @@ namespace Tide {
             if(painter.LiquidProbe) painter.MapHover=false;
 #endif
             painter.HeldIndex=page==Page.Bag&&slot>=0?slot+(holder==world.Me?0:12):-1;
-            painter.OfflineWorld=localGame||island!=null&&!island.Survival&&!island.Portable;
             if(page==Page.Finish) DeathBackdrop();
             else if(page!=Page.Waiting && world!=null && world.Me!=null) painter.WorldView(world,options,controls);
             else painter.Title(page==Page.Title,UsesSunset);
@@ -509,16 +508,8 @@ namespace Tide {
                 Solo(); previewDeck=true;
                 yield return new WaitForSeconds(.3f);
                 yield return new WaitForEndOfFrame();Capture("Compact");
-                for(int i=0;i<3;i++) {
-                    float limit=Time.realtimeSinceStartup+2;
-                    while(painter.NextHearth==Vector2.zero&&Time.realtimeSinceStartup<limit) yield return null;
-                    if(painter.NextHearth==Vector2.zero) throw new InvalidOperationException("No reachable hearth");
-                    island.Me.Place(painter.NextHearth.x,painter.NextHearth.y);
-                    yield return null;yield return new WaitForEndOfFrame();
-                }
-                if(painter.LitHearths!=3) throw new InvalidOperationException("Firewatch progress");
-                Capture("Firewatch");
-                Debug.Log("TIDE compact renderer and three offline braziers OK");
+                if(island.Me==null||!previewDeck) throw new InvalidOperationException("Compact layout");
+                Debug.Log("TIDE compact renderer and touch layout OK");
                 Debug.Log("TIDE review complete"); Application.Quit(); yield break;
             }
             if(soloReview) {

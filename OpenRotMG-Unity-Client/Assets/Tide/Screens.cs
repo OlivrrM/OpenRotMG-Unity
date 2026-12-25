@@ -56,13 +56,16 @@ namespace Tide {
             if(page==Page.Servers) {
                 c.Label("Select a server",400,48,36,0xffffff,true,true);
                 Move(3);
+                const string current="Current",domain="openrotmg.org";
+                float statusX=674-c.Measure(current,18);
+                float detailX=statusX-24-c.Measure(domain,18,false);
                 for(int i=0;i<2;i++) {
                     int y=148+i*69;
                     bool pressed=Select(i,Hover(104,y,592,57));
                     c.Bevel(104,y,592,57,i==selected?0x646464:Slate);
                     c.Label(i==0?"OpenRotMG":SoloLabel,126,y+15,24,selected==i?Amber:0xffffff);
-                    c.Label(i==0?"openrotmg.org":"Offline",494,y+20,18,Silver,false);
-                    if(i==(offline?1:0)) c.Label("Current",595,y+19,18,0x7cce55);
+                    c.Label(i==0?domain:"Offline",detailX,y+19,18,Silver,false);
+                    if(i==(offline?1:0)) c.Label(current,statusX,y+19,18,0x7cce55);
                     if(pressed) { offline=i==1; Title(); return; }
                 }
                 if(Link(2,"back",400,36,520)||Back) Title();

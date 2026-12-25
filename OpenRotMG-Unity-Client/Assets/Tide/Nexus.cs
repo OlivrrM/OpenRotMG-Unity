@@ -6,9 +6,9 @@ namespace Tide {
         void ServicePanel(Actor npc,Controls pad) {
             if(npc.Type==0x1cb) {
                 c.Label("Open RotMG Gold",100,521,18,0xffffff,true,true,184);
-                int width=pad.Pad?114:80;
-                c.Bevel(100-width/2,561,width,28,0xffffff,4);
-                c.Label(pad.Pad?"Get Gold [A]":"Get Gold",100,566,16,0x292929,true,true,width-5,false);
+                int goldWidth=pad.Pad?114:80;
+                c.Bevel(100-goldWidth/2,561,goldWidth,28,0xffffff,4);
+                c.Label(pad.Pad?"Get Gold [A]":"Get Gold",100,566,16,0x292929,true,true,goldWidth-5,false);
                 return;
             }
             if(GuildRoll.IsService(npc.Type)) {
@@ -34,14 +34,26 @@ namespace Tide {
                 c.RankStar(npc.Stat[45],165,558,16,false);
                 return;
             }
-            bool hover=!pad.Pad&&pad.Pointer.x>=right+12&&pad.Pointer.x<right+108&&pad.Pointer.y>=330;
-            c.Bevel(32,554,136,32,hover?0xe1dfdc:0xffffff,5);
-            int color=0x292929;
             if(pad.Pad) action+=" [A]";
-            if(price>0) {
-                c.Label(action+" for "+price,89,561,16,color,true,true,98,false);
-                c.Coin(!merchant||npc.Stat[40]==0,139,561,18);
-            } else c.Label(action,100,561,16,color,true,true,130,false);
+            if(price>0) action+=" for "+price;
+            // Measure the caption and currency as a group, with room for the
+            // controller hint and the wider lettering in the legacy HUD.
+            const float padding=10,coinSize=18,gap=6;
+            float coinSpace=price>0?gap+coinSize:0;
+            float available=184-2*padding-coinSpace;
+            int font=16;
+            while(font>12&&c.Measure(action,font)>available) font--;
+            float natural=c.Measure(action,font);
+            float scale=Mathf.Min(1,available/Mathf.Max(1,natural));
+            float content=natural*scale+coinSpace;
+            float width=Mathf.Max(136,Mathf.Ceil(content+2*padding));
+            float left=100-width/2;
+            float mx=(pad.Pointer.x-right)/.6f,my=pad.Pointer.y/.6f;
+            bool hover=!pad.Pad&&mx>=left&&mx<left+width&&my>=554&&my<586;
+            c.Bevel(left,554,width,32,hover?0xe1dfdc:0xffffff,5);
+            float start=100-content/2;
+            c.Label(action,start,570-(font*scale+2)/2,font,0x292929,true,false,800,false,scale);
+            if(price>0) c.Coin(!merchant||npc.Stat[40]==0,start+content-coinSize,561,coinSize);
         }
     }
     public sealed partial class Harbour {

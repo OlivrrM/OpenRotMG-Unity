@@ -273,6 +273,12 @@ namespace Tide {
             options.ZoomCamera(100); if(options.Scale!=50) throw new InvalidOperationException("Zoom in");
             options.ZoomCamera(-100); if(options.Scale!=20) throw new InvalidOperationException("Zoom out");
             options.ZoomSteps=0;
+            bool previousServer=offline;
+            Go(Page.Servers);offline=false;
+            yield return null;yield return new WaitForEndOfFrame();Capture("ServerColumns");
+            offline=true;options.Values[Options.Legacy]=true;
+            yield return null;yield return new WaitForEndOfFrame();Capture("ServerColumnsLegacy");
+            options.Values[Options.Legacy]=false;offline=previousServer;
             Go(Page.Options);optionsTab=0;back=Page.Title;
             yield return null; yield return new WaitForEndOfFrame();Capture("Bindings");
             sounds.VerifyEffects();
@@ -495,7 +501,13 @@ namespace Tide {
             Actor npc=new Actor(41,0x1dc,types.Get(0x1dc));npc.Place(51.5f,36.5f);world.Actors.Add(41,npc);
             Go(Page.Playing);Interact();
             if(page!=Page.Notice||sent.Count!=1) throw new InvalidOperationException("Guest rename guard");
-            Go(Page.Playing);me.Stat[56]=1;password="fixture";Interact();password="";
+            Go(Page.Playing);me.Stat[56]=1;
+            yield return null;yield return new WaitForEndOfFrame();Capture("NamePrice");
+            options.Values[Options.Legacy]=true;reviewPad=true;
+            yield return null;yield return new WaitForEndOfFrame();Capture("NamePricePad");
+            reviewPad=controls.Pad=false;options.Values[Options.Legacy]=false;
+            Debug.Log("TIDE server columns and name prices captured");
+            password="fixture";Interact();password="";
             if(page!=Page.Rename||offerPrice!=1000) throw new InvalidOperationException("Name changer");
             yield return null;yield return new WaitForEndOfFrame();Capture("Rename");
             Go(Page.Playing);controls.Centered=false;controls.Rotation=.39f;

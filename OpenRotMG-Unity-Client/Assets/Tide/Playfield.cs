@@ -150,7 +150,6 @@ namespace Tide {
                 Vector2 p=Project(owner.X,owner.Y);
                 c.Label(owner.Name,(p.x-c.Origin)/.6f,(p.y+3)/.6f,16,0xffffff,true,true,210);
             }
-            Firewatch(w);
             if(w.Map=="Tutorial") FloorNotes(w,pad);
             c.GroundDepth(groundOverlays,focusY,overlayDepth);
             pointedMerchant=null;

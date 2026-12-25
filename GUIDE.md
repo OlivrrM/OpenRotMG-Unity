@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.14)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.15)
 
 ## Start playing
 
@@ -29,8 +29,6 @@ Tap **Ability** to cast at the crosshair. To aim somewhere else, keep your finge
 Use the arrows to turn and minus or plus to zoom the camera. Double-tap inventory items to equip or use them. Tap Items in Options for controls. Android uses a session-only password.
 
 ### Offline activities
-
-**Firewatch on Windows** — Approach three braziers in one offline adventure area to earn a glowing companion for the rest of the visit. This side objective uses unreferenced sprites in the supplied object sheet. It is separate from online characters.
 
 Choose **Play → Tutorial** for the supplied tutorial and Kitchen on any platform. Follow the white messages on the floor. Use the last portal or return to the Nexus to leave training. A separate server tutorial is available under Options in supported online and Windows singleplayer sessions.
 
@@ -253,7 +251,7 @@ python Tools/Package.py
 
 For the Xbox step, save the [BearSSL 0.6 archive](https://www.bearssl.org/bearssl-0.6.tar.gz) to `Logs/bearssl-0.6.tar.gz`. The builder verifies the archive hash, uses XEDK from your environment and writes the native plugin pair to Assets/Plugins. Keep the plugin with the matching build. The certificate table comes from the [ISRG public roots](https://letsencrypt.org/certificates/).
 
-The Android signing helper creates a local preview certificate and a protected password under Logs. Keep both private and preserve them for updates. Use your own signing setup for distribution. Run `.\Tools\Review.ps1 -Compact` to exercise the lightweight shader, touch layout and offline braziers in the Windows player.
+The Android signing helper creates a local preview certificate and a protected password under Logs. Keep both private and preserve them for updates. Use your own signing setup for distribution. Run `.\Tools\Review.ps1 -Compact` to exercise the lightweight shader and touch layout in the Windows player.
 
 Prepare creates the input axes and configures the launch scene in a fresh extraction. The scene is `OpenRotMG-Unity-Client/Assets/Tide/Harbour.unity`. Windows review writes screenshots under `Logs` and exits. After a Windows review with the original assets, run `npm install --prefix Logs/PreviewTools --ignore-scripts gifenc@1.0.3 pngjs@7.0.0` and `node Tools/Previews.js` to encode the four README GIFs from the review frames. Use `node Tools/Carousel.js` for the lossless animated PNG. `-Display` exercises fullscreen and window restoration. `-Solo` creates an isolated test folder under Logs, starts and stops the server twice, checks character persistence, walks through the Nexus, enters a Realm, fires, returns home and enters the tutorial. The optional live review is for a separately provisioned private test guest. The teleport test uses an in-memory session with no outbound connection. Local tests use recorded packet fixtures and loopback TCP. The packaged Xbox player never deploys itself.
 
