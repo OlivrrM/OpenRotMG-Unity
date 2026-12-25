@@ -366,6 +366,7 @@ namespace Tide {
             ReadMobile();
 #endif
             sounds.Settings(options,review);
+            if(world!=null) world.ShowFameGain=options.Enabled(Options.FameGain);
             Network();
             float dt=Mathf.Min(.1f,Time.unscaledDeltaTime);
             bool accepting=focused&&!review;
@@ -977,6 +978,11 @@ namespace Tide {
                 oldOptions.CycleFameGuard();
             }
             if(oldOptions.FameGuard!=0) throw new InvalidOperationException("Fame Guard cycle");
+            if(oldOptions.Enabled(Options.FameGain)) throw new InvalidOperationException("Fame gain default");
+            oldOptions.Toggle(Options.FameGain);
+            if(!Profile.ReadFlags(migration.Flags.ToString(),out migration.Flags)||!new Options(migration).Enabled(Options.FameGain))
+                throw new InvalidOperationException("Fame gain preference");
+            oldOptions.Toggle(Options.FameGain);
             if(oldOptions.Values[Options.Legacy]||oldOptions.Values[0]||oldOptions.Values[Options.Maxed]||
                 oldOptions.Values[Options.ClassicChat]||oldOptions.Values[Options.FameRanks])
                 throw new InvalidOperationException("Retired graphics preferences");

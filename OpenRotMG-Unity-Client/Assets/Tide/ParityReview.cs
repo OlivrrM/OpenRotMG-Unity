@@ -243,6 +243,23 @@ namespace Tide {
             Go(Page.Playing);
             yield return null;
             yield return new WaitForEndOfFrame(); Capture("Garden");
+            options.Values[Options.FameGain]=true;
+            yield return null;
+            remote.Accept(new Writer().Int(1).Int(100).Short(1).Int(1).Real(me.X).Real(me.Y)
+                .Short(2).Byte(57).Int(12).Byte(35).Int(100).End(62));
+            if(world.Labels.Count!=0) throw new InvalidOperationException("Initial fame or gold popup");
+            remote.Accept(new Writer().Int(2).Int(100).Short(1).Int(1).Real(me.X).Real(me.Y)
+                .Short(3).Byte(57).Int(14).Byte(6).Int(25).Byte(35).Int(105).End(62));
+            if(world.Labels.Count!=3) throw new InvalidOperationException("Missing reward labels");
+            yield return null;yield return new WaitForEndOfFrame();Capture("FameGold");
+            world.Fade(.5f);
+            yield return null;yield return new WaitForEndOfFrame();Capture("FameGoldRise");
+            world.Fade(.51f);
+            if(world.Labels.Count!=0) throw new InvalidOperationException("Reward labels expired late");
+            Debug.Log("TIDE first balance silent, fame gold and XP labels OK");
+            options.Values[Options.FameGain]=false;
+            me.Stat[57]=me.Stat[35]=me.Stat[6]=0;me.HasFame=me.HasGold=false;
+            sent.Clear();
             if(c.Catalog.Available) {
                 if(c.Catalog.Find(456).Connected==0||painter.Terrain(world,49,35)<0)
                     throw new InvalidOperationException("Bench or composite ground");

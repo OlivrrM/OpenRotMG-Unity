@@ -37,13 +37,17 @@ namespace Tide.Net {
             int[] milestones={20,150,400,800,2000};
             for(int i=0;i<milestones.Length;i++) {
                 int goal=milestones[i],next=i+1<milestones.Length?milestones[i+1]:-1;
+                w.ShowFameGain=i>0;
                 w.Score=goal*1000-1;
                 w.hero.Stat[57]=goal-1;w.LocalStats();
                 Expect(w.hero.Stat[58]==goal,"before fame goal "+goal);
                 w.Kill(w.Add(0x600,76,70));
                 Expect(w.hero.Stat[57]==goal&&w.hero.Stat[58]==next,"advance fame goal "+goal);
+                Expect(w.Labels.Exists(label=>label.Reward&&label.Text=="+1 Fame"&&label.Target==w.hero)==(i>0),
+                    "offline fame notification respects toggle "+goal);
                 w=new Island(t,p,w.Save(),w.hero.Type,false,7);
                 Expect(w.hero.Stat[57]==goal&&w.hero.Stat[58]==next,"restore fame goal "+goal);
+                Expect(!w.Labels.Exists(label=>label.Reward),"no reward on reload "+goal);
             }
         }
         static void CombatTests(Types t,WorldPack p) {

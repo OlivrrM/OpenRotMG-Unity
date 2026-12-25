@@ -4,7 +4,7 @@ This **Unity 5.4.1f1 port of the original [OpenRotMG](https://openrotmg.org/) Fl
 
 Available for **Windows (32-bit and 64-bit), Android (ARMv7) and Xbox 360**.
 
-**[Latest release](https://github.com/OlivrrM/OpenRotMG-Unity/releases/latest)** &nbsp; [Windows 64-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.11/OpenRotMG-Unity-Windows64.zip) · [Windows 32-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.11/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.11/OpenRotMG-Unity.apk) · [Xbox 360](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.11/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
+**[Latest release](https://github.com/OlivrrM/OpenRotMG-Unity/releases/latest)** &nbsp; [Windows 64-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.12/OpenRotMG-Unity-Windows64.zip) · [Windows 32-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.12/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.12/OpenRotMG-Unity.apk) · [Xbox 360](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.12/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
 
 <table>
 <tr>
@@ -20,7 +20,7 @@ Available for **Windows (32-bit and 64-bit), Android (ARMv7) and Xbox 360**.
 <td width="50%" valign="top"><img src="Docs/Compact.png" alt="Dual touch sticks and a directional aiming guide"><br><b>Touch controls</b><br>Move and aim with twin touch sticks on Android. Cast abilities, collect loot and manage your inventory from the touchscreen.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="Docs/Quality.png" alt="QoL settings with Item Tiers, Mana Bar and Bag Previews enabled"><br><b>Quality of life</b><br>In <b>Options → QoL</b>, turn on health bars, loot previews or item tiers. Maxed Stats highlights capped stats in gold. Hover over a stat to see your base value, class limit and how many potions you need for all eight stats. Fame Guard can block abilities or inventory potions. Bind HP and MP shortcuts in <b>Hot Keys</b>.</td>
+<td width="50%" valign="top"><img src="Docs/Quality.png" alt="QoL settings with Item Tiers, Mana Bar and Bag Previews enabled"><br><b>Quality of life</b><br>In <b>Options → QoL</b>, turn on health bars, loot previews or item tiers. Maxed Stats highlights capped stats in gold. Hover over a stat to see your base value, class limit and how many potions you need for all eight stats. <b>Show fame gain</b> displays fame and gold gains above your character. Fame Guard can block abilities or inventory potions. Bind HP and MP shortcuts in <b>Hot Keys</b>.</td>
 <td width="50%" valign="top"><img src="Docs/Loot.gif" alt="Taking a potion and moving to the next item in a loot bag"><br><b>Controller</b><br>Use twin sticks to move and aim independently. Navigate menus, compare equipment, collect loot and cast abilities from the controller.</td>
 </tr>
 </table>

@@ -135,7 +135,7 @@ namespace Tide.Net {
             Actor portal=Add(king?Nexus:Cave,x,at,king?"Nexus":"Pirate Cave");
             Quest=portal.Id;
             if(king) {
-                Won=true; hero.Stat[57]++; Bolts.Clear();
+                Won=true; SetRewardStat(hero,57,hero.Stat[57]+1); Bolts.Clear();
                 Say("Dreadstump defeated! Claim your loot");
                 Say("Return through the Nexus portal");
             } else Say("Pirate Cave opened! Check the loot bag");

@@ -62,7 +62,12 @@ namespace Tide.Net {
                     }
                     if(type<0 && key==7 && value>a.Stat[7]) LevelUp(a);
                     if(type<0 && id==Self && key==6 && value>a.Stat[6]) Label(a,"+"+(value-a.Stat[6])+" XP",0x98ea62);
-                    if(key==57) a.HasFame=true;
+                    if(key==57||key==35) {
+                        bool known=key==57?a.HasFame:a.HasGold;
+                        SetRewardStat(a,key,value,type>=0||!known);
+                        if(key==57) a.HasFame=true; else a.HasGold=true;
+                        continue;
+                    }
                     if(key==29&&type<0) ApplyConditions(a,value);
                     else a.Stat[key]=value;
                 }

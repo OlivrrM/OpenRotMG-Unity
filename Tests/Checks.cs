@@ -167,6 +167,37 @@ class Checks {
         me.Stat[8]=0xa97;game.Clock=100;
         Check(game.Shoot(0)&&!game.Shoot(0)&&cues==1,"one sound per successful volley");
     }
+    static void RewardText(Types types) {
+        var w=new Session(types,1,delegate(Packet packet){}) {Self=1,ShowFameGain=true};
+        w.Accept(new Writer().Short(0).Short(2)
+            .Short(0x30e).Int(1).Real(1).Real(1).Short(2).Byte(57).Int(20).Byte(35).Int(100)
+            .Short(0x30e).Int(2).Real(2).Real(2).Short(1).Byte(57).Int(8).Short(0).End(26));
+        Check(w.Labels.Count==0&&w.Me.HasFame&&w.Me.HasGold,"no reward for initial balances");
+        w.Accept(new Writer().Int(1).Int(100).Short(2)
+            .Int(2).Real(2).Real(2).Short(1).Byte(57).Int(16)
+            .Int(1).Real(1).Real(1).Short(3).Byte(39).Int(200).Byte(35).Int(65).Byte(57).Int(20).End(62));
+        Check(w.Labels.Count==0,"other player, account fame, purchase and unchanged fame are silent");
+        w.Accept(new Writer().Int(2).Int(100).Short(1).Int(1).Real(1).Real(1).Short(3)
+            .Byte(57).Int(23).Byte(6).Int(20).Byte(35).Int(75).End(62));
+        Check(w.Labels.Count==3&&w.Labels[0].Text=="+3 Fame"&&w.Labels[0].Color==0xff8000&&
+            w.Labels[1].Text=="+20 XP"&&w.Labels[2].Text=="+10 Gold"&&w.Labels[2].Color==0xffd600,
+            "separate XP, orange character fame and yellow gold deltas");
+        foreach(EventLabel label in w.Labels)
+            Check(label.Target==w.Me&&label.Time==1&&label.Lifetime==1,"reward follows hero with XP lifetime");
+        w.Fade(1.01f);
+        Check(w.Labels.Count==0,"reward expiry");
+        w.ShowFameGain=false;
+        w.Accept(new Writer().Int(3).Int(100).Short(1).Int(1).Real(1).Real(1).Short(3)
+            .Byte(57).Int(70).Byte(35).Int(200).Byte(6).Int(27).End(62));
+        Check(w.Labels.Count==1&&w.Labels[0].Text=="+7 XP","XP unaffected by disabled option");
+        w.ShowFameGain=true;
+        w.Accept(new Writer().Int(4).Int(100).Short(1).Int(1).Real(1).Real(1).Short(2).Byte(35).Int(201).Byte(57).Int(71).End(62));
+        Check(w.Labels.Count==3&&w.Labels[1].Text=="+1 Gold"&&w.Labels[2].Text=="+1 Fame","toggle has no retroactive rewards");
+        w.Labels.Clear();
+        w.Accept(new Writer().Short(0).Short(1).Short(0x30e).Int(1).Real(1).Real(1).Short(0).Short(0).End(26));
+        w.Accept(new Writer().Int(5).Int(100).Short(1).Int(1).Real(1).Real(1).Short(2).Byte(35).Int(300).Byte(57).Int(99).End(62));
+        Check(w.Labels.Count==0,"late balance after map change");
+    }
     static void CombatEffects(Types types) {
         var conditionWorld=new Session(types,1,delegate(Packet p){}) { Self=1 };
         var testHero=new Actor(1,0x30e,types.Get(0x30e));
@@ -700,6 +731,7 @@ class Checks {
         GroundAndSpeed(types);
         FieldChecks(types);
         CombatEffects(types);
+        RewardText(types);
         PotionChecks(types);
         SpellChecks(types);
         Contacts(types);

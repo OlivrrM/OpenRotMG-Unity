@@ -14,9 +14,9 @@ namespace Tide {
             GraphicsRows(),
             new int[]{-12,-8,-11,-1-Options.LegacySounds},
 #if UNITY_ANDROID && !UNITY_EDITOR
-            new int[]{-4,-5,-17,-18,-19,-20,-21,-22,-1-Options.Maxed,-1-Options.Mundane}
+            new int[]{-4,-5,-17,-18,-19,-20,-21,-22,-1-Options.Maxed,-1-Options.Mundane,-1-Options.FameGain}
 #else
-            new int[]{-2,-4,-5,-17,-18,-19,-20,-21,-22,-6,-7,-1-Options.Maxed,-1-Options.Mundane}
+            new int[]{-2,-4,-5,-17,-18,-19,-20,-21,-22,-6,-7,-1-Options.Maxed,-1-Options.Mundane,-1-Options.FameGain}
 #endif
         };
         static readonly string[] gamepad={"Left stick","Right stick","RT","","LB","RB","RS click","LT","X","A","Y","LS click",

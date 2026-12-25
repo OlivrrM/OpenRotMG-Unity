@@ -223,7 +223,7 @@ namespace Tide {
 
     public sealed class Options {
         public readonly string[] Names={"Enhanced Graphics","Wide View","","Health Bars","Large Reticle","Stick Fires","Swap Sticks","Play Sound Effects","Allow Camera Rotation","Show Chat","Play Weapon Sounds","Play Music","","Draw Shadows","Text Bubbles","Show Quest Portraits",
-            "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts","","","","Legacy UI","Projectile Glow","Maxed Stats","Classic Chat","Legacy Rankings","Legacy Sounds","Legacy Menus","Exalt Sprites","Fame Guard",""};
+            "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts","","","","Legacy UI","Projectile Glow","Maxed Stats","Classic Chat","Legacy Rankings","Legacy Sounds","Legacy Menus","Exalt Sprites","Fame Guard","","Show fame gain"};
         public readonly string[] Help={
             "Lighting, reflections, shadows and color grading",
             "See more of the surrounding terrain",
@@ -248,11 +248,12 @@ namespace Tide {
             "Play the original effects where available. Keep newer sounds and music unchanged.",
             "Use early menus and death screen. Hold Shift and click for individual screen options.",
             "Use Exalt artwork where available. Unmatched sprites keep their original art.",
-            "Mundane blocks abilities. Thirsty blocks potions from your inventory.",""
+            "Mundane blocks abilities. Thirsty blocks potions from your inventory.","",
+            "Show fame and gold gains above your character, like XP."
         };
         // Keep the retired graphics bits reserved for existing profiles.
         public const int Legacy=25,ProjectileGlow=26,Maxed=27,ClassicChat=28,FameRanks=29,LegacySounds=30,LegacyMenus=31,Exalt=32,
-            Mundane=33,Thirsty=34,Count=35;
+            Mundane=33,Thirsty=34,FameGain=35,Count=36;
         // Two profile bits make one four-state selector, matching the Easy client.
         static readonly string[] guardNames={"Off","Mundane","Thirsty","Both"};
         public int FameGuard { get { return (Values[Mundane]?1:0)|(Values[Thirsty]?2:0); } }

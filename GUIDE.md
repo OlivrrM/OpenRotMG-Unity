@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.11)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.12)
 
 ## Start playing
 
@@ -146,6 +146,8 @@ Approach the character changer to return to the roster. The name changer require
 The upper-right toolbar icon opens options in the Nexus and Vault and returns you to the Nexus in the field.
 
 Press Esc or Start to open Options. The six tabs are Controls, Hot Keys, Chat, Graphics, Sound and QoL. Esc and Start remain fixed. Switch tabs with the mouse, arrow keys or controller bumpers. Select a key on Windows to reassign it. Esc cancels rebinding. R resets the view to the diagonal camera. New desktop settings start with Allow Camera Rotation off, following the supplied Flash defaults. Turn it on under Controls for Q and E or controller bumpers. Existing saved rotation preferences carry over. On the console, controller rotation defaults to on. Assign Toggle Centering of Player in Controls. Assigning a key removes its previous action. F3 toggles a frame-time graph, frame rate, network traffic, tick rate, world coordinates, object counts, managed memory and camera information. Graphics includes Draw Shadows and Show Quest Portraits. Chat includes Text Bubbles. Losing focus releases input and clears autofire. It leaves the current screen open and the world running. F11 is retained as a Windows shortcut. Using a controller switches the settings to controller bindings and opens a controller keyboard for text entry. Mouse or keyboard input restores the desktop interface. The game continues online while menus are open.
+
+**Show fame gain** displays orange `+N Fame` and yellow `+N Gold` above your character. They scroll up like XP and stack when earned together. Loading a character, changing maps, spending gold or changing your account fame won’t trigger a popup.
 
 Damage Flash defaults to on. Other QoL options default to off. Saved preferences carry over. Item Tiers adds T0 and higher or UT to equipment. Mana Bar shows MP at your feet. When Health Bars is enabled, your own HP and MP bars stay together above the action. The HP bar hides at full health. Bag Previews uses only known item slots within five tiles. Potion Counts shows the number of doses available to each shortcut on the HP and MP bars.
 

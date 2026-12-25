@@ -150,7 +150,7 @@ namespace Tide.Net {
         internal int Illusion=-1;
         internal int HexForm;
         public int Id, Type;
-        public bool HasFame;
+        public bool HasFame,HasGold;
         public int Badge { get { return HasFame?FameRank.Of(Stat[57]):0; } }
         public bool Critical { get { return Kind.Player && Life>0 && Life*5L<Stat[0]; } }
         public float X,Y,TargetX,TargetY,Delay,Flash;
@@ -249,6 +249,7 @@ namespace Tide.Net {
         public float X,Y,Time;
         public float Lifetime=1;
         public int Condition;
+        public bool Reward;
         public Actor Target;
         public int Color;
     }
@@ -303,9 +304,20 @@ namespace Tide.Net {
         public void Say(string text) {
             AddMessage("",-1,"",text);
         }
-        public void Label(Actor a,string text,int col) {
+        public const int FameColor=0xff8000,GoldColor=0xffd600;
+        public bool ShowFameGain;
+        // A map snapshot (or a late first balance) establishes a baseline.
+        // Stat 39 is account fame, separate from the character's earned fame.
+        protected void SetRewardStat(Actor a,int key,int value,bool initial=false) {
+            bool gold=key==35;
+            int previous=a.Stat[key];
+            a.Stat[key]=value;
+            if(ShowFameGain&&!initial&&a.Id==Self&&previous>=0&&value>previous)
+                Label(a,"+"+(value-previous)+(gold?" Gold":" Fame"),gold?GoldColor:FameColor,true);
+        }
+        public void Label(Actor a,string text,int col,bool reward=false) {
             if(Labels.Count>40) Labels.RemoveAt(0);
-            Labels.Add(new EventLabel { X=a.X,Y=a.Y,Text=text,Color=col,Time=1f,Target=a });
+            Labels.Add(new EventLabel { X=a.X,Y=a.Y,Text=text,Color=col,Time=1f,Target=a,Reward=reward });
         }
         // Flash damage overlays use effect numbers, while stat 29 is a bit mask.
         static readonly string[] effects={null,null,"Quiet","Weak","Slowed","Sick","Dazed","Stunned",

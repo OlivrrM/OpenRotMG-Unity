@@ -181,6 +181,7 @@ namespace Tide {
             // Conditions can arrive together (e.g. Stunned, Speedy and Hexed
             // in the lab). Preserve the stagger and keep older captions above.
             statusRows.Clear();
+            float rewardRow=float.PositiveInfinity;
             for(int j=w.Labels.Count-1;j>=0;j--) {
                 EventLabel label=w.Labels[j];
                 if(label.Time>label.Lifetime) continue;
@@ -189,6 +190,13 @@ namespace Tide {
                 Definition d=subject==null?null:c.Catalog.Find(subject.HexForm!=0?subject.HexForm:subject.Type);
                 float height=d!=null&&d.Tiles.Length>0?d.Tiles[0].H*subject.Stat[2]*.001f:.8f;
                 float y=(p.y-height*size)/.6f-20-40*(1-label.Time/label.Lifetime);
+                // XP, fame and gold can arrive in either order on the same tick. Reserve
+                // a row above normal combat text and stack successive gains.
+                if(label.Reward) {
+                    if(!opt.Enabled(Options.FameGain)) continue;
+                    y=Mathf.Min(y-26,rewardRow);
+                    rewardRow=y-26;
+                }
                 if(subject!=null&&label.Condition!=0) {
                     float below;
                     if(statusRows.TryGetValue(subject,out below)) y=Mathf.Min(y,below-26);

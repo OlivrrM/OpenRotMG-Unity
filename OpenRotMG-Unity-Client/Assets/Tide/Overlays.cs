@@ -110,7 +110,7 @@ namespace Tide {
         public void Coin(bool gold,float x,float y,float diameter) {
             Frame f=Catalog.ObjectIcon(gold?225:224);
             if(f.W>0) Outline(f,Origin+x*Unit,y*Unit,diameter*Unit,diameter*Unit);
-            else Label(gold?"G":"F",x,y,16,gold?0xffd600:0xff8000);
+            else Label(gold?"G":"F",x,y,16,gold?World.GoldColor:World.FameColor);
         }
     }
     public sealed partial class Painter {

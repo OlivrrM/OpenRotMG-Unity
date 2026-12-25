@@ -282,7 +282,7 @@ namespace Tide.Net {
             RemoveLocalTarget(victim);
             if(victim.Kind.Solid||Tutorial) return;
             bool boss=victim.Type==King||victim.Type==0xd90||victim.Type==0x1740;
-            hero.Stat[57]=Score/1000;
+            SetRewardStat(hero,57,Score/1000);
             hero.Stat[58]=Account.NextFameGoal(hero.Stat[57]);
             if(boss||Kills==1||random.Next(4)==0) {
                 var bag=Leave(0x500,x,y,"Loot bag");
