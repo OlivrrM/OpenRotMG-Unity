@@ -3,6 +3,20 @@ using System.Collections.Generic;
 using System.IO;
 
 namespace Tide.Net {
+    // Build 111 bands, applied to current character fame (stat 57) for everyone.
+    public static class FameRank {
+        internal static readonly int[] Minimum={
+            1,13,32,63,114,190,300,457,674,
+            970,1366,1889,2573,3457,4590,6028,7842,10113,
+            12939,16435,20736,26001,32417,40200,49606,60926,74503,
+            90730,110062,133023,160214,192325,230147,274583,326663,387561
+        };
+        public static int Of(int fame) {
+            int pos=Array.BinarySearch(Minimum,fame);
+            return pos<0?~pos:pos+1;
+        }
+    }
+
     public sealed class Motion {
         public int Low,High;
         public byte Flags;
@@ -59,6 +73,9 @@ namespace Tide.Net {
 
     public sealed class Actor {
         public int Id, Type;
+        public bool HasFame;
+        public int Badge { get { return HasFame?FameRank.Of(Stat[57]):0; } }
+        public bool Critical { get { return Kind.Player && Life>0 && Life*5L<Stat[0]; } }
         public float X,Y,TargetX,TargetY,Delay,Flash;
         public int[] Palette;
         // An authoritative damage packet may be followed by a batched HP update.

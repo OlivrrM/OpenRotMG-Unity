@@ -371,6 +371,7 @@ namespace Tide {
             if(page==Page.Bag&&world!=null&&world.Me!=null) Inventory();
             painter.InventoryIndex=page==Page.Bag?selected:-1;
             painter.MapHover=page==Page.Playing;
+            c.FameRanks=options.Enabled(Options.FameRanks);
 #if UNITY_STANDALONE_WIN
             if(painter.LiquidProbe) painter.MapHover=false;
 #endif
@@ -462,16 +463,16 @@ namespace Tide {
                         yield return null;
                 }
                 if(remote!=null && remote.Ticks>=12) {
-                    int others=0,portals=0;
+                    int others=0,portals=0,withFame=0;
                     foreach(Actor a in remote.Actors.Values) {
                         if(a.Kind.Player) {
-                            if(a.Id!=remote.Self) { others++; a.Name="Guest"+others; }
+                            if(a.Id!=remote.Self) { others++; if(a.HasFame) withFame++; a.Name="Guest"+others; }
                             else a.Name="Guest";
                         }
                         if(a.Type==0x712 && a.Name.Length>0) portals++;
                     }
                     Debug.Log("TIDE live OK. Ticks "+remote.Ticks+" tiles "+remote.Tiles.Count+" actors "+remote.Actors.Count+
-                        " other players "+others+" realm portals "+portals);
+                        " other players "+others+" with fame "+withFame+" realm portals "+portals);
                     remote.Notice=0;
                     int merchants=0,renderable=0;
                     foreach(Actor actor in remote.Actors.Values) {
@@ -588,7 +589,7 @@ namespace Tide {
             island.Me.Place(44.5f,44.5f);island.Labels.Clear();
             yield return null; yield return new WaitForEndOfFrame(); Capture("Survival");
             Title(); Solo(); island.Labels.Clear(); island.Notice=0;
-            Go(Page.Options); optionsTab=5;selected=2;
+            Go(Page.Options); optionsTab=5;selected=11;
             yield return null; yield return new WaitForEndOfFrame(); Capture("Quality");
             Go(Page.Playing); reviewPad=false;options.Values[1]=false;island.Notice=0;
             island.Width=island.Height=89; island.Map="Vault"; island.Tiles.Clear();
@@ -768,6 +769,7 @@ namespace Tide {
             Definition arrow=c.Catalog.Projectile(0xa1c,0);
             if(arrow==null||arrow.Tiles.Length==0||c.Catalog.LightShape(arrow.Tiles[0]).Stretch<=0)
                 throw new InvalidOperationException("No directional arrow light");
+            if(EmissionFor(0x917,1)!=.29f) throw new InvalidOperationException("White Bullet glow");
             Debug.Log("TIDE directional arrow light OK");
             options.Values[0]=options.Values[9]=options.Values[16]=options.Values[18]=false;
             options.Values[Options.Legacy]=true;
@@ -775,7 +777,9 @@ namespace Tide {
                 throw new InvalidOperationException("Incomplete settings");
             var migration=new Profile { Flags=(1<<22)|(1<<23)|(1<<24), Temporary=true };
             var oldOptions=new Options(migration);
-            if(oldOptions.Values[Options.Legacy]||oldOptions.Values[0]) throw new InvalidOperationException("Retired graphics preferences");
+            if(oldOptions.Values[Options.Legacy]||oldOptions.Values[0]||oldOptions.Values[Options.Maxed]||
+                oldOptions.Values[Options.ClassicChat]||oldOptions.Values[Options.FameRanks])
+                throw new InvalidOperationException("Retired graphics preferences");
             if(!oldOptions.Enabled(Options.ProjectileGlow)||GraphicsCount()!=rows[3].Length-1)
                 throw new InvalidOperationException("Glow preference migration or visibility");
             oldOptions.Toggle(Options.ProjectileGlow);
@@ -836,6 +840,17 @@ namespace Tide {
                 else if(PoseDifference(walk,normal)<80) throw new InvalidOperationException("Missing attack pose");
             }
             hero.Walk=hero.Attack=0;
+            options.Values[Options.Legacy]=false;options.Values[Options.Maxed]=true;
+            options.Values[Options.FameRanks]=options.Values[Options.ClassicChat]=true;
+            island.Actors[1900].HasFame=true;island.Actors[1900].Stat[57]=12939;
+            hero.HasFame=true;hero.Stat[57]=190;hero.Stat[58]=400;
+            hero.Stat[0]=770;hero.Stat[3]=230;hero.Stat[49]=20;hero.Life=95;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Maxed");
+            options.Values[Options.Legacy]=true;
+            hero.Stat[21]=45;hero.Stat[49]=21;hero.Stat[57]=387561;
+            yield return null;yield return new WaitForEndOfFrame();Capture("MaxedLegacy");
+            options.Values[Options.FameRanks]=options.Values[Options.ClassicChat]=false;
+            options.Values[Options.Maxed]=false;options.Values[Options.Legacy]=true;
             Debug.Log("TIDE legacy walking and shooting match normal world frames");
             Go(Page.Options);optionsTab=3;selected=GraphicsCount()-1;
             yield return null;yield return new WaitForEndOfFrame();Capture("LegacyOptions");

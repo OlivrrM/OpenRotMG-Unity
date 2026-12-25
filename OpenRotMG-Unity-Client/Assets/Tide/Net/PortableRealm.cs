@@ -49,6 +49,7 @@ namespace Tide.Net {
             random=seed==0?new Random():new Random(seed);
             hero=new Actor(Self,training?0x30e:playerType,types.Get(training?0x30e:playerType));
             hero.Name=training?"Student":"Adventurer";
+            hero.HasFame=true;
             for(int i=0;i<8;i++) store[i]=-1;
             if(training) saved="";
             var a=new Account();int previous=LocalRoster(saved,a);
@@ -86,11 +87,17 @@ namespace Tide.Net {
             var d=pack.Heroes[hero.Type];
             for(int i=0;i<8;i++) {
                 int key=WorldPack.Stats[i];
+                s[WorldPack.Boosts[i]]=0;
                 s[key]=Math.Min(d.Limit[i],d.Value[i]+(s[7]-1)*d.Growth[i]/2);
             }
             for(int i=8;i<12;i++) {
                 int[] bonus;if(!pack.Bonuses.TryGetValue(s[i],out bonus)) continue;
-                for(int j=0;j<bonus.Length;j+=2) s[bonus[j]]+=bonus[j+1];
+                for(int j=0;j<bonus.Length;j+=2) {
+                    int index=Array.IndexOf(WorldPack.Stats,bonus[j]);
+                    if(index<0) continue;
+                    s[bonus[j]]+=bonus[j+1];
+                    s[WorldPack.Boosts[index]]+=bonus[j+1];
+                }
             }
             s[5]=50+100*(s[7]-1);s[39]=banked;s[58]=20;
             hero.Life=Math.Min(hero.Life,s[0]);hero.Mana=Math.Min(hero.Mana,s[3]);

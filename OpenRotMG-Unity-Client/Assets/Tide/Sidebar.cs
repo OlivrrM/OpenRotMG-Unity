@@ -7,11 +7,28 @@ namespace Tide {
         const int Gray=0xb3b3b3,GoldText=0xffdc85,Dark=0x363636;
         readonly Actor[] neighbors=new Actor[6];
         public int InventoryIndex=-1,HeldIndex=-1;
+        const int MaxGold=0xffdc46;
+        System.Collections.Generic.Dictionary<int,WorldPack.Starter> limits;
+        int maxMask,maxCount;
+        void UpdateCaps() {
+            maxMask=0;maxCount=-1;
+            if(!slotOptions.Enabled(Options.Maxed)) return;
+            if(limits==null) {
+                TextAsset source=Resources.Load<TextAsset>("PortableWorld");
+                if(source==null) return;
+                limits=WorldPack.Classes(source.bytes);
+                Resources.UnloadAsset(source);
+            }
+            WorldPack.Starter hero;
+            if(limits.TryGetValue(player.Type,out hero)) maxCount=hero.CountMaxed(player.Stat,out maxMask);
+        }
+        int StatInk(int id,int normal) { return (maxMask&(1<<id))==0?normal:MaxGold; }
         void Bar(int y,int color,string text,int value,int max,bool hover) {
             c.RectAt(12,y,176,16,0x545454);
             c.RectAt(12,y,176*Mathf.Clamp01((float)value/Mathf.Max(1,max)),16,color);
-            c.Label(text,14,y+1,14);
-            if(hover) c.Label(value+" / "+max,113,y+1,14,0xffffff,true,true,120);
+            int ink=y==256?StatInk(0,0xffffff):y==280?StatInk(3,0xffffff):0xffffff;
+            c.Label(text,14,y+1,14,ink);
+            if(hover) c.Label(value+" / "+max,113,y+1,14,ink,true,true,120);
         }
         public static int PointSlot(Vector2 p,bool wide,bool legacy=false) {
             float x=(p.x-(wide?520:440))/.6f-14,y=p.y/.6f-(legacy?343:364);
@@ -63,7 +80,7 @@ namespace Tide {
             int n=player.Stat[bonus];
             string value=player.Stat[stat]+(n!=0?" ("+(n>0?"+":"")+n+")":"");
             c.Label(label+" -",x-28,y,12,Gray,false,false,26);
-            c.Label(value,x,y,12,n>0?0x66cc33:n<0?0xff6666:Gray,true,false,55);
+            c.Label(value,x,y,12,StatInk(stat,n>0?0x66cc33:n<0?0xff6666:Gray),true,false,55);
         }
         void Closest(World w) {
             Session session=w as Session;
@@ -202,13 +219,14 @@ namespace Tide {
             }
         }
         void VintageBar(int y,int color,string label,int value,int maximum,bool hover) {
-            c.Label(label,54-c.Measure(label,12),y-2,12,0xffffff,true,false,48,false);
+            int ink=StatInk(y==253?0:3,0xffffff);
+            c.Label(label,54-c.Measure(label,12),y-2,12,ink,true,false,48,false);
             c.RectAt(60,y,120,9,0x202020);
             c.RectAt(60,y,120*Mathf.Clamp01((float)value/Mathf.Max(1,maximum)),9,color);
-            if(hover) c.Label(value+" / "+maximum,120,y-2,12,0xffffff,true,true,112);
+            if(hover) c.Label(value+" / "+maximum,120,y-2,12,ink,true,true,112);
         }
         void VintageStat(int x,int y,string name,int stat) {
-            c.Label(name+": "+player.Stat[stat],x,y,12,0xffffff,true,false,82,false);
+            c.Label(name+": "+player.Stat[stat],x,y,12,StatInk(stat,0xffffff),true,false,82,false);
         }
         void VintagePanel(Controls pad,float px,float py) {
             c.RectAt(0,0,8,600,0x222222);
@@ -224,7 +242,9 @@ namespace Tide {
                 c.Draw(front,c.Origin+24*.6f,217*.6f,24*.6f,24*.6f);
             }
             else c.Portrait(player.Type,24,217,24,previewClothing,previewTrim);
-            c.Label(player.Name==""?c.Catalog.Label(player.Type):player.Name,60,212,18,0xffffff,true,false,TouchDeck.Mobile?100:124,false);
+            int end=TouchDeck.Mobile?160:184;
+            c.Label(player.Name==""?c.Catalog.Label(player.Type):player.Name,60,212,18,0xffffff,true,false,end-60-(maxCount>=0?35:0),false);
+            if(maxCount>=0) c.Label(maxCount+"/8",end-16,214,14,MaxGold,true,true,33,false);
             if(TouchDeck.Mobile) c.Label("...",178,208,18,Gray,true,true);
             bool hover=!pad.Pad&&px>56&&px<184&&py>=232&&py<282;
             bool fame=player.Stat[7]>=20;
@@ -243,10 +263,12 @@ namespace Tide {
             c.RectAt(0,0,2,600,0x1d1d1d);
             float px=(pad.Pointer.x-right)/.6f,py=pad.Pointer.y/.6f;
             MapBox(w,pad);
+            UpdateCaps();
             if(c.Legacy) VintagePanel(pad,px,py);
             else {
                 c.Portrait(player.Type,10,204,20,previewClothing,previewTrim);
-                c.Label(player.Name==""?c.Catalog.Label(player.Type):player.Name,38,205,20,Gray,true,false,129);
+                c.Label(player.Name==""?c.Catalog.Label(player.Type):player.Name,38,205,20,Gray,true,false,maxCount>=0?92:129);
+                if(maxCount>=0) c.Label(maxCount+"/8",149,208,16,MaxGold,true,true,34);
                 bool safe=w.Map=="Nexus"||w.Map=="Vault"||w is Island&&((Island)w).Survival;
                 Frame wrench=c.Catalog.Interface(safe?5:6);
                 if(wrench.W>0) c.Outline(wrench,right+103,122,11,11);

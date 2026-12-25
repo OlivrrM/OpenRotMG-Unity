@@ -30,7 +30,7 @@ namespace Tide {
             atlas.filterMode=FilterMode.Bilinear; atlas.wrapMode=TextureWrapMode.Clamp; atlas.anisoLevel=0;
             atlas.SetPixels32(0,0,512,512,new Color32[512*512],0);
             Paint(0,0,0,0xffffff);
-            Alphabet(); Art();
+            Alphabet(); Art(); FameInsignia();
             if(pack==null) Packs();
             else { Catalog.Load(atlas,pack); Resources.UnloadAsset(pack); }
             if(ui!=null) { LoadScreen(ui); Resources.UnloadAsset(ui); }

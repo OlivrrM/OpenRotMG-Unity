@@ -152,9 +152,7 @@ namespace Tide {
             Details(w,pad,opt);
             if(w.Map=="Nexus") {
                 float rx=(right-c.Origin)/.6f-24,lx=(left-c.Origin)/.6f+6;
-                c.Bevel(lx,6,38,25,0,6,114);
-                c.Label(player.Stat[30].ToString(),lx+10,9,16,Gray,true,true,18);
-                c.RankStar(player.Stat[30],lx+18,9,17,false);
+                c.RankPanel(lx,player.Stat[30],player.Stat[57],114);
                 string credits=player.Stat[35].ToString(),fame=player.Stat[39].ToString();
                 float goldX=rx-c.Measure(credits,18,false)-6;
                 c.Label(credits,goldX,10,18,0xffffff,false); c.Coin(true,rx,10,16);
@@ -166,7 +164,7 @@ namespace Tide {
                 c.BoxAt(left,0,right-left,360,player.Condition(8)?0x000000:0xd31517,alpha);
             }
             chatCount=0;
-            if(w.Notice>0 && !opt.Values[9]) Messages(w,pad);
+            if(w.Notice>0 && !opt.Values[9]) Messages(w,pad,opt.Enabled(Options.ClassicChat));
             if(player.Condition(11)) Confusion();
             if(MapHover && InventoryIndex<0 && (pad.Pad||pad.TouchAim||!pad.OverPanel&&ChatTarget(w as Session,pad.Pointer)==null)) {
                 Vector2 p=new Vector2(FocusX,focusY)+new Vector2(pad.ScreenAim.x,pad.ScreenAim.y*PitchCos)*pad.Reach*size;
@@ -323,9 +321,11 @@ namespace Tide {
             if(d.Connected!=0) { ConnectedWall(a,d,f); return; }
             if(d.Cap.W!=0) { Wall(a.X,a.Y,f,d.Cap,Mathf.Max(.4f,a.Stat[2]*.01f),projecting?Connections(a):0,enhanced&&!projecting&&!opt.Values[13]); return; }
             int alpha=a.Condition(13)?94:255;
+            int first=c.QuadCount;
             c.Outline(f,sx,foot-sh,sw,sh,flip,a.Flash>0?0xff5959:0xffffff,alpha,4,a.Kind.Player&&a.Stat[59]!=-1);
             if(a.Kind.Player) {
                 c.Costume(f,sx,foot-sh,scale,flip,a==player?previewClothing:a.Stat[32],a==player?previewTrim:a.Stat[33],alpha);
+                if(!projecting&&a.Critical) c.CriticalFrom(first);
             }
             if(projecting) return;
             c.Depth=0;

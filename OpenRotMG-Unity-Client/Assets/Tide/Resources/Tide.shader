@@ -23,12 +23,16 @@ Shader "Tide/Coast" {
    float4 _Lamp, _Beacon, _Fire;
    float _Lit, _StageEdge;
    struct Input { float4 pos:POSITION; float2 uv:TEXCOORD0; float2 mode:TEXCOORD1; float2 origin:TEXCOORD2; float2 span:TEXCOORD3; fixed4 tint:COLOR; };
-   struct Output { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float4 screen:TEXCOORD1; float4 frame:TEXCOORD2; fixed4 tint:COLOR; };
+   struct Output { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float4 screen:TEXCOORD1; float4 frame:TEXCOORD2; fixed4 tint:COLOR; half pulse:TEXCOORD3; };
    Output vert(Input i) {
     Output o;
     o.pos=mul(UNITY_MATRIX_MVP,i.pos);
     o.uv=i.uv;
     o.screen=float4(i.pos.x,360-i.pos.y,i.mode);
+    // Flash uses a ten-step additive red transform before outlining.
+    half critical=step(i.mode.x,-12.0);
+    o.screen.z+=16*critical;
+    o.pulse=critical*floor(abs(sin(_Time.y*5))*10)*(12.8/255.0);
     o.frame=float4(i.origin,i.span);
     o.tint=i.tint;
     return o;
@@ -186,7 +190,7 @@ Shader "Tide/Coast" {
       return fixed4(mode< -3.5 ? (1-rim):0,0,0,alpha);
      }
      half shade=saturate((f.w*.5-uv.y)/(f.w*.5+12*radius))*(40.0/255.0);
-     body.rgb=max(0,body.rgb-shade);
+     body.rgb=max(0,saturate(body.rgb+half3(1,-1,-1)*i.pulse)-shade);
      if(mode> -2.5 || _Lit<.5) return body*i.tint;
      #if defined(SHADER_API_XBOX360)
      // Returning here avoids merging the outline coverage branches with the scrolling-tile path.
@@ -232,6 +236,9 @@ Shader "Tide/Coast" {
     fixed4 c=tex2Dlod(_MainTex,float4(uv,0,0))*i.tint;
     clip(c.a-.001);
     if(mode<-.5) c.rgb=i.tint.rgb;
+    #if !defined(TIDE_FLOOR)
+    c.rgb=saturate(c.rgb+half3(1,-1,-1)*i.pulse);
+    #endif
     if(mode<.5 || mode>5.5 || _Lit<.5) return c;
     half key=illuminate(p,_Lamp);
     half fill=illuminate(p,_Beacon);
@@ -271,14 +278,14 @@ Shader "Tide/Coast" {
      half2 glint=n-half2(.16,-.21);
      // Concentrate the glints along a broad sun path in world space.
      half ray=1-smoothstep(.1,3.9,abs(dot(w-_Center.xy,float2(.84,-.54))));
-     half sun=1-smoothstep(.001,.018,dot(glint,glint));
+     half sun=1-smoothstep(.0015,.022,dot(glint,glint));
      half caustic=1-smoothstep(.008,.08,abs(waves.w+waves.z*.35-.69));
      half3 water=lerp(half3(.13,.65,.63),half3(.055,.245,.47),depth);
      water=lerp(c.rgb,water,.48)*(.88+.18*waves.z);
-     water+=sky*sky*half3(.075,.11,.14)+sun*half3(.18,.17,.12)+caustic*(1-depth)*.105;
+     water+=sky*sky*half3(.075,.11,.14)+sun*half3(.23,.216,.16)+caustic*(1-depth)*.105;
      half runup=sin(8*bank.a-1.34*_Time.y+waves.g*1.45+.65*sin(dot(w,float2(1.15,.86))+.52*_Time.y));
      half foam=smoothstep(.59,.99,runup)*smoothstep(.025,.34,bank.a);
-     water+=half3(.27,.22,.125)*ray*ray*(.13+.87*sun);
+     water+=half3(.44,.37,.225)*ray*ray*(.13+.87*sun);
      half crest=smoothstep(.016,.18,length(wake.xy)+abs(wake.z)*.44);
      water+=half3(.13,.21,.24)*crest+clamp(wake.z*1.7,-.14,.12);
      c.rgb=lerp(water,sand,bank.a*1.15)+foam*half3(.16,.20,.19);

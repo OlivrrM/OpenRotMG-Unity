@@ -37,6 +37,60 @@ namespace Tide {
             vertices[i+1]=new Vector3(root.x-n.x,360-root.y+n.y,Depth);
             vertices[i+2]=vertices[i+3]=new Vector3(tip.x,360-tip.y,Depth);
         }
+        public bool FameRanks;
+        static readonly string[] metals={"Bronze","Steel","Gold","Platinum"};
+        readonly string[] badgeNames=new string[36];
+        static readonly int[] metalColors={0xd96216,0x8e9bdd,0xd9a110,0xffffff};
+        // The nine silhouettes from the supplied pre-star chart. Grades 4-6
+        // reverse the first three chevrons. Slots 127-135 sit between the fonts.
+        void FameInsignia() {
+            for(int r=0;r<badgeNames.Length;r++) badgeNames[r]=metals[r/9]+" "+(r%9+1);
+            int[][] shapes={
+                new[]{129,195,231,255,255,126,60,24},
+                new[]{195,231,126,60,219,231,126,60,24},
+                new[]{129,195,102,189,219,102,189,219,102,60,24},
+                new[]{12,30,63,63,30,12},
+                new[]{48,120,252,510,1023,1023,510,252,120,48},
+                new[]{96,240,504,1020,1950,3855,3855,1950,1020,504,240,96}
+            };
+            for(int k=0;k<9;k++) {
+                int[] rows=shapes[k<6?k%3:k-3];
+                int width=k<6?8:k==6?6:k==7?10:12;
+                for(int j=0;j<rows.Length;j++) {
+                    int bits=rows[k>=3&&k<6?rows.Length-1-j:j];
+                    for(int i=0;i<width;i++) if((bits&(1<<i))!=0)
+                        Paint(127+k,(16-width)/2+i,(16-rows.Length)/2+j,0xffffff);
+                }
+            }
+        }
+        void Insignia(int rank,float x,float y,float size) {
+            if(rank<=0) return;
+            int slot=127+(rank-1)%9;
+            Sprite(slot,Origin+x*Unit,(y+1)*Unit,size*Unit,0,false,0,195);
+            Sprite(slot,Origin+x*Unit,y*Unit,size*Unit,0,false,metalColors[(rank-1)/9]);
+        }
+        public void PlayerRank(Actor who,float x,float y) {
+            if(!FameRanks) { RankStar(who.Stat[30],x,y);return; }
+            if(who.Badge==0) return;
+            Soft(Origin+(x+8)*Unit,(y+8)*Unit,16,16,225);
+            Bevel(x,y,16,16,0x121212,4,165);
+            Insignia(who.Badge,x,y,16);
+        }
+        public void RankPanel(float x,int stars,int fame,int opacity=125) {
+            if(!FameRanks) {
+                Bevel(x,6,38,25,0,6,opacity);
+                Label(stars.ToString(),x+10,9,16,0xb3b3b3,true,true,18);
+                RankStar(stars,x+18,9,17,false);
+                return;
+            }
+            int rank=FameRank.Of(fame);
+            if(rank==0) return;
+            int metal=(rank-1)/9;
+            string title=badgeNames[rank-1];
+            Bevel(x,6,Measure(title,16)+34,25,0,6,165);
+            Insignia(rank,x+3,8,20);
+            Label(title,x+26,9,16,metalColors[metal]);
+        }
         public void RankStar(int stars,float x,float y,float diameter=16,bool backing=true) {
             int color=stars==-2?0x373737:stars<0?0xaaaaaa:stars<13?0x8a98de:stars<26?0x314ddb:stars<39?0xc1272d:stars<52?0xf7931e:stars<65?0xffff00:0xffffff;
             if(backing) {
@@ -170,9 +224,10 @@ namespace Tide {
                 }
                 if(a==player||!a.Kind.Player||a.Name.Length==0) continue;
                 Vector2 p=Project(a.X,a.Y);
-                float width=Mathf.Min(120,c.Measure(a.Name,16)),x=(p.x-c.Origin)/.6f-(width+20)/2,y=p.y/.6f+5;
-                c.RankStar(a.Stat[30],x,y);
-                c.Label(a.Name,x+20,y,16,NameColor(a),true,false,120);
+                int gap=c.FameRanks&&a.Badge==0?0:20;
+                float width=Mathf.Min(120,c.Measure(a.Name,16)),x=(p.x-c.Origin)/.6f-(width+gap)/2,y=p.y/.6f+5;
+                c.PlayerRank(a,x,y);
+                c.Label(a.Name,x+gap,y,16,NameColor(a),true,false,120);
             }
             if(!opt.Values[14]) foreach(Actor a in visible) {
                 if(a.SpeechLeft>0) Bubble(a,a.Speech,a.SpeechColor,a.SpeechFill,a.SpeechBorder,false);
@@ -272,7 +327,7 @@ namespace Tide {
             }
             return null;
         }
-        void Messages(World w,Controls pad) {
+        void Messages(World w,Controls pad,bool classic) {
             int end=w.ChatLog.Count-w.Scroll;
             float start=(left-c.Origin)/.6f+5;
             int row=0;
@@ -281,9 +336,10 @@ namespace Tide {
                 bool npc=m.Name.StartsWith("#"),sys=m.Name==""||m.Name.StartsWith("*")||m.Name.StartsWith("@");
                 bool tell=m.To!=""&&m.To!="*Guild*";
                 int color=m.To=="*Guild*"?0x66ff66:tell?0x66ffff:0xffffff;
-                if(sys) color=c.Legacy&&m.Name!="*Error*"?0xffff00:m.Name=="*Error*"?0xff3333:m.Name=="@ANNOUNCEMENT"?0xffcc00:m.Name=="*Discord*"?0x9999ff:0x1438ff;
-                string prefix=sys?"":"<"+(npc?m.Name.Substring(1):m.Name)+"> ";
-                float x=start+(m.Stars>=0&&!sys&&!npc?18:0);
+                if(sys) color=(classic||c.Legacy)&&m.Name!="*Error*"?0xffff00:m.Name=="*Error*"?0xff3333:m.Name=="@ANNOUNCEMENT"?0xffcc00:m.Name=="*Discord*"?0x9999ff:0x1438ff;
+                string prefix=sys?"":classic&&!npc?m.Name+": ":"<"+(npc?m.Name.Substring(1):m.Name)+"> ";
+                bool badge=c.FameRanks?m.Speaker!=null&&m.Speaker.Badge>0:m.Stars>=0;
+                float x=start+(badge&&!sys&&!npc?18:0);
                 float offset=Mathf.Min(175,c.Measure(prefix,14));
                 int cut=m.Body.Length;
                 if(c.Measure(m.Body,14)>480-offset) {
@@ -295,7 +351,10 @@ namespace Tide {
                     row++;
                 }
                 float y=(c.Legacy?582:568)-row*(c.Legacy?16:20);
-                if(x>start) c.RankStar(m.Stars,start,y);
+                if(x>start) {
+                    if(c.FameRanks) c.PlayerRank(m.Speaker,start,y);
+                    else c.RankStar(m.Stars,start,y);
+                }
                 if(!sys) {
                     bool hover=false;
                     Actor speaker=m.Speaker;

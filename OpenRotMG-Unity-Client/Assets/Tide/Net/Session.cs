@@ -61,6 +61,7 @@ namespace Tide.Net {
                     }
                     if(type<0 && key==7 && value>a.Stat[7]) LevelUp(a);
                     if(type<0 && id==Self && key==6 && value>a.Stat[6]) Label(a,"+"+(value-a.Stat[6])+" XP",0x98ea62);
+                    if(key==57) a.HasFame=true;
                     a.Stat[key]=value;
                 }
             }

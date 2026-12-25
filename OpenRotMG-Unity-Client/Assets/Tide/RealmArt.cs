@@ -181,6 +181,7 @@ namespace Tide {
         // independent of the projectile's palette or the current language.
         static float AttackEmission(int id) {
             if(id==0x96) return 0; // Invisible
+            if(id==0x3b) return .29f; // Pale White Bullet, lofiObj2 frame 0x40
             if((id>=0x02&&id<=0x05) || (id>=0x0e&&id<=0x13) || // magic and elemental bolts
                (id>=0x15&&id<=0x1a) || (id>=0x1c&&id<=0x29) || // stars and magic missiles
                (id>=0x44&&id<=0x4b) || (id>=0x52&&id<=0x59) || // spinners, beams, fire and ice

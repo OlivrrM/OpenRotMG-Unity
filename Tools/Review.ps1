@@ -1,8 +1,9 @@
-param([switch]$Live,[switch]$Display,[switch]$Solo,[switch]$Compact)
+param([switch]$Live,[switch]$Display,[switch]$Solo,[switch]$Compact,[switch]$Win64)
 if($Solo -and $Live) { throw "Use a separate run for each server" }
 $ErrorActionPreference="Stop"
 $root=Split-Path $PSScriptRoot
-$exe=Join-Path $root "Builds\Windows\OpenRotMG-Unity.exe"
+$target=if($Win64) {"Windows64"} else {"Windows"}
+$exe=Join-Path $root "Builds\$target\OpenRotMG-Unity.exe"
 $log=Join-Path $root "Logs\Review.log"
 $old=$env:OPENSSL_ia32cap
 try {

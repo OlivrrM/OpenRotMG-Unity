@@ -152,9 +152,8 @@ namespace Tide {
         }
         bool AccountHeader(bool roster) {
             Speaker();
-            c.Bevel(36,6,38,25,0,6,125);
-            c.Label(account.Stars.ToString(),46,9,16,Silver,true,true,18);
-            c.RankStar(account.Stars,54,9,17,false);
+            int current=lastHero>=0&&lastHero<account.Characters.Count?account.Characters[lastHero].Fame:0;
+            c.RankPanel(36,account.Stars,current);
             if(localGame) {
                 c.Label("Singleplayer",739,7,18,Silver,false,true,150);
             } else if(password.Length==0) {

@@ -18,9 +18,9 @@ namespace Tide {
 #endif
             new int[]{-12,-8,-11},
 #if UNITY_ANDROID && !UNITY_EDITOR
-            new int[]{-4,-5,-17,-18,-19,-20,-21,-22}
+            new int[]{-4,-5,-17,-18,-19,-20,-21,-22,-1-Options.Maxed,-1-Options.ClassicChat,-1-Options.FameRanks}
 #else
-            new int[]{-2,-4,-5,-17,-18,-19,-20,-21,-22,-6,-7}
+            new int[]{-2,-4,-5,-17,-18,-19,-20,-21,-22,-6,-7,-1-Options.Maxed,-1-Options.ClassicChat,-1-Options.FameRanks}
 #endif
         };
         static readonly string[] gamepad={"Left stick","Right stick","RT","","LB","RB","RS click","LT","X","A","Y","LS click",

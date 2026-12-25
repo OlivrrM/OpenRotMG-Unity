@@ -164,7 +164,7 @@ namespace Tide {
                 float y=Mathf.Clamp(mouse.y-16,4,164);
                 c.Bevel(-181,y,177,34,0x222222);
                 c.Emblem(best.Type,-176,y+5,24,C.Friend);
-                c.RankStar(best.Stat[30],-146,y+8);
+                c.PlayerRank(best,-146,y+8);
                 c.Label(best.Name+(nearby>1?" +"+(nearby-1):""),-126,y+7,16,NameColor(best),true,false,116);
             }
         }
@@ -204,7 +204,7 @@ namespace Tide {
                 if(hover&&i!=selected) c.RectAt(-225,top,213,32,0x464646);
                 if(i==selected) c.RectAt(-225,top,213,32,0x545454);
                 c.Emblem(a.Type,-220,top+4,24,C.Friend);
-                c.RankStar(a.Stat[30],-189,top+8);
+                c.PlayerRank(a,-189,top+8);
                 c.Label(a.Name,-169,top+6,16,a.Stat[56]>0?0xffdc00:0xdddddd,true,false,106);
                 c.Label("Lv "+a.Stat[7],-41,top+7,14,Silver,false,true,54);
                 if(hover&&Ready&&controls.Click) choose=true;

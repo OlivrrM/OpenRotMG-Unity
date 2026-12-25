@@ -9,9 +9,33 @@ namespace Tide.Net {
         public const int Hub=0,Land=1,Pirate=2,Lair=3,Vault=4,Lesson=5,Kitchen=6,Chamber=7;
         internal static readonly string[] Names={"Nexus","Realm","Pirate Cave","Undead Lair","Vault","Tutorial","Kitchen","Oryx's Chamber"};
         internal static readonly int[] Stats={0,3,20,21,22,28,26,27};
+        internal static readonly int[] Boosts={46,47,48,49,50,53,51,52};
+        // The online HUD needs only the class table at the front of the portable pack.
+        static Dictionary<int,Starter> ReadClasses(BinaryReader r) {
+            if(r.ReadInt32()!=0x504f5231) throw new InvalidDataException();
+            var classes=new Dictionary<int,Starter>();
+            for(int h=r.ReadUInt16();h>0;h--) {
+                int type=r.ReadUInt16();
+                var v=new Starter {Weapon=r.ReadInt16(),Ability=r.ReadInt16()};
+                for(int i=0;i<8;i++) {v.Value[i]=r.ReadUInt16();v.Limit[i]=r.ReadUInt16();v.Growth[i]=r.ReadByte();}
+                classes.Add(type,v);
+            }
+            return classes;
+        }
+        internal static Dictionary<int,Starter> Classes(byte[] source) {
+            using(var r=new BinaryReader(new MemoryStream(source))) return ReadClasses(r);
+        }
         internal class Starter {
             public int Weapon,Ability;
             public readonly int[] Value=new int[8],Limit=new int[8],Growth=new int[8];
+            public int CountMaxed(int[] stats,out int mask) {
+                int total=0;mask=0;
+                for(int i=0;i<8;i++) {
+                    if(stats[Stats[i]]-stats[Boosts[i]]<Limit[i]) continue;
+                    mask|=1<<Stats[i];total++;
+                }
+                return total;
+            }
         }
         internal struct Tile {
             public int Ground,Type,Size,Zone;
@@ -22,7 +46,7 @@ namespace Tide.Net {
             public int[] Starts,Offsets;
             public Tile[] Palette;
         }
-        internal readonly Dictionary<int,Starter> Heroes=new Dictionary<int,Starter>();
+        internal readonly Dictionary<int,Starter> Heroes;
         internal readonly Dictionary<int,int[]> Bonuses=new Dictionary<int,int[]>();
         readonly Dictionary<int,List<int>> gear=new Dictionary<int,List<int>>();
         internal readonly MapData[] Maps=new MapData[8];
@@ -30,13 +54,7 @@ namespace Tide.Net {
         public WorldPack(byte[] source) {
             bytes=source;
             using(var r=new BinaryReader(new MemoryStream(bytes))) {
-                if(r.ReadInt32()!=0x504f5231) throw new InvalidDataException();
-                for(int h=r.ReadUInt16();h>0;h--) {
-                    int type=r.ReadUInt16();
-                    var v=new Starter {Weapon=r.ReadInt16(),Ability=r.ReadInt16()};
-                    for(int i=0;i<8;i++) {v.Value[i]=r.ReadUInt16();v.Limit[i]=r.ReadUInt16();v.Growth[i]=r.ReadByte();}
-                    Heroes.Add(type,v);
-                }
+                Heroes=ReadClasses(r);
                 for(int h=r.ReadUInt16();h>0;h--) {
                     int type=r.ReadUInt16(),slot=r.ReadInt16(),tier=r.ReadInt16();
                     int[] values=new int[r.ReadByte()*2];

@@ -283,7 +283,35 @@ class Checks {
     static void PortableChecks(Types types) {
         var pack=new WorldPack(File.ReadAllBytes("OpenRotMG-Unity-Client/Assets/Tide/Resources/PortableWorld.bytes"));
         Check(pack.Heroes.Count==13,"starter catalog");
+        Check(FameRank.Minimum.Length==36&&FameRank.Of(int.MaxValue)==36,"all four fame tiers");
+        for(int i=0;i<36;i++) {
+            Check(FameRank.Of(FameRank.Minimum[i]-1)==i,"one below badge cutoff");
+            Check(FameRank.Of(FameRank.Minimum[i])==i+1,"inclusive badge cutoff");
+        }
+        Actor critical=new Actor(1,0x30e,types.Get(0x30e));
+        critical.Stat[39]=387561;critical.Stat[30]=65;
+        Check(critical.Badge==0,"missing fame has no badge");
+        critical.HasFame=true;critical.Stat[57]=970;
+        Check(critical.Badge==10,"current fame only");
+        critical.Stat[57]=0;
+        Check(critical.Badge==0,"unranked");
+        critical.Stat[0]=500;critical.Life=100;
+        Check(!critical.Critical,"exactly one fifth is safe");
+        critical.Life=99;
+        Check(critical.Critical,"pulse below one fifth");
+        critical.Life=0;
+        Check(!critical.Critical,"no pulse after death");
         foreach(int type in pack.Heroes.Keys) {
+            var starter=pack.Heroes[type];
+            var sheet=new int[66];
+            int mask;
+            for(int k=0;k<8;k++) sheet[WorldPack.Stats[k]]=starter.Limit[k];
+            Check(starter.CountMaxed(sheet,out mask)==8,"all stats at class limits");
+            for(int k=0;k<8;k++) {
+                sheet[WorldPack.Boosts[k]]=1;
+                Check(starter.CountMaxed(sheet,out mask)==7&&(mask&(1<<WorldPack.Stats[k]))==0,"equipment does not count toward cap");
+                sheet[WorldPack.Boosts[k]]=0;
+            }
             var hero=new Island(types,pack,"",type,false,2);
             Check(hero.Me.Type==type&&hero.Me.Life>0&&hero.Me.Mana>0&&hero.Me.Stat[8]>0&&hero.Me.Stat[9]>0,"class starter kit");
             hero.Shoot(0);hero.Use(1,77.5f,70.5f);hero.Step(.02f,0,0);

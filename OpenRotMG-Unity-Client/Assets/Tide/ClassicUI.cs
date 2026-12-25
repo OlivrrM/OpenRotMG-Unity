@@ -206,6 +206,10 @@ namespace Tide {
                 origins[i+k]=at; spans[i+k]=span;
             }
         }
+        // Reserve -16..-20 for a critical player's pose and all of its textile quads.
+        public void CriticalFrom(int start) {
+            for(int i=start*4;i<count;i++) modes[i].x-=16;
+        }
         // Conform text and translucent overlays to the same projected plane as the floor.
         public void GroundDepth(int start,float foot,float depth) {
             // Separate successive translucent quads to prevent the shadow under

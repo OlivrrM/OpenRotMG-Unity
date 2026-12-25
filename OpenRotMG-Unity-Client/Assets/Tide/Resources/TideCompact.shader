@@ -18,12 +18,16 @@ Shader "Tide/Compact" {
    float4 _MainTex_TexelSize;
    float _StageEdge;
    struct Input { float4 pos:POSITION; float2 uv:TEXCOORD0; float2 mode:TEXCOORD1; float2 origin:TEXCOORD2; float2 span:TEXCOORD3; fixed4 tint:COLOR; };
-   struct Output { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float4 screen:TEXCOORD1; float4 frame:TEXCOORD2; fixed4 tint:COLOR; };
+   struct Output { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float4 screen:TEXCOORD1; float4 frame:TEXCOORD2; fixed4 tint:COLOR; half pulse:TEXCOORD3; };
    Output vert(Input i) {
     Output o;
     o.pos=mul(UNITY_MATRIX_MVP,i.pos);
     o.uv=i.uv;
     o.screen=float4(i.pos.x,360-i.pos.y,i.mode);
+    // Flash uses a ten-step additive red transform before outlining.
+    half critical=step(i.mode.x,-12.0);
+    o.screen.z+=16*critical;
+    o.pulse=critical*floor(abs(sin(_Time.y*5))*10)*(12.8/255.0);
     o.frame=float4(i.origin,i.span);o.tint=i.tint;return o;
    }
    fixed4 sampleCell(float2 q,float4 f) {
@@ -44,6 +48,7 @@ Shader "Tide/Compact" {
     } else if(mode< -1.5) {
      float2 lo=floor(uv-i.screen.w),hi=floor(uv+i.screen.w);
      fixed4 pixel=sampleCell(floor(uv),i.frame);
+     pixel.rgb=saturate(pixel.rgb+half3(1,-1,-1)*i.pulse);
      fixed a=max(sampleCell(lo,i.frame).a,sampleCell(hi,i.frame).a);
      a=max(a,max(sampleCell(float2(lo.x,hi.y),i.frame).a,sampleCell(float2(hi.x,lo.y),i.frame).a));
      body*=pixel.a>.001?pixel:fixed4(0,0,0,a);
@@ -64,6 +69,7 @@ Shader "Tide/Compact" {
      if(mode<5.5||mode>7.5) uv=(floor(uv*_MainTex_TexelSize.zw)+.5)*_MainTex_TexelSize.xy;
      fixed4 ink=tex2D(_MainTex,uv);
      if(mode>=-.5) body.rgb*=ink.rgb;
+     body.rgb=saturate(body.rgb+half3(1,-1,-1)*i.pulse);
      body.a*=ink.a;
     }
     clip(body.a-.001);return body;

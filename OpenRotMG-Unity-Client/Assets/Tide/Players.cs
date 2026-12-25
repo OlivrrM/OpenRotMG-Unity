@@ -60,7 +60,7 @@ namespace Tide {
             c.Label("x",-18,top+6,20,Silver,true,true);
             if(single) {
                 c.Emblem(person.Type,-217,top+8,24);
-                c.RankStar(person.Stat[30],-185,top+11);
+                c.PlayerRank(person,-185,top+11);
                 c.Label(person.Name,-164,top+9,18,person.Stat[56]>0?0xffdc00:Silver,true,false,128);
             } else c.Label("Players",-213,top+9,18);
             if(n==0) c.Label("No other players nearby",-213,top+45,16,Silver,false);
@@ -90,7 +90,7 @@ namespace Tide {
                         if(i>=3&&remote.EditContact(person,i==4)) Go(Page.Playing);
                     } else if(a!=null) {
                         c.Emblem(a.Type,-213,t+4,22);
-                        c.RankStar(a.Stat[30],-183,t+7);
+                        c.PlayerRank(a,-183,t+7);
                         c.Label(a.Name,-163,t+6,16,a.Stat[56]>0?0xffdc00:0xdddddd,true,false,139);
                         if(hit) { person=a;Go(Page.Player); }
                     } else {

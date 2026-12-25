@@ -89,6 +89,23 @@ namespace Tide {
         }
         [MenuItem("OpenRotMG-Unity/Build Windows")]
         public static void Windows() { Build(BuildTarget.StandaloneWindows, "Windows/"+Harbour.GameName+".exe"); }
+        [MenuItem("OpenRotMG-Unity/Build Windows x64")]
+        public static void Windows64() { Build(BuildTarget.StandaloneWindows64, "Windows64/"+Harbour.GameName+".exe"); }
+        public static void Targets() {
+            // Unity 5.4 keeps the two checks used by its Build Settings window internal.
+            var flags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static;
+            var installed=typeof(BuildPipeline).GetMethod("IsBuildTargetSupported",flags);
+            var licensed=typeof(BuildPipeline).GetMethod("LicenseCheck",flags);
+            foreach(BuildTarget t in Enum.GetValues(typeof(BuildTarget))) {
+                if((int)t<0) continue;
+                BuildTargetGroup group=BuildPipeline.GetBuildTargetGroup(t);
+                if(group==BuildTargetGroup.Unknown) continue;
+                bool available=(bool)installed.Invoke(null,new object[]{group,t});
+                bool allowed=(bool)licensed.Invoke(null,new object[]{t});
+                Debug.Log("TIDE target "+t+" installed="+available+" licensed="+allowed);
+            }
+            Debug.Log("TIDE ready");
+        }
         [MenuItem("OpenRotMG-Unity/Build Xbox 360")]
         public static void ConsoleBuild() {
             if(!File.Exists("Assets/Plugins/TideTls.xex")||!File.Exists("Assets/Plugins/TideTls.def"))
@@ -127,8 +144,8 @@ namespace Tide {
         [MenuItem("OpenRotMG-Unity/Build Android")]
         public static void Android() {
             PlayerSettings.bundleIdentifier="org.openrotmg.unityclient";
-            PlayerSettings.bundleVersion="0.4.6";
-            PlayerSettings.Android.bundleVersionCode=406;
+            PlayerSettings.bundleVersion="0.4.7";
+            PlayerSettings.Android.bundleVersionCode=407;
             PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel9;
             PlayerSettings.Android.targetDevice=AndroidTargetDevice.ARMv7;
             PlayerSettings.Android.forceInternetPermission=true;
@@ -148,7 +165,7 @@ namespace Tide {
             if (target==BuildTarget.XBOX360 && String.IsNullOrEmpty(PlayerSettings.xboxTitleId))
                 PlayerSettings.xboxTitleId=LocalTitle;
             if (!File.Exists(StartScene)) throw new InvalidOperationException("Run OpenRotMG-Unity / Prepare project first.");
-            if(target==BuildTarget.StandaloneWindows) WindowsIcon();
+            if(target==BuildTarget.StandaloneWindows||target==BuildTarget.StandaloneWindows64) WindowsIcon();
             string path = Path.GetFullPath(Path.Combine("../Builds",output));
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string errors = BuildPipeline.BuildPlayer(new string[] { StartScene },path,target,BuildOptions.None);
