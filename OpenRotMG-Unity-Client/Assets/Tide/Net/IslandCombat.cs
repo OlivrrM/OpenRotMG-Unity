@@ -22,6 +22,7 @@ namespace Tide.Net {
                 if(cooldown>0) return;
                 if(hero.Mana<k.Cost) { Cue(-1,5); return; }
                 hero.Mana-=k.Cost; cooldown=Math.Max(.2f,k.Cooldown);
+                if(Portable&&LocalAbility(item,x,y)) return;
                 for(int i=0;i<20;i++) Launch(Self,bullet++,x,y,Tau*i/20,types.Shot(item,0),false,true,item);
                 hero.Aim((float)Math.Atan2(y-hero.Y,x-hero.X));
 
@@ -37,6 +38,7 @@ namespace Tide.Net {
         void Kill(Actor a) {
             bool king=a.Type==King,admiral=a.Type==Admiral;
             int gain=king?240:admiral?65:a.Type==0x60a?22:10;
+            if(Portable) gain=a.Kind.Solid?0:Math.Min(2000,Math.Max(5,a.Kind.Hp/10));
             Score+=gain; Kills++; Dirty=true;
             int[] s=hero.Stat; s[6]+=gain;
             if(s[7]<20 && s[6]>=s[5]) {
@@ -46,6 +48,7 @@ namespace Tide.Net {
             } else Label(hero,"+"+gain+" XP",0x8bf451);
             Actors.Remove(a.Id);
             int x=(int)a.X,y=(int)a.Y;
+            if(Portable) {LocalKill(a,x,y);return;}
             if(Survival) {
                 if(random.Next(7)==0&&Actors.Count<670) {
                     Actor cache=Add(0x500,x,y,"Supplies");
@@ -85,6 +88,7 @@ namespace Tide.Net {
             float d=(float)Math.Sqrt(a.Distance2(hero.X,hero.Y));
             if(Survival) { Chase(a,dt,d); return; }
             bool king=a.Type==King,melee=a.Type<=0x601;
+            if(Portable) {king=king||a.Type==0xd90||a.Type==0x1740;melee=types.Shot(a.Type,0).High<=0;}
             if(d>(king?10:8)) return;
             float angle=(float)Math.Atan2(hero.Y-a.Y,hero.X-a.X);
             float speed=melee?(d>.85f?2.5f:0):d>4.5f?1.85f:d<2.5f?-.8f:0;
@@ -92,6 +96,13 @@ namespace Tide.Net {
             Move(a,dt*(float)(Math.Cos(angle)*speed-Math.Sin(angle)*sway),
                    dt*(float)(Math.Sin(angle)*speed+Math.Cos(angle)*sway));
             if((a.Delay-=dt)>0||melee&&d>2) return;
+            if(Portable&&melee) {
+                if(d<1.2f) {
+                    hero.Life=Math.Max(0,hero.Life-Math.Max(2,Math.Min(50,a.Kind.Hp/15)-hero.Stat[21]));
+                    Hurt=.27f;if(hero.Life==0) Ended=Dirty=true;
+                }
+                a.Delay=.6f;return;
+            }
             bool burst=king && ((int)(elapsed*1.2f)%3!=0);
             int count=burst?12:king?5:a.Type==Admiral?3:1;
             int index=king&&!burst?1:0;
@@ -105,7 +116,7 @@ namespace Tide.Net {
         void Damage(Actor a,Bolt b) {
             Motion p=b.Pattern;
             int baseDamage=random.Next(p.Low,Math.Max(p.Low,p.High)+1);
-            if(b.Local && types.Get(b.Source).Slot==17)
+            if(b.Local && (Portable||types.Get(b.Source).Slot==17))
                 baseDamage=(int)(baseDamage*(.5f+hero.Stat[20]/50f));
             int damage=Math.Max((baseDamage+6)/7,baseDamage-a.Stat[21]);
             a.Life=Math.Max(0,a.Life-damage); a.Flash=.11f; EnemyHit(a,b,a.Life==0);
@@ -123,7 +134,10 @@ namespace Tide.Net {
             float dist=dt*(4+5.6f*hero.Stat[22]/75)*(tile>=0?types.Speed[tile]:1);
             Move(hero,dx*dist,dy*dist);
             if(Survival) { Explore(); if(Ended) return; }
-            foreach(Actor a in Actors.Values) if(a.Kind.Enemy) Enemy(a,dt);
+            if(Portable) {
+                if(berserk>0&&(berserk-=dt)<=0) hero.Stat[29]&=~(1<<19);
+                ServerTick(dt,tile);
+            } else foreach(Actor a in Actors.Values) if(a.Kind.Enemy) Enemy(a,dt);
             for(int i=Bolts.Count-1;i>=0&&!Ended;i--) {
                 Bolt b=Bolts[i]; float ox=b.X,oy=b.Y; b.Advance(dt);
                 if(b.Age>=b.Pattern.Life || BlockedShot(b,ox,oy,cover)) {
@@ -131,6 +145,11 @@ namespace Tide.Net {
                 }
                 if(b.Hostile) {
                     if(hero.Distance2(b.X,b.Y)<.25f) { Damage(hero,b); Bolts.RemoveAt(i); }
+                } else if(Portable) {
+                    foreach(Actor a in targets) {
+                        if(a.Life<1||a.Distance2(b.X,b.Y)>.25f) continue;
+                        Damage(a,b);Bolts.RemoveAt(i);break;
+                    }
                 } else foreach(Actor a in Actors.Values) {
                     if(!a.Kind.Enemy||a.Life<1||a.Distance2(b.X,b.Y)>.25f) continue;
                     Damage(a,b); Bolts.RemoveAt(i); break;

@@ -4,23 +4,6 @@ using C = Tide.Canvas2D;
 
 namespace Tide {
     public sealed partial class Harbour {
-        bool showSurvival;
-        static bool ShowByDefault {
-            get {
-#if UNITY_XBOX360 && !UNITY_EDITOR
-                return true;
-#else
-                return Application.isMobilePlatform;
-#endif
-            }
-        }
-
-        void ToggleExtraMode() {
-            if(ShowByDefault || (page!=Page.Online && page!=Page.Title)) return;
-            showSurvival=!showSurvival;
-            if(page==Page.Title && showSurvival) Go(Page.Online);
-            selected=showSurvival?3:0;
-        }
         int changed=-1;
         bool keyboardFocus;
         bool Ready { get { return changed!=Time.frameCount && !review && focused; } }
@@ -70,15 +53,15 @@ namespace Tide {
                 case Page.Online:
                     if(!controls.Pad) { DesktopAccount();break; }
                     Panel("Play","OpenRotMG.org");
-                    Move(showSurvival?5:4);
+                    Move(5);
                     c.Text(profile.Temporary?"Storage unavailable. Guest access is temporary.":"Guest progress belongs to this device.",161,112,1,0xffffff);
                     c.Text("This is an independent client in testing.",161,128,1,Amber);
                     c.Text("Character death online is permanent.",161,144,1,Amber);
                     if(Row(0,"Play as guest",161)) SignIn(true);
                     if(Row(1,"Sign in",191)) { LoginChoice(); }
-                    if(Row(2,SoloLabel,221)) Solo();
-                    if(showSurvival&&Row(3,"Zombie Survival",251)) StartSurvival();
-                    if(Row(showSurvival?4:3,"Back",showSurvival?281:251)||Back) Title();
+                    if(Row(2,"Tutorial",221)) BeginPortable(true);
+                    if(Row(3,SoloLabel,251)) Solo();
+                    if(Row(4,"Back",281)||Back) Title();
                     Hint("A   SELECT      B   BACK");
                     break;
                 case Page.LoginChoice: LoginPicker(); break;
@@ -113,9 +96,12 @@ namespace Tide {
                 case Page.Options: Settings(); break;
                 case Page.Finish: DeathScreen(); break;
                 case Page.Bag:
-                    c.BoxAt(86,8,348,16,0,192);
-                    c.Label(controls.Pad?"A  Move / Place      X  Use / Take      B  Close":"Click to move     Right-click to use or take     Esc to close",
+                    c.BoxAt(86,8,348,controls.Pad?29:16,0,192);
+                    c.Label(controls.Pad?(slot>=0?"A  Place       B  Cancel move       Y  Close":"A  Move       X  Use / Take       B or Y  Close"):"Click to move     Right-click to use or take     Esc to close",
                         300,18,16,0xffffff,true,true,555);
+                    if(controls.Pad) c.Label((focusedBag!=null?"LB  Pack / Loot":"LB  Pack / Equipment")+
+                        (remote!=null&&slot<0&&selected>=4&&selected<12&&world.Me.Stat[8+selected]>=0?"       RB  Drop...":""),
+                        300,39,15,0xb8e3ff,true,true,550);
                     break;
                 case Page.Players: case Page.Player: case Page.Trade: case Page.ConfirmTrade: case Page.Drop: SocialMenu(); break;
             }

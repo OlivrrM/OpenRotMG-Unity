@@ -65,7 +65,7 @@ namespace Tide {
                 c.Label(GameName,400,396,20,Silver,true,true);
             } else {
                 c.Label("Legends",400,45,36,0xffffff,true,true);
-                c.Label("Practice",400,140,24,Silver,true,true);
+                c.Label(SoloLabel,400,140,24,Silver,true,true);
                 c.Bevel(125,205,550,93,Slate);
                 c.Emblem(0x30e,148,218,63);
                 c.Label("Wizard",235,233,30);

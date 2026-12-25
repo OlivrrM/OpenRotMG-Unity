@@ -1,12 +1,12 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the preview](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.4.5-preview)
+[Download the preview](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.4.6-preview)
 
 ## Start playing
 
 **Windows** — Extract the whole Windows archive and run `Play.cmd`. It starts the 32-bit player with a compatibility setting scoped to the game. Keep the executable and its data folder together. Close the game before replacing a build. The game keeps player settings, guest identity and singleplayer data between updates. Press F11 or open Options → Graphics → Fullscreen Mode to switch displays. Returning to windowed mode restores the previous window size. You can resize the window or rebind the shortcut in Hot Keys.
 
-**Xbox 360** — Extract the Xbox archive into its own directory on your test hardware. Launch `default.xex` beside the complete `Media` directory. Replace the directory and executable together when updating. This build uses Master player, Copy to HDD and Explicit Null Checks, with script debugging and scripts-only builds disabled. Sign in on controller one before launching the XEX. Choose a storage device if prompted. Wait for SAVING to disappear before quitting. A temporary-session warning means the game cannot retain a guest key, settings or an offline character across launches. The local test title ID is `4C54D7A9`. Its global uniqueness is unconfirmed. Check it against your installed titles before using storage. Each managed assembly needs its matching `.mono`, `.xex` and `.def` files. Previous ZIPs lacked the export lists. Extract the entire updated package together. Keep your own `OpenRotMG.localkey` safe when updating. The package still needs a hardware test.
+**Xbox 360** — Extract the Xbox archive into its own directory on your test hardware. Launch `default.xex` beside the complete `Media` directory. Replace the directory and executable together when updating. This build uses Master player, Copy to HDD and Explicit Null Checks, with script debugging and scripts-only builds disabled. Sign in on controller one before launching the XEX. Choose a storage device if prompted. Wait for SAVING to disappear before quitting. A temporary-session warning means the game cannot retain a guest key, settings or an offline character across launches. The local test title ID is `4C54D7A9`. Its global uniqueness is unconfirmed. Check it against your installed titles before using storage. Each managed assembly needs its matching `.mono`, `.xex` and `.def` files. Previous ZIPs lacked the export lists. Extract the entire updated package together. Keep your own `OpenRotMG.localkey` safe when updating. Keep both TideTls files in `Media/Plugins`. Check your console date and time before signing in. The Xbox login client uses [BearSSL](https://www.bearssl.org/api1.html) with TLS 1.2 and ISRG Roots X1 and X2. An expired certificate, incorrect clock or an unexpected chain stops the request. No credentials are sent over plain HTTP to the online service.
 
 **Online play** — Choose play, then Play as guest or Sign in. Select account on the title screen to open the sign-in dialog directly. Choose a character, or choose New character and an unlocked class. A new account starts with Wizard. Move up from the Nexus spawn to find realm portals. Stand on a portal and use the enter control. Escape to the Nexus before losing all HP. Menus do not pause the online world. The client uses the official HTTPS roster endpoint and the game host returned by OpenRotMG over TCP port 2050. Guest access is device specific. Remembering account credentials is opt-in.
 
@@ -14,7 +14,9 @@
 
 The local database and offline guest identity are in `%USERPROFILE%\AppData\LocalLow\OpenRotMG-Unity\OpenRotMG-Unity\Singleplayer`. Back up that whole folder with the game closed. Online and offline identities and progress remain separate. The local client implements the offline game loop from [OpenRotMG Single Player](https://openrotmg.org/single-player/). The desktop launcher’s world hosting, joining friends, and import of live accounts are unavailable here.
 
-**Android and Xbox 360 Practice** — The Windows server requires x64 Windows. On Xbox 360 and Android the saved offline campaign is called Practice and uses the earlier Saltwind campaign with a local save. The Windows change leaves previous Saltwind saves intact. The console cannot run the bundled server.
+**Xbox 360 and Android singleplayer** — Choose Play → Singleplayer. Choose a class for a new character, or resume at the Nexus. Follow the path north to the Realm or go south to the Vault. Items stored in the Vault chest survive death. Quit through Options and let the save finish. Training uses a separate character.
+
+The portable simulation reads the supplied Nexus, Vault, 2048×2048 Realm, Pirate Cave, Undead Lair and Oryx's Chamber maps. It runs in the client with nine active 16×16 blocks, 20 enemy updates per second and no bots. It has one character slot. The Windows version runs the Rust server. Portable play uses simplified enemy behavior, abilities, equipment progression and loot. Defeat five Realm enemies to open a Pirate Cave, twelve for an Undead Lair and twenty-four for Oryx's Chamber. No online accounts, merchants, guilds or paid currency are used in portable play.
 
 **Android** — Install the signed APK on a device that can run 32-bit ARMv7 apps. This Unity 5.4.1f1 build declares API 9 as its minimum and targets API 26. ARM64-only systems are incompatible. Test a guest first. Compatibility with individual devices, old HTTPS stacks and recent Android releases still needs testing. Older GPUs use the lightweight classic renderer. Touch controls occupy the side margins in landscape.
 
@@ -22,9 +24,9 @@ Use the left stick to walk and the right stick to fire. Tap Ability at the curre
 
 ### Offline activities
 
-**Firewatch** — Approach three braziers in one offline adventure area to earn a glowing companion for the rest of the visit. This side objective uses unreferenced sprites in the supplied object sheet. It is separate from online characters.
+**Firewatch on Windows** — Approach three braziers in one offline adventure area to earn a glowing companion for the rest of the visit. This side objective uses unreferenced sprites in the supplied object sheet. It is separate from online characters.
 
-From the Nexus, open **Options → tutorial** for the private tutorial where supported. Windows singleplayer includes the supplied tutorial map.
+Choose **Play → Tutorial** for the supplied tutorial and Kitchen on any platform. Use the last portal or return to the Nexus to leave training. A separate server tutorial is available under Options in supported online and Windows singleplayer sessions.
 
 ### Remembering your login
 
@@ -46,9 +48,9 @@ Choose **Sign in and remember me** on a private system. On Windows and Xbox 360 
 | Rotate and reset | LB or RB, click right stick to reset | Q or E, R to reset |
 | Health potion | Click left stick | Assign Health Potion in Hot Keys or use the backpack number |
 | Mana potion | Use X on the item in inventory | Assign Mana Potion in Hot Keys or use the backpack number |
-| Inventory and nearby loot | Y | Point to an item or assign an inventory key in Hot Keys |
-| Move item | A then A | Drag between HUD slots |
-| Use, equip or take | X in inventory | Double-click an item or Ctrl-click to take it from a bag. Shift-click uses a consumable. Press 1–8 for backpack slots. |
+| Inventory and nearby loot | Y selects the first occupied bag slot. LB switches to the backpack and back, or to equipment away from a bag. | Point to an item or assign an inventory key in Hot Keys |
+| Move item | A then A. B cancels a move. Left and right wrap within a row. | Drag between HUD slots |
+| Use, equip or take | X in inventory. After a take, selection advances when the slot clears. | Double-click an item or Ctrl-click to take it from a bag. Shift-click uses a consumable. Press 1–8 for backpack slots. |
 | Drop an item | RB on a backpack item in inventory, then confirm | Drag a carried item onto the playfield to drop it immediately, or press Delete over a backpack slot and confirm |
 | Nexus | X during play | Insert |
 | Toggle autofire | Optional Stick Fires setting | I |
@@ -90,7 +92,7 @@ In **Options → Graphics**, enable Enhanced Graphics for sharp water reflection
 
 Enhanced Graphics includes color grading on supported GPUs. The lightweight renderer skips this pass. **Projectile Glow** appears when Enhanced Graphics is active. It starts on and remembers your choice. Physical shots use 20% of the magic glow. Weapons determine player shot lighting, and each enemy attack has its own setting. Turning glow off keeps short motion trails.
 
-**Options → Graphics → Legacy UI** switches to bitmap lettering, compact bars, an inset inventory and yellow system messages. It works independently of Enhanced Graphics. The supplied client has Myriad Pro, so the pixel alphabet is a recreation. The early sprite sheet supplies portraits for Rogue, Archer, Wizard, Priest, Warrior, Knight and Paladin. Other classes and custom outfits use their regular sprites. All characters keep their full movement and attack animations in the world. The Nexus shows your star rank, gold and fame in both interfaces. The minimap zoom controls appear on hover or touch.
+**Options → Graphics → Legacy UI** switches to bitmap lettering, compact bars, an inset inventory and yellow system messages. It works independently of Enhanced Graphics. The supplied client has Myriad Pro, so the pixel alphabet is a recreation. The early lofiChar sheet supplies east-facing 6×6 portrait crops for Rogue, Archer, Wizard, Priest, Warrior, Knight and Paladin. Other classes and custom outfits use their regular sprites. All characters keep their full movement and attack animations in the world. The Nexus shows your star rank, gold and fame in both interfaces. The minimap zoom controls appear on hover or touch.
 
 During Confused, a purple notice above your character stays visible while movement directions are scrambled.
 
@@ -139,12 +141,14 @@ The source archive includes the server code, runtime data and license under `Ser
 
 ```powershell
 python Tools/BuildSolo.py
+python Tools/PortableWorld.py
 .\Tools\ImportArt.ps1
 .\Tools\Build.ps1 Prepare
 .\Tools\Test.ps1
 .\Tools\Build.ps1 Windows
 .\Tools\Review.ps1 -Display
 .\Tools\Review.ps1 -Solo
+python Tools/BuildConsoleTls.py
 .\Tools\Build.ps1 ConsoleBuild
 # Android requires the Android module, SDK and JDK. Signing uses Android Studio and Build Tools 36.
 .\Tools\Build.ps1 Android
@@ -152,19 +156,21 @@ python Tools/BuildSolo.py
 python Tools/Package.py
 ```
 
+For the Xbox step, save the [BearSSL 0.6 archive](https://www.bearssl.org/bearssl-0.6.tar.gz) to `Logs/bearssl-0.6.tar.gz`. The builder verifies the archive hash, uses XEDK from your environment and writes the native plugin pair to Assets/Plugins. Keep the plugin with the matching build. The certificate table comes from the [ISRG public roots](https://letsencrypt.org/certificates/).
+
 The Android signing helper creates a local preview certificate and a protected password under Logs. Keep both private and preserve them for updates. Use your own signing setup for distribution. Run `.\Tools\Review.ps1 -Compact` to exercise the lightweight shader, touch layout and offline braziers in the Windows player.
 
 Prepare creates the input axes and configures the launch scene in a fresh extraction. The scene is `OpenRotMG-Unity-Client/Assets/Tide/Harbour.unity`. Windows review writes screenshots under `Logs` and exits. `-Display` exercises fullscreen and window restoration. `-Solo` creates an isolated test folder under Logs, starts and stops the server twice, checks character persistence, walks through the Nexus, enters a Realm, fires, returns home and enters the tutorial. The optional live review is for a separately provisioned private test guest. The teleport test uses an in-memory session with no outbound connection. Local tests use recorded packet fixtures and loopback TCP. The packaged Xbox player never deploys itself.
 
 ## Verification and limits
 
-An earlier Windows build verified guest sign-in, the live Nexus map stream and the presence of other players. This revision was tested locally with the supplied server and packet fixtures. Local tests cover protocol framing, timing, movement, equipment, trade messages, practice encounters, local Realm entry, return to Nexus, death and saved-character recovery. The server does not report the client software used by the other players. A live teleport, realm combat, portal handoff, trade settlement, individual class behaviors, Xbox networking, controller feel, save-device behavior and performance still require play testing. Shop purchases, renaming, slot purchases and character deletion have not been exercised on live accounts. Guild administration, account registration, parts of the trade interface and some class-specific features remain incomplete.
+An earlier Windows build verified guest sign-in, the live Nexus map stream and the presence of other players. This revision was tested locally with the supplied server and packet fixtures. Local tests cover protocol framing, timing, movement, equipment, trade messages, portable maps, local Realm entry, return to Nexus, death and saved-character recovery. The server does not report the client software used by the other players. A live teleport, realm combat, portal handoff, trade settlement, individual class behaviors, Xbox networking, controller feel, save-device behavior and performance still require play testing. Shop purchases, renaming, slot purchases and character deletion have not been exercised on live accounts. Guild administration, account registration, parts of the trade interface and some class-specific features remain incomplete.
 
 ### Xbox 360 hardware checklist
 
 1. Check the development title ID and use a separate directory. Launch with a profile signed in on controller one. Record any storage warning or boot error before continuing.
-2. Start Practice. Verify all directions on both sticks, both triggers at once, and aim at full tilt. Rotate with LB and RB and click the right stick to reset. Movement should stay relative to the screen.
-3. Defeat a pirate, stand on the loot bag and press Y. Use X to take the robe, then X on the backpack slot to equip it. Toggle Enhanced Graphics and choose back to home. Wait until saving finishes. Relaunch and check the setting, the saved practice character, and the equipped robe.
+2. Open Play → Tutorial. Verify all directions on both sticks, both triggers at once, and aim at full tilt. Rotate with LB and RB and click the right stick to reset. Movement should stay relative to the screen.
+3. Choose Singleplayer and enter the Realm from the Nexus. Press Y on loot, then X to take it. Deposit an item in the Vault and verify that it survives a restart.
 4. Select play and Play as guest. If the roster fails, note the message on the disconnected screen. A roster failure occurs before the game socket opens. If the roster loads but joining fails, record the exact message and whether the Nexus ever appeared. Keep credentials and guest identifiers private.
 5. In the Nexus check movement, animation, nearby players and the minimap. For a cross-client check, use a second player on the Flash client and verify each sees the other move. Test a realm only with a character you can afford to lose. Check that Back opens Chat. Close Chat and check that X returns to the Nexus.
 

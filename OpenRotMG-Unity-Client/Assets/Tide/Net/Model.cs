@@ -195,6 +195,8 @@ namespace Tide.Net {
             for(int i=Impacts.Count-1;i>=0;i--) if((Impacts[i].Age+=dt)>=.3f) Impacts.RemoveAt(i);
             for(int i=Labels.Count-1;i>=0;i--) if((Labels[i].Time-=dt)<=0) Labels.RemoveAt(i);
             foreach(Actor a in Actors.Values) {
+                if(a.Slide<=0&&a.ReportWindow<=0&&a.LevelTime<=0&&a.Flash<=0&&a.Walk<=0&&a.Attack<=0&&
+                   a.SpeechLeft<=0&&a.X==a.TargetX&&a.Y==a.TargetY) continue;
                 if(a.ReportWindow>0 && (a.ReportWindow-=dt)<=0) a.ReportedDamage=0;
                 if(a.LevelTime>0) a.LevelTime-=dt;
                 a.Flash-=dt; a.Walk-=dt; a.Attack-=dt; a.SpeechLeft-=dt;

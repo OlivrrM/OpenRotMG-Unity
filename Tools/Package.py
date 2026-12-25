@@ -10,7 +10,8 @@ project = root / 'OpenRotMG-Unity-Client'
 packages = root / 'Packages'
 packages.mkdir(exist_ok=True)
 common = [root / 'README.md',root / 'GUIDE.md',root / 'Notices/OpenRotMG-Server-LICENSE.txt']
-common += [root/'Docs'/(shot+'.png') for shot in ('Teleport','SoloRealm','Beach','Compact','Rotated','Quality','Legacy','Shots')]
+common += [root/'Docs'/(shot+'.png') for shot in ('Teleport','LocalNexus','Shots','Compact','Loot','Quality','Legacy','TrainingSign')]
+common.append(root/'Notices/BearSSL-LICENSE.txt')
 digests = []
 
 def package(label, pairs):
@@ -36,6 +37,7 @@ def entries(paths):
     return [(p,p.relative_to(root)) for p in paths]
 
 sources = common + [root / n for n in ['Tools/ClassicData.py','Tools/ClassicFont.java',
+    'Tools/PortableWorld.py','Tools/BuildConsoleTls.py','Tools/ConsoleTls.c','Tools/ConsoleRoots.h',
     'Tools/ProtocolData.py','Tools/ImportArt.cs','Tools/ImportArt.ps1','Tools/Package.py','Tools/BuildSolo.py','Tools/ImportSfx.ps1',
     'Tools/PrepareLogin.ps1','Tools/SignAndroid.ps1','Tools/Test.ps1','Tools/Review.ps1','Tools/Build.ps1','Tests/Checks.cs','Tests/packets.txt',
     'Play.cmd','.gitignore','.gitattributes']]
@@ -62,6 +64,10 @@ for target, executable in [('Xbox360','default.xex'),('Windows','OpenRotMG-Unity
     if len(binaries)<5 or not (media/'resources.assets').is_file():
         raise ValueError('Build incomplete: '+target)
     if target=='Xbox360':
+        for ext in ('.xex','.def'):
+            plugin=media/'Plugins'/('TideTls'+ext)
+            if plugin not in binaries or plugin.read_bytes()!=(project/'Assets/Plugins'/plugin.name).read_bytes():
+                raise ValueError('Missing or stale Xbox HTTPS plugin')
         modules=list((media/'Managed').glob('*.dll.mono'))
         if not modules or not (media/'Managed/Assembly-CSharp.dll.mono').is_file():
             raise ValueError('Xbox player has no managed game code')

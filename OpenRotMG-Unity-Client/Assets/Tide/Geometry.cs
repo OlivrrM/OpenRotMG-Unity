@@ -139,7 +139,10 @@ namespace Tide {
         }
         public int Terrain(World w,int x,int y) {
             int id=w.Ground(x,y);
-            if(id<0 && w is Island) return ((Island)w).Backdrop;
+            if(id<0 && w is Island) {
+                Island solo=(Island)w;
+                return solo.Portable?solo.MappedTile(x,y):solo.Backdrop;
+            }
             if(id!=253) return id;
             return CompareTiles(CompareTiles(w.Ground(x-1,y),w.Ground(x+1,y)),
                 CompareTiles(w.Ground(x,y-1),w.Ground(x,y+1)));

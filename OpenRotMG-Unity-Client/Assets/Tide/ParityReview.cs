@@ -117,7 +117,7 @@ namespace Tide {
                 if(step>=3) { me.Aim(0,1); if(step==4) me.Attack=.4f; }
                 yield return null;yield return new WaitForEndOfFrame();Capture("Pose"+step);
             }
-            me.Place(51.5f,35.5f);me.FaceX=0;me.FaceY=1;
+            me.Place(51.5f,35.5f);me.FaceX=1;me.FaceY=0;
             for(int i=0;i<3;i++) {
                 Actor friend=new Actor(11+i,classes[1+i],types.Get(classes[1+i]));
                 friend.Name="Guest"+(i+1);friend.Stat[7]=5+i;friend.Place(i==2?112:50.5f+i,33.5f);

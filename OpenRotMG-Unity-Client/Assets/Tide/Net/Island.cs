@@ -30,7 +30,8 @@ namespace Tide.Net {
                 if(survival) AshCoast(); else Travel(Realm);
             } else Travel(Nexus);
         }
-        public string Save() {
+        public string Save() { return Portable?SaveLocal():SaveHero(); }
+        string SaveHero() {
             if(Ended||Survival) return "";
             string s="2,"+Score+","+Kills+","+hero.Stat[7]+","+hero.Stat[6]+","+hero.Stat[57];
             for(int i=8;i<20;i++) s+=","+hero.Stat[i];
@@ -49,6 +50,7 @@ namespace Tide.Net {
             return true;
         }
         void Stats() {
+            if(Portable) {LocalStats();return;}
             int[] s=hero.Stat;
             int n=s[7]-1;
             s[0]=100+22*n; s[3]=100+11*n; s[5]=50+100*n;
@@ -138,16 +140,22 @@ namespace Tide.Net {
         }
         bool Free(float x,float y) {
             int tile=Ground((int)x,(int)y);
-            return tile>=0 && tile!=0xb1 && tile!=0xb2 && (Area!=Cave||tile!=0x72) &&
+            return tile>=0 && tile!=0xb1 && tile!=0xb2 && (Portable?tile!=255:Area!=Cave||tile!=0x72) &&
                  types.Speed[tile]>0 && !blocked.Contains(Cell((int)x,(int)y)) && ClearOfWalls(x,y);
         }
         public override void Enter() {
             if(Survival) return;
             var door=Near(true);
+            if(Portable) {Portal(door);return;}
             if(door!=null) Travel(door.Type);
             else Say("Move closer to a portal");
         }
-        public override void Home() { if(!Survival&&Area!=Nexus && !Ended) Travel(Nexus); }
+        public override void Home() {
+            if(Survival||Area==Nexus||Ended) return;
+            if(Tutorial) TutorialDone=true;
+            else if(Portable) Visit(WorldPack.Hub);
+            else Travel(Nexus);
+        }
         bool Fits(Actor a,int s,int item) {
             if(a==null||s<0||s>=(a==hero?12:8)||a!=hero&&a!=Near(false)) return false;
             return item<0||a!=hero||s>=4||EquipmentSlot(types.Get(item))==s;
@@ -160,8 +168,10 @@ namespace Tide.Net {
             Cue(-1,7);
             Stats(); Dirty=true;
             Actor bag=a!=hero?a:b!=hero?b:null;
-            if(bag==null) return;
+            if(bag==null||bag==chest) return;
             for(int i=8;i<16;i++) if(bag.Stat[i]>=0) return;
+            int p;
+            if(origins.TryGetValue(bag.Id,out p)) {cleared.Add(p);origins.Remove(bag.Id);}
             Actors.Remove(bag.Id);
         }
     }

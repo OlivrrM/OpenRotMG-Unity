@@ -1,0 +1,146 @@
+#if (UNITY_XBOX360 && !UNITY_EDITOR) || TIDE_TLS_TEST
+using System;
+using System.IO;
+using System.Text;
+using System.Threading;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Globalization;
+
+namespace Tide.Net {
+    // A single-origin, non-redirecting HTTPS client. Socket work stays off the Unity thread.
+    internal sealed class ConsoleRequest : IDisposable {
+        [DllImport("TideTls",CallingConvention=CallingConvention.Cdecl)] static extern IntPtr TlsOpen(byte[] random,int days,int seconds);
+        [DllImport("TideTls",CallingConvention=CallingConvention.Cdecl)] static extern int TlsState(IntPtr tls);
+        [DllImport("TideTls",CallingConvention=CallingConvention.Cdecl)] static extern int TlsRead(IntPtr tls,int app,[Out] byte[] buf,int n);
+        [DllImport("TideTls",CallingConvention=CallingConvention.Cdecl)] static extern int TlsWrite(IntPtr tls,int app,byte[] buf,int n);
+        [DllImport("TideTls",CallingConvention=CallingConvention.Cdecl)] static extern void TlsRelease(IntPtr tls);
+        const string Host="game.openrotmg.org";
+        const int Limit=1048576;
+        public volatile bool isDone;
+        public string text="",error="";
+        volatile bool stopped;
+        volatile TcpClient socket;
+        byte[] request;
+        public ConsoleRequest(string endpoint,byte[] post) {
+            Uri u=new Uri(endpoint);
+            if(u.Scheme!="https"||u.Host!=Host||u.Port!=443||!u.AbsolutePath.StartsWith("/legacy-api/")||post.Length>8000)
+                throw new ArgumentException();
+            byte[] header=Encoding.ASCII.GetBytes("POST "+u.AbsolutePath+" HTTP/1.1\r\nHost: "+Host+
+                "\r\nContent-Type: application/x-www-form-urlencoded\r\nAccept-Encoding: identity\r\nConnection: close\r\nContent-Length: "+
+                post.Length.ToString(CultureInfo.InvariantCulture)+"\r\n\r\n");
+            request=new byte[header.Length+post.Length];
+            Buffer.BlockCopy(header,0,request,0,header.Length);
+            Buffer.BlockCopy(post,0,request,header.Length,post.Length);
+            Thread worker=new Thread(Fetch); worker.IsBackground=true;worker.Start();
+        }
+        public void Dispose() { stopped=true;Close(); }
+        void Close() {
+            TcpClient s=socket;
+            if(s!=null) try { s.Close(); } catch(Exception) {}
+        }
+        void Fetch() {
+            IntPtr tls=IntPtr.Zero;
+            byte[] seed=new byte[48];
+            try {
+                DateTime now=DateTime.UtcNow;
+                if(now.Year<2025) { error="Set the console date and time before signing in."; return; }
+                new RNGCryptoServiceProvider().GetBytes(seed);
+                tls=TlsOpen(seed,(int)(now.Ticks/TimeSpan.TicksPerDay)+366,(int)now.TimeOfDay.TotalSeconds);
+                if(tls==IntPtr.Zero) { error="Unable to start secure login.";return; }
+                TcpClient s=new TcpClient(); socket=s;
+                if(stopped) return;
+                s.Connect(Host,443);
+                s.SendTimeout=s.ReceiveTimeout=12000;
+                using(NetworkStream stream=s.GetStream()) Exchange(stream,tls);
+            } catch(SocketException ex) {
+                error=ex.ErrorCode==11001||ex.ErrorCode==11002?"DNS failed. Check the console network settings.":
+                    "Cannot reach login server on port 443 ("+ex.ErrorCode+").";
+            } catch(DllNotFoundException) { error="Missing TideTls. Extract the entire Media folder."; }
+              catch(EntryPointNotFoundException) { error="Update both TideTls files in Media/Plugins."; }
+              catch(CryptographicException) { error="Secure random source unavailable."; }
+              catch(Exception e) { error="Login connection interrupted ("+e.GetType().Name+")."; }
+            finally {
+                Close(); Array.Clear(seed,0,seed.Length);Array.Clear(request,0,request.Length);
+                if(tls!=IntPtr.Zero) TlsRelease(tls);
+                isDone=true;
+            }
+        }
+        void Exchange(NetworkStream stream,IntPtr tls) {
+            byte[] net=new byte[16384],plain=new byte[16384];
+            int pending=0;bool sent=false;
+            using(MemoryStream reply=new MemoryStream()) {
+                while(!stopped) {
+                    int state=TlsState(tls);
+                    if(state<=0) {
+                        if(state==0&&reply.Length>0&&Decode(reply.GetBuffer(),(int)reply.Length,true)) return;
+                        error=state<=-32?"Certificate check failed ("+(-state)+"). Check console date and time.":"Secure connection failed (TLS "+(-state)+").";
+                        return;
+                    }
+                    if((state&2)!=0) {
+                        int n=TlsRead(tls,0,plain,plain.Length);
+                        if(n<=0) throw new IOException();
+                        stream.Write(plain,0,n);
+                    } else if((state&16)!=0) {
+                        int n=TlsRead(tls,1,plain,plain.Length);
+                        if(n<=0||reply.Length+n>Limit+32768) throw new IOException();
+                        reply.Write(plain,0,n);
+                        if(Decode(reply.GetBuffer(),(int)reply.Length,false)) return;
+                    } else if((state&8)!=0&&!sent) {
+                        if(TlsWrite(tls,1,request,request.Length)!=request.Length) throw new IOException();
+                        sent=true;
+                    } else if((state&4)!=0) {
+                        if(pending==0) pending=stream.Read(net,0,net.Length);
+                        if(pending<=0) throw new EndOfStreamException();
+                        int n=TlsWrite(tls,0,net,pending);
+                        if(n<=0) throw new IOException();
+                        pending-=n;
+                        if(pending!=0) Buffer.BlockCopy(net,n,net,0,pending);
+                    } else throw new IOException();
+                }
+            }
+        }
+        static int LineEnd(byte[] a,int start,int end) {
+            for(int i=start;i+1<end;i++) if(a[i]==13&&a[i+1]==10) return i;
+            return -1;
+        }
+        bool Decode(byte[] a,int count,bool closed) {
+            int p=0,size=-1;bool chunks=false;
+            while(true) {
+                int e=LineEnd(a,p,count);
+                if(e<0) { if(count>16384) throw new IOException();return false; }
+                if(e==p) { p+=2;break; }
+                string line=Encoding.ASCII.GetString(a,p,e-p);
+                if(p==0) {
+                    if(!line.StartsWith("HTTP/1.")||line.Length<12) throw new IOException();
+                    if(line.Substring(9,3)!="200") { error="Login server returned HTTP "+line.Substring(9,3)+".";return true; }
+                } else if(line.StartsWith("Content-Length:",StringComparison.OrdinalIgnoreCase)) {
+                    if(size!=-1||!int.TryParse(line.Substring(15).Trim(),out size)||size<0||size>Limit) throw new IOException();
+                } else if(line.StartsWith("Transfer-Encoding:",StringComparison.OrdinalIgnoreCase)) {
+                    if(!string.Equals(line.Substring(18).Trim(),"chunked",StringComparison.OrdinalIgnoreCase)) throw new IOException();
+                    chunks=true;
+                }
+                p=e+2;
+            }
+            if(!chunks) {
+                if(size<0&&!closed||count-p<size) return false;
+                text=Encoding.UTF8.GetString(a,p,size<0?count-p:size); return true;
+            }
+            if(size!=-1) throw new IOException();
+            using(MemoryStream body=new MemoryStream()) {
+                while(true) {
+                    int e=LineEnd(a,p,count);if(e<0) return false;
+                    int n=int.Parse(Encoding.ASCII.GetString(a,p,e-p).Split(';')[0],NumberStyles.HexNumber,CultureInfo.InvariantCulture);
+                    if(n<0||n+body.Length>Limit) throw new IOException();
+                    p=e+2;
+                    if(count-p<n+2) return false;
+                    if(a[p+n]!=13||a[p+n+1]!=10) throw new IOException();
+                    if(n==0) { text=Encoding.UTF8.GetString(body.GetBuffer(),0,(int)body.Length);return true; }
+                    body.Write(a,p,n);p+=n+2;
+                }
+            }
+        }
+    }
+}
+#endif

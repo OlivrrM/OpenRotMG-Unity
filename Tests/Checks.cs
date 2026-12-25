@@ -280,9 +280,59 @@ class Checks {
             Check(rejected,"reject malformed or unrelated receipt");
         }
     }
+    static void PortableChecks(Types types) {
+        var pack=new WorldPack(File.ReadAllBytes("OpenRotMG-Unity-Client/Assets/Tide/Resources/PortableWorld.bytes"));
+        Check(pack.Heroes.Count==13,"starter catalog");
+        foreach(int type in pack.Heroes.Keys) {
+            var hero=new Island(types,pack,"",type,false,2);
+            Check(hero.Me.Type==type&&hero.Me.Life>0&&hero.Me.Mana>0&&hero.Me.Stat[8]>0&&hero.Me.Stat[9]>0,"class starter kit");
+            hero.Shoot(0);hero.Use(1,77.5f,70.5f);hero.Step(.02f,0,0);
+            Check(Island.LocalRoster(hero.Save(),new Account())==type,"class persisted");
+        }
+        var lesson=new Island(types,pack,"",0x30e,true,1);
+        Check(lesson.Save()==""&&lesson.Map=="Tutorial","training isolated");
+        for(int i=0;i<50;i++) lesson.Step(.016f,0,-1);
+        Check(lesson.Me.Y<195,"walk from tutorial spawn");
+        lesson.Me.Place(12.5f,164.5f);lesson.Step(.02f,0,0);
+        bool sign=false;
+        foreach(Actor a in lesson.Actors.Values) if(a.Type==0x1c9&&a.Name.Contains("minimap")) sign=true;
+        Check(sign,"tutorial signs");
+        lesson.Me.Place(12.5f,4.5f);lesson.Step(.02f,0,0);lesson.Enter();
+        Check(lesson.Map=="Kitchen","kitchen transfer");
+        lesson.Me.Place(7.5f,5.5f);lesson.Step(.02f,0,0);lesson.Enter();
+        Check(lesson.TutorialDone,"tutorial exit");
+        var w=new Island(types,pack,"",0x30e,false,1);
+        w.Me.Place(79.5f,77.5f);w.Enter();
+        Check(w.Map=="Vault","vault entry");
+        w.Me.Place(20.5f,51.5f);var chest=w.Near(false);
+        Check(chest!=null&&chest.Type==0x504,"vault chest");
+        w.Swap(w.Me,4,chest,0);w.Home();
+        var resumed=new Island(types,pack,w.Save(),0x30e,false,1);
+        Check(resumed.Me.Stat[12]<0&&resumed.Map=="Nexus","inventory persisted");
+        resumed.Me.Place(79.5f,77.5f);resumed.Enter();
+        resumed.Me.Place(20.5f,51.5f);
+        Check(resumed.Near(false).Stat[8]==0xa22,"vault persisted");
+        resumed.Home();resumed.Me.Place(77.5f,68.5f);resumed.Enter();
+        Check(resumed.Width==2048&&resumed.Map=="Realm","full Realm");
+        int max=0;
+        for(int k=0;k<130;k++) {
+            resumed.Me.Place(12.5f+15*k,1024.5f);
+            resumed.Step(.016f,0,0);max=Math.Max(max,resumed.Actors.Count);
+            Check(resumed.Tiles.Count<=2304&&resumed.Ground((int)resumed.Me.X,1024)>=0,"bounded map");
+        }
+        Console.WriteLine("Portable map crossing, peak actors "+max);
+        foreach(int portal in new int[]{0x717,0x71a,0xd7b}) {
+            var p=new Actor(200000,portal,types.Get(portal));
+            p.Place(resumed.Me.X,resumed.Me.Y);resumed.Actors[p.Id]=p;
+            resumed.Enter();
+            Check(resumed.Map==WorldPack.Names[portal==0x717?2:portal==0x71a?3:7],"dungeon transfer");
+            resumed.Home(); Check(resumed.Map=="Nexus","return to Nexus");
+        }
+    }
     static void Main() {
         Types types=new Types(File.ReadAllBytes("OpenRotMG-Unity-Client/Assets/Tide/Resources/Types.bytes"));
         ChatAndGold(types);
+        PortableChecks(types);
         FameChecks(types);
         SoloChecks(types); ExpeditionChecks(types);
         MotionAndTeleport(types);

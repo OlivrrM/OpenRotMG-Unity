@@ -15,7 +15,8 @@ namespace Tide {
             return "";
         }
         void ChooseClass() {
-            if(!AccountHeader(false)) return;
+            if(choosingLocal) c.Label("Singleplayer",400,28,24,0xffffff,true,true);
+            else if(!AccountHeader(false)) return;
             int n=classes.Length;
             if(Ready) selected=(selected+controls.Side+5*controls.Step+n)%n;
             bool click=false,showReason=controls.Pad;
@@ -45,10 +46,11 @@ namespace Tide {
             }
             string reason=Missing(classes[selected]);
             if(showReason&&reason!="") c.Label(reason,400,491,16,Silver,true,true,750);
-            if(Back || Ready&&controls.Click&&Hover(330,518,140,50)) { Go(Page.Roster); return; }
+            if(Back || Ready&&controls.Click&&Hover(330,518,140,50)) { if(choosingLocal) Title();else Go(Page.Roster); return; }
             c.Label("back",400,524,36,Hover(330,518,140,50)?Amber:0xffffff,true,true);
             if(!browseClasses && Ready && reason=="" && (click||controls.Ok)) {
-                chosenClass=classes[selected]; Connect(0,-2,0,new byte[0]);
+                if(choosingLocal) StartPortable(classes[selected],false);
+                else {chosenClass=classes[selected]; Connect(0,-2,0,new byte[0]);}
             }
         }
         void Quick(Actor from,int index) {
@@ -157,12 +159,62 @@ namespace Tide {
             if(drag>=0&&!controls.TouchPointer&&!Input.GetMouseButton(0))
                 Release(here>=0?world.Me:loot>=0?bag:null,here>=0?here:loot);
         }
+        Actor focusedBag,pendingBag;
+        int heldItem,pendingIndex,rememberSlot=4;
+        float pendingUntil;
+        static int FirstItem(Actor bag,int start=0) {
+            if(bag!=null) for(int i=0;i<8;i++) {
+                int s=(start+i)%8;
+                if(bag.Stat[8+s]>=0) return 12+s;
+            }
+            return -1;
+        }
+        void OpenInventory() {
+            focusedBag=world.Near(false); pendingBag=null;
+            if(!controls.Pad) return;
+            int first=FirstItem(focusedBag);
+            selected=first>=0?first:rememberSlot;
+        }
+        static int GridMove(int index,int count,int side,int step) {
+            // One axis at a time keeps a small thumbstick drift from skipping rows.
+            if(step!=0) return (index+step*4+count)%count;
+            return index/4*4+(index%4+4+side)%4;
+        }
         void Inventory() {
             var bag=world.Near(false);
             int count=bag==null?12:20;
-            if(holder!=world.Me&&holder!=bag) { holder=null; slot=-1; }
+            if(holder!=null&&(holder!=world.Me&&holder!=bag||holder.Stat[8+slot]!=heldItem)) { holder=null; slot=-1; }
+            if(controls.Pad) {
+                if(focusedBag!=bag) {
+                    pendingBag=null;focusedBag=bag;
+                    if(selected>=12) {
+                        int first=FirstItem(bag);
+                        selected=first<0?rememberSlot:first;
+                        return; // No action on an item under a newly moved cursor.
+                    }
+                }
+                if(pendingBag!=null) {
+                    if(bag!=pendingBag||selected!=12+pendingIndex||Time.unscaledTime>pendingUntil) pendingBag=null;
+                    else if(bag.Stat[8+pendingIndex]<0) {
+                        int next=FirstItem(bag,pendingIndex+1);
+                        selected=next<0?rememberSlot:next;pendingBag=null;
+                    }
+                }
+            }
             selected=(selected+count)%count;
-            if(Ready) selected=(selected+controls.Side+4*controls.Step+count)%count;
+            if(Ready) {
+                if(controls.Pad) {
+                    selected=GridMove(selected,count,controls.Side,controls.Step);
+                    if(Input.GetKeyDown(KeyCode.JoystickButton4)) {
+                        // LB switches between the pack and loot, or equipment when away from a bag.
+                        int first=FirstItem(bag);
+                        if(selected>=12) selected=rememberSlot;
+                        else if(bag!=null) selected=first<0?12:first;
+                        else selected=selected<4?rememberSlot:selected%4;
+                    }
+                    if(selected>=4&&selected<12) rememberSlot=selected;
+                } else selected=(selected+controls.Side+4*controls.Step+count)%count;
+            }
             bool clicked=false,quick=false;
             if(Ready&&!controls.Pad&&(oldPointer!=controls.Pointer||controls.Click||Input.GetMouseButtonDown(1))) {
                 int here=Painter.PointSlot(controls.Pointer,options.Values[1],c.Legacy);
@@ -174,8 +226,9 @@ namespace Tide {
             int s=selected<12?selected:selected-12;
             int id=current.Stat[8+s];
             if(!Ready) return;
+            if(Back&&slot>=0&&controls.Pad) { slot=-1;holder=null;return; }
             if(Back||controls.Bag) { Go(Page.Playing); return; }
-            if(remote!=null && current==world.Me && s>=4 && id>=0) {
+            if(remote!=null && slot<0 && current==world.Me && s>=4 && id>=0) {
                 if(Input.GetKeyDown(KeyCode.Delete)||Input.GetKeyDown(KeyCode.JoystickButton5)) {
                     dropItem=id; dropSlot=s; Go(Page.Drop); return;
                 }
@@ -183,15 +236,25 @@ namespace Tide {
             if(clicked&&current==bag&&CtrlHeld()) { Grab(bag,s,false,true);return; }
             if(quick||clicked) { Tap(current,s,quick?1:0); return; }
             if(Input.GetKeyDown(KeyCode.JoystickButton2)||Input.GetKeyDown(KeyCode.Space)) {
-                Quick(current,s); slot=-1; holder=null; return;
+                TakeSelection(current,s,bag);return;
             }
             if(!controls.Ok) return;
             if(slot<0) {
-                if(id>=0) { holder=current; slot=s; }
+                if(id>=0) { holder=current; slot=s;heldItem=id; }
             } else {
                 if(holder==world.Me||holder==bag) world.Swap(holder,slot,current,s);
                 holder=null; slot=-1;
             }
+        }
+        void TakeSelection(Actor current,int s,Actor bag) {
+            // Leave the cursor on the item until the authoritative slot update arrives.
+            if(controls.Pad&&current==bag&&current.Stat[8+s]>=0) {
+                if(pendingBag==bag&&pendingIndex==s) return;
+                for(int i=4;i<12;i++) if(world.Me.Stat[8+i]<0) {
+                    rememberSlot=i;pendingBag=bag;pendingIndex=s;pendingUntil=Time.unscaledTime+1.5f;break;
+                }
+            }
+            Quick(current,s); slot=-1; holder=null;
         }
     }
 }

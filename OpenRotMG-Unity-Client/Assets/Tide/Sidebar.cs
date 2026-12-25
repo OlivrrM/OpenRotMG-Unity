@@ -215,9 +215,14 @@ namespace Tide {
             c.RectAt(194,0,6,600,0x222222);
             c.RectAt(0,194,200,8,0x222222);
             c.RectAt(0,485,200,8,0x222222);
-            c.RectAt(20,213,32,32,0xf1efe6);
-            Frame front=c.Catalog.VintageHero(player.Type,1,false,new Frame());
-            if(front.W>0&&previewClothing==0&&previewTrim==0) c.Draw(front,c.Origin+24*.6f,217*.6f,24*.6f,24*.6f);
+            c.RectAt(20,213,32,32,0xd6d6d6);
+            Frame front=c.Catalog.VintageHero(player.Type,0,false,new Frame());
+            if(front.W>0&&previewClothing==0&&previewTrim==0) {
+                // Original portrait uses only the top-left 6x6 of the east-facing lofiChar tile.
+                front.Y+=2;front.W=front.H=6;
+                c.RectAt(24,217,24,24,0);
+                c.Draw(front,c.Origin+24*.6f,217*.6f,24*.6f,24*.6f);
+            }
             else c.Portrait(player.Type,24,217,24,previewClothing,previewTrim);
             c.Label(player.Name==""?c.Catalog.Label(player.Type):player.Name,60,212,18,0xffffff,true,false,TouchDeck.Mobile?100:124,false);
             if(TouchDeck.Mobile) c.Label("...",178,208,18,Gray,true,true);

@@ -91,6 +91,8 @@ namespace Tide {
         public static void Windows() { Build(BuildTarget.StandaloneWindows, "Windows/"+Harbour.GameName+".exe"); }
         [MenuItem("OpenRotMG-Unity/Build Xbox 360")]
         public static void ConsoleBuild() {
+            if(!File.Exists("Assets/Plugins/TideTls.xex")||!File.Exists("Assets/Plugins/TideTls.def"))
+                throw new IOException("Build the console HTTPS plugin with Tools/BuildConsoleTls.py first.");
             Debug.Log("TIDE previous Xbox settings "+ConsoleSettings());
             EditorUserBuildSettings.development=false;
             EditorUserBuildSettings.allowDebugging=false;
@@ -125,8 +127,8 @@ namespace Tide {
         [MenuItem("OpenRotMG-Unity/Build Android")]
         public static void Android() {
             PlayerSettings.bundleIdentifier="org.openrotmg.unityclient";
-            PlayerSettings.bundleVersion="0.4.5";
-            PlayerSettings.Android.bundleVersionCode=405;
+            PlayerSettings.bundleVersion="0.4.6";
+            PlayerSettings.Android.bundleVersionCode=406;
             PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel9;
             PlayerSettings.Android.targetDevice=AndroidTargetDevice.ARMv7;
             PlayerSettings.Android.forceInternetPermission=true;

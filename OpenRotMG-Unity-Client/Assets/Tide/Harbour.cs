@@ -18,7 +18,7 @@ namespace Tide {
         int chosenClass=0x30e,drag=-1;
         float nextSave;
         void Store(bool force) {
-            if(island==null||island.Survival||review||!island.Dirty||profile.UserChanged) return;
+            if(island==null||island.Survival||island.Tutorial||review||!island.Dirty||profile.UserChanged) return;
             if(!force && Time.unscaledTime<nextSave) return;
             nextSave=Time.unscaledTime+3;
             profile.Character=island.Save();
@@ -38,7 +38,7 @@ namespace Tide {
         Account account;
         Connection link;
 #if UNITY_XBOX360 && !UNITY_EDITOR
-        WWW request;
+        ConsoleRequest request;
 #else
         UnityWebRequest request;
 #endif
@@ -68,7 +68,6 @@ namespace Tide {
 
         void Awake() {
             Application.targetFrameRate=60;
-            showSurvival=ShowByDefault;
 #if UNITY_ANDROID && !UNITY_EDITOR
             Input.simulateMouseWithTouches=false;
             Input.multiTouchEnabled=true;
@@ -106,10 +105,11 @@ namespace Tide {
             if(destination==Page.Pause&&!controls.Pad) { back=Page.Playing; destination=Page.Options; }
             editing=-1; tapOwner=null;
             drag=-1; dragOwner=null; holder=null; page=destination; selected=destination==Page.Classes?2:0; blocked=true; slot=-1; changed=Time.frameCount;
+            if(destination==Page.Bag&&world!=null&&world.Me!=null) OpenInventory();
             if(destination!=Page.Playing) Cursor.visible=true;
         }
         void Disconnect() {
-            remember=false; loadingFadeUntil=0;accountAction="";report=null;sampleWorld=null;
+            choosingLocal=false;remember=false; loadingFadeUntil=0;accountAction="";report=null;sampleWorld=null;
             Store(true);
             controls.AutoFire=false;
             if(link!=null) { link.Dispose(); link=null; }
@@ -131,9 +131,32 @@ namespace Tide {
             Disconnect();StopLocal();user=password="";account=null;controls.Rotation=Controls.DefaultRotation;
             world=island=new Island(types,"",seed,true); world.Sound=sounds.Cue; Go(Page.Playing);
         }
+        bool choosingLocal;
+        WorldPack portableData;
+        void BeginPortable(bool training) {
+            Disconnect();StopLocal();user=password="";account=new Account();browseClasses=false;
+            if(training) { StartPortable(0x30e,true);return; }
+            int type=Island.LocalRoster(profile.Character,account);
+            if(type!=0) StartPortable(type,false);
+            else { choosingLocal=true;Go(Page.Classes); }
+        }
+        void StartPortable(int type,bool training) {
+            try {
+                if(portableData==null) {
+                    TextAsset asset=Resources.Load<TextAsset>("PortableWorld");
+                    portableData=new WorldPack(asset.bytes);
+                    Resources.UnloadAsset(asset);
+                }
+                controls.Rotation=Controls.DefaultRotation;
+                world=island=new Island(types,portableData,review?"":profile.Character,type,training,review?100:0);
+                world.Sound=sounds.Cue;account=null;choosingLocal=false;Go(Page.Playing);
+            } catch(Exception e) { Fail("Cannot load offline data ("+e.GetType().Name+")."); }
+        }
         void Solo() {
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
             if(!review||soloReview) { StartLocal(); return; }
+#else
+            if(!review) {BeginPortable(false);return;}
 #endif
             Disconnect(); controls.Rotation=Controls.DefaultRotation;
             island=new Island(types,review?"":profile.Character,review?3107:0); world=island;world.Sound=sounds.Cue; Go(Page.Playing);
@@ -169,7 +192,7 @@ namespace Tide {
                 WWWForm form=new WWWForm();
                 form.AddField("guid",user); form.AddField("password",password);
                 if(action!="") form.AddField(fieldName,value);
-                request=new WWW(endpoint,form);
+                request=new ConsoleRequest(endpoint,form.data);
 #else
                 var form=new Dictionary<string,string>();
                 form.Add("guid",user); form.Add("password",password);
@@ -201,11 +224,13 @@ namespace Tide {
             if(request!=null && request.isDone) {
 #if UNITY_XBOX360 && !UNITY_EDITOR
                 if(!string.IsNullOrEmpty(request.error)) {
+                    Fail(request.error);return;
+                }
 #else
                 if(request.isError || request.responseCode!=200) {
-#endif
                     Fail(localGame?"Local character list unavailable.":"Character list unavailable. Check HTTPS access."); return;
                 }
+#endif
                 try {
 #if UNITY_XBOX360 && !UNITY_EDITOR
                     string body=request.text;
@@ -260,7 +285,6 @@ namespace Tide {
             if(!review && editing<0 && (controls.Keys[23]==KeyCode.F11 || page!=Page.Login&&page!=Page.Chat&&page!=Page.Rename)
                 && controls.Press(23))
                 ToggleDisplay();
-            if(!review && focused && Input.GetKeyDown(KeyCode.F3)) ToggleExtraMode();
             c.Legacy=options.Values[Options.Legacy];
             bool waiting=profile.Loading;
             profile.Tick();
@@ -339,6 +363,7 @@ namespace Tide {
                 int steps=Mathf.Max(1,Mathf.CeilToInt(dt*60));
                 for(int i=0;i<steps;i++) world.Step(dt/steps,v.x,v.y);
                 if(island!=null) {
+                    if(island.TutorialDone) { Title();return; }
                     Store(island.Ended);
                     if(island.Ended) BeginDeath();
                 }
@@ -350,7 +375,7 @@ namespace Tide {
             if(painter.LiquidProbe) painter.MapHover=false;
 #endif
             painter.HeldIndex=page==Page.Bag&&slot>=0?slot+(holder==world.Me?0:12):-1;
-            painter.OfflineWorld=localGame||island!=null&&!island.Survival;
+            painter.OfflineWorld=localGame||island!=null&&!island.Survival&&!island.Portable;
             if(page==Page.Finish) DeathBackdrop();
             else if(page!=Page.Waiting && world!=null && world.Me!=null) painter.WorldView(world,options,controls);
             else painter.Title(page==Page.Title);
@@ -547,15 +572,8 @@ namespace Tide {
             Debug.Log("TIDE classic HUD and Q/E tests OK");
             yield return StartCoroutine(ParityReview());
             Title();
-            if(showSurvival) throw new InvalidOperationException("Unexpected menu entry at startup");
-            ToggleExtraMode();
-            if(page!=Page.Online||!showSurvival||selected!=3) throw new InvalidOperationException("Menu shortcut");
-            ToggleExtraMode();
-            if(showSurvival||selected!=0) throw new InvalidOperationException("Menu reset");
+            yield return StartCoroutine(ReviewPortable());
             StartSurvival(528);
-            ToggleExtraMode();
-            if(showSurvival||page!=Page.Playing) throw new InvalidOperationException("Shortcut during play");
-            Debug.Log("TIDE desktop menu shortcut OK");
             options.Values[0]=options.Values[1]=options.Values[16]=options.Values[17]=options.Values[18]=true;
             reviewPad=true;reviewPointer=Vector2.zero;controls.ScreenAim=Vector2.right;controls.Reach=4;
             yield return null; yield return new WaitForEndOfFrame(); Capture("Salvage");
@@ -570,7 +588,7 @@ namespace Tide {
             island.Me.Place(44.5f,44.5f);island.Labels.Clear();
             yield return null; yield return new WaitForEndOfFrame(); Capture("Survival");
             Title(); Solo(); island.Labels.Clear(); island.Notice=0;
-            Go(Page.Options); optionsTab=5;
+            Go(Page.Options); optionsTab=5;selected=2;
             yield return null; yield return new WaitForEndOfFrame(); Capture("Quality");
             Go(Page.Playing); reviewPad=false;options.Values[1]=false;island.Notice=0;
             island.Width=island.Height=89; island.Map="Vault"; island.Tiles.Clear();
@@ -661,6 +679,37 @@ namespace Tide {
             Title();
             Debug.Log("TIDE review complete"); Application.Quit();
         }
+        IEnumerator ReviewPortable() {
+            Title();reviewPad=controls.Pad=true;
+            Go(Page.Online);
+            selected=2;yield return null;yield return new WaitForEndOfFrame();Capture("PlayMenu");
+            BeginPortable(true);
+            if(island==null||world.Map!="Tutorial") throw new InvalidOperationException("Portable tutorial "+error);
+            yield return null;yield return new WaitForEndOfFrame();Capture("Training");
+            world.Me.Place(12.5f,164.5f);world.Step(.01f,0,0);
+            yield return null;yield return new WaitForEndOfFrame();Capture("TrainingSign");
+            Title();StartPortable(0x30e,false);
+            if(island==null||world.Map!="Nexus") throw new InvalidOperationException("Portable Nexus");
+            yield return null;yield return new WaitForEndOfFrame();Capture("LocalNexus");
+            world.Me.Place(77.5f,68.5f);world.Enter();
+            if(world.Map!="Realm") throw new InvalidOperationException("Portable Realm entrance");
+            controls.Rotation=.65f;
+            yield return null;yield return new WaitForEndOfFrame();Capture("LocalRealm");
+            Actor loot=new Actor(390000,0x500,types.Get(0x500));
+            loot.Place(world.Me.X+.46f,world.Me.Y+.54f);
+            loot.Stat[10]=0xa23;loot.Stat[12]=0xa98;loot.Stat[13]=0xa24;world.Actors.Add(loot.Id,loot);
+            Go(Page.Bag);
+            if(selected!=14||GridMove(12,20,-1,0)!=15||GridMove(3,20,1,0)!=0||GridMove(2,20,0,-1)!=18)
+                throw new InvalidOperationException("Controller bag entry or wrapping");
+            yield return null;yield return new WaitForEndOfFrame();Capture("Loot");
+            TakeSelection(loot,2,loot);
+            Inventory();
+            if(selected!=16||world.Me.Stat[13]!=0xa23) throw new InvalidOperationException("Controller take");
+            world.Actors.Remove(loot.Id); Inventory();
+            if(selected!=5) throw new InvalidOperationException("Return to received item");
+            Debug.Log("TIDE controller bag selection, take, portable tutorial and Realm OK");
+            Title();reviewPad=controls.Pad=false;
+        }
         float EmissionFor(int source,int index=0) {
             return RealmArt.Emission(types.Get(source).Slot,c.Catalog.Projectile(source,index));
         }
@@ -737,6 +786,8 @@ namespace Tide {
             island.Bolts.Clear();island.ChatLog.Clear();island.Messages.Clear();island.Say("Rodce has joined the game");
             controls.Rotation=0;
             var hero=island.Me;
+            hero.Type=0x31f;hero.Kind=types.Get(hero.Type);
+            hero.Stat[8]=0xa00;hero.Stat[9]=0xa52;
             island.Actors.Clear();
             island.Actors[hero.Id]=hero;
             hero.Name="Tyrop";hero.Stat[7]=20;hero.Stat[57]=40;hero.Stat[58]=40;

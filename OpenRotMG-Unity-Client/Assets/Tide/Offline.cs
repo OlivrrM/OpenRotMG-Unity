@@ -88,7 +88,7 @@ namespace Tide {
             try { if(child.WaitForExit(6000)) child.Dispose(); } catch(Exception) { }
         }
 #else
-        const string SoloLabel="Practice";
+        const string SoloLabel="Singleplayer";
         void PollLocal() {}
         void StopLocal() {}
 #endif

@@ -59,7 +59,7 @@ namespace Tide {
                 var form=new WWWForm();
                 form.AddField("accountId",remote.DeathAccount.ToString());
                 form.AddField("charId",remote.DeathCharacter.ToString());
-                request=new WWW(url,form);
+                request=new ConsoleRequest(url,form.data);
 #else
                 var form=new Dictionary<string,string>();
                 form.Add("accountId",remote.DeathAccount.ToString());
@@ -120,7 +120,7 @@ namespace Tide {
             c.Label(title,400,230,36,0xcccccc,true,true,765);
             string details=report.Date==""?"killed":"killed on "+report.Date;
             if(report.Killer!="") details+=" by "+report.Killer;
-            c.Label(island==null?details:island.Survival?(island.Won?"Rescued from Ash Coast":"Overrun on Ash Coast"):"Practice complete",400,274,24,0xcccccc,true,true,760);
+            c.Label(island==null?details:island.Tutorial?"Return to Play to retry the tutorial.":"Fallen in "+island.Map,400,274,24,0xcccccc,true,true,760);
             bool fastForward=Ready&&controls.Ok&&!skipTally&&(hasReport||island!=null)&&now-tallyStart<report.Rows.Count+.8f;
             if(!hasReport&&island==null) {
                 string note=request!=null?"Retrieving fame...":controls.Pad?"Fame unavailable. Press Y to retry.":"Fame unavailable. Click here to retry.";
