@@ -20,7 +20,7 @@ Available for **Windows (32-bit and 64-bit), Android (ARMv7) and Xbox 360**.
 <td width="50%" valign="top"><img src="Docs/Compact.png" alt="Dual touch sticks and a directional aiming guide"><br><b>Touch controls</b><br>Tap HP for health or MP for mana. Tap Ability to cast at the crosshair. To aim first, hold Ability and slide your finger into the Fire circle. Lift to cast, or slide back to Ability to cancel.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="Docs/TrainingSign.png" alt="Floor messages guide a Wizard through the tutorial"><br><b>Tutorial</b><br>Follow the messages on the floor, try your first spell and equip a ring without risking your online character.</td>
+<td width="50%" valign="top"><img src="Docs/Quality.png" alt="QoL settings with Item Tiers, Mana Bar and Bag Previews enabled"><br><b>Quality of life</b><br>Open <b>Options → QoL</b> to preview nearby loot, see item tiers and highlight maxed stats in gold. You can also show a mana bar below your character and potion counts on the HP and MP bars.</td>
 <td width="50%" valign="top"><img src="Docs/Loot.gif" alt="Taking a potion and moving to the next item in a loot bag"><br><b>Controller</b><br>Use twin sticks to move and aim independently. Navigate menus, compare equipment, collect loot and cast abilities from the controller.</td>
 </tr>
 </table>
