@@ -246,7 +246,7 @@ namespace Tide {
             "Show yellow system messages and old-style chat names without changing the HUD.",
             "Use 2011 badges based on each character's current fame. Shop rules stay the same.",
             "Play the original effects where available. Keep newer sounds and music unchanged.",
-            "Use the early title, character select, class carousel and gravestone screens."
+            "Use early menus and death screen. Hold Shift and click for individual screen options."
         };
         // Keep the retired graphics bits reserved for existing profiles.
         public const int Legacy=25,ProjectileGlow=26,Maxed=27,ClassicChat=28,FameRanks=29,LegacySounds=30,LegacyMenus=31,Count=32;

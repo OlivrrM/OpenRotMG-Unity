@@ -337,7 +337,7 @@ namespace Tide {
                 f.Y+=2; f.H-=2; sh=f.H*scale;
             }
             if(!drawn&&d.Connected!=0) { ConnectedWall(a,d,f); return; }
-            if(!drawn&&d.Cap.W!=0) { Wall(a.X,a.Y,f,d.Cap,Mathf.Max(.4f,a.Stat[2]*.01f),projecting?Connections(a):0,enhanced&&!projecting&&!opt.Values[13]); return; }
+            if(!drawn&&d.Cap.W!=0) { Wall(a.X,a.Y,f,d.TopFor(unchecked((int)a.X*7919+(int)a.Y*3137)),Mathf.Max(.4f,a.Stat[2]*.01f),projecting?Connections(a):0,enhanced&&!projecting&&!opt.Values[13]); return; }
             int alpha=a.Condition(13)?94:255;
             int first=c.QuadCount;
             c.Outline(f,sx,foot-sh,sw,sh,flip,a.Flash>0?0xff5959:0xffffff,alpha,4,a.Kind.Player&&a.Stat[59]!=-1);

@@ -290,7 +290,15 @@ namespace Tide {
                 (dir.y<0?focusY-25:335-focusY)/Mathf.Max(.001f,Mathf.Abs(dir.y)));
             pos=focus+dir*distance;
             bool hover=!pad.Pad&&Mathf.Abs(pad.Pointer.x-pos.x)<16&&Mathf.Abs(pad.Pointer.y-pos.y)<16;
-            float width=hover?120:38,height=hover?84:38;
+            float width=38,height=38;
+            int lines=0;
+            if(hover){
+                string label=a.Name==""?c.Catalog.Label(a.Type):a.Name;
+                float natural;
+                lines=WrapText(label,true,out natural,216);
+                width=Mathf.Max(120,Mathf.Ceil(natural)+48);
+                height=84+Mathf.Max(0,lines-1)*17;
+            }
             float x=(Mathf.Clamp(pos.x,left+width*.3f+18,right-width*.3f-18)-c.Origin)/.6f-width/2;
             float y=Mathf.Clamp(pos.y,height*.3f+18,342-height*.3f)/.6f-height/2;
             Vector2 mid=new Vector2(c.Origin+(x+width/2)*.6f,(y+height/2)*.6f);
@@ -304,7 +312,7 @@ namespace Tide {
             c.Emblem(a.Type,x+9,y+(hover?46:9),20);
             if(hover) {
                 c.Label("Quest!",x+9,y+12,22,0xff8937);
-                c.Label(a.Name==""?c.Catalog.Label(a.Type):a.Name,x+36,y+48,14,Gray,true,false,80);
+                for(int i=0;i<lines;i++)c.Label(parts[i],x+36,y+48+17*i,14,Gray,true,false,width-44);
             }
         }
         // Keep the hit rectangles of the last displayed frame. A message arriving

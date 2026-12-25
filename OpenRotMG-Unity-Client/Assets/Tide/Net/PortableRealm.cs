@@ -136,6 +136,7 @@ namespace Tide.Net {
         }
         void Portal(Actor door) {
             if(door==null) { Say("Move closer to a portal");return; }
+            if(door.Type==0x72f) { Say("Guilds are available online.");return; }
             if(Tutorial&&door.Type==0x71c) {TutorialDone=true;return;}
             switch(door.Type) {
                 case Realm: case 0x71c: Visit(WorldPack.Land);break;
@@ -185,7 +186,7 @@ namespace Tide.Net {
                     Tiles[p]=cell.Ground;
                     if(cell.Type==0||cleared.Contains(p)) continue;
                     Actor a=Add(cell.Type,tx,ty,cell.Name);
-                    origins[a.Id]=p;a.Stat[2]=cell.Size;
+                    origins[a.Id]=p;a.Stat[2]=cell.Size==100?Actor.DefaultSize(a.Type):cell.Size;
                     if(a.Type==0x806) a.Stat[8]=0xa4f;
                 }
             }

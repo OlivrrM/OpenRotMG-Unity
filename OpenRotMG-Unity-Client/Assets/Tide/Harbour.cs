@@ -10,7 +10,7 @@ using Types = Tide.Net.Types;
 namespace Tide {
     public sealed partial class Harbour : MonoBehaviour {
         public const string GameName="OpenRotMG-Unity";
-        enum Page { Title, Online, LoginChoice, Login, Waiting, Roster, Classes, Playing, Pause, Options, Finish, Failure, Bag, Chat, Rename, ConfirmName, Buy, BuySlot, Notice, Delete,
+        enum Page { Title, Online, LoginChoice, Login, Waiting, Roster, Classes, Playing, Pause, Options, Finish, Failure, Bag, Chat, Guild, GuildInput, Rename, ConfirmName, Buy, BuySlot, Notice, Delete,
             Players, Player, Trade, ConfirmTrade, Drop, Servers, Credits, Legends, Quit, MapPlayers }
         Page page,back;
         Options options;
@@ -111,6 +111,7 @@ namespace Tide {
             if(destination==Page.Online||destination==Page.LoginChoice||destination==Page.Login||destination==Page.Servers||destination==Page.Quit)
                 destination=Page.Title;
 #endif
+            if(destination!=Page.Guild) CloseGuildRequest();
             touch.Clear();
 #if UNITY_ANDROID && !UNITY_EDITOR
             if(input!=null) { input.active=false;input=null; }
@@ -129,6 +130,7 @@ namespace Tide {
             if(destination!=Page.Playing) Cursor.visible=true;
         }
         void Disconnect() {
+            CloseGuildRequest();guildBoard="";guildRoll=null;
             choosingLocal=false;remember=false; loadingFadeUntil=0;accountAction="";report=null;sampleWorld=null;
             Store(true);
             controls.AutoFire=false;
@@ -317,7 +319,7 @@ namespace Tide {
             cam.aspect=aspect;
             if(TouchDeck.Mobile) { options.Values[1]=false; if(c.Compact) options.Values[0]=false; }
             cam.orthographicSize=Mathf.Max(180,(TouchDeck.Mobile||world!=null&&page!=Page.Finish&&options.Values[1]?320:240)/aspect);
-            if(!review && editing<0 && (controls.Keys[23]==KeyCode.F11 || page!=Page.Login&&page!=Page.Chat&&page!=Page.Rename)
+            if(!review && editing<0 && (controls.Keys[23]==KeyCode.F11 || page!=Page.Login&&page!=Page.Chat&&page!=Page.GuildInput&&page!=Page.Rename)
                 && controls.Press(23))
                 ToggleDisplay();
             c.Legacy=options.Values[Options.Legacy];
@@ -373,7 +375,7 @@ namespace Tide {
             }
             bool active=page==Page.Playing && accepting;
             Cursor.visible=!controls.Pad && (!active || controls.OverPanel || !options.Values[9]&&painter.ChatTarget(remote,controls.Pointer)!=null);
-            if(accepting && remote!=null && page!=Page.Playing && page!=Page.Waiting && page!=Page.Chat && page!=Page.Rename &&
+            if(accepting && remote!=null && page!=Page.Playing && page!=Page.Waiting && page!=Page.Chat && page!=Page.GuildInput && page!=Page.Rename &&
                 page!=Page.Finish && editing<0 && controls.Home) {
                 if(remote.Deal!=null) remote.CancelTrade();
                 remote.Home(); Go(Page.Playing);
@@ -759,6 +761,7 @@ namespace Tide {
             Title();reviewPad=controls.Pad=true;
             Go(Page.Online);
             selected=2;yield return null;yield return new WaitForEndOfFrame();Capture("PlayMenu");
+            reviewPad=controls.Pad=false;reviewPointer=new Vector2(570,42);
             BeginPortable(true);
             if(island==null||world.Map!="Tutorial") throw new InvalidOperationException("Portable tutorial "+error);
             yield return null;yield return new WaitForEndOfFrame();Capture("Training");
@@ -793,6 +796,7 @@ namespace Tide {
                 if(post.enabled||options.Enabled(0)) throw new InvalidOperationException("Classic battle preview");
                 Capture("LocalBattle");
             }
+            reviewPad=controls.Pad=true;reviewPointer=Vector2.zero;
             Actor loot=new Actor(390000,0x500,types.Get(0x500));
             loot.Place(world.Me.X+.46f,world.Me.Y+.54f);
             loot.Stat[10]=0xa23;loot.Stat[12]=0xa98;loot.Stat[13]=0xa24;world.Actors.Add(loot.Id,loot);

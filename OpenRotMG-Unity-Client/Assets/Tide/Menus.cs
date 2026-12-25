@@ -47,6 +47,8 @@ namespace Tide {
             switch(page) {
                 case Page.Rename: case Page.ConfirmName: case Page.Buy: case Page.BuySlot: case Page.Notice: case Page.Delete:
                     ConfirmDialog();break;
+                case Page.Guild: GuildMenu();break;
+                case Page.GuildInput: if(controls.Pad) Keyboard();else GuildInput();break;
                 case Page.MapPlayers: MapPlayers(); break;
                 case Page.Title: if(UsesSunset) LegacyHome();else HomeScreen();break;
                 case Page.Servers: case Page.Legends: case Page.Credits: case Page.Quit: OtherScreen(); break;
@@ -124,7 +126,7 @@ namespace Tide {
             c.BoxAt(left,344,w,16,0,200);
             c.Label(Tail(line+"|",16,w/.6f-16),(left-80)/.6f+6,577,16,0xffffff,false);
             if(Back) { line=""; Go(Page.Playing); }
-            else if(Ready&&controls.Ok) { if(line.Length!=0) remote.Chat(line); line=""; Go(Page.Playing); }
+            else if(Ready&&controls.Ok) { SubmitChat(); }
         }
         void LoginDialog() {
             c.RectAt(0,0,800,600,0,172);
@@ -158,8 +160,8 @@ namespace Tide {
         bool uppercase,symbols;
         static readonly string Symbols="!@#$%^&*()_+-=[]{};:'\",.<>/?\\|~` 0123456789".PadRight(50);
         void Keyboard() {
-            bool rename=page==Page.Rename,chat=page==Page.Chat||rename;
-            Panel(rename?"Choose a name":chat?"Chat":field==0?"Email":"Password",chat?"A   TYPE     Y   CASE     X   DELETE     START   SEND":
+            bool rename=page==Page.Rename,chat=page==Page.Chat||page==Page.GuildInput||rename;
+            Panel(page==Page.GuildInput?GuildPrompt:rename?"Choose a name":chat?"Chat":field==0?"Email":"Password",chat?"A   TYPE     Y   CASE     X   DELETE     START   SEND":
                 "A   TYPE     Y   CASE     X   DELETE     START   NEXT");
             string text=chat?line:field==0?user:password;
             string display=!chat&&field==1?new string('*',text.Length):text;
@@ -183,11 +185,12 @@ namespace Tide {
             foreach(char ch in Input.inputString) if(ch>=32 && ch<=126) text+=ch;
             if((Input.GetKeyDown(KeyCode.JoystickButton2)||Input.GetKeyDown(KeyCode.Backspace))&&text.Length!=0)
                 text=text.Substring(0,text.Length-1);
-            text=text.Substring(0,Mathf.Min(text.Length,rename?10:chat?100:field==0?245:128));
+            text=text.Substring(0,Mathf.Min(text.Length,rename?10:page==Page.GuildInput?GuildLimit:chat?100:field==0?245:128));
             if(chat) line=text; else if(field==0) user=text; else password=text;
-            if(text.Length>0 && (Input.GetKeyDown(KeyCode.JoystickButton7)||Input.GetKeyDown(KeyCode.Return))) {
+            if((text.Length>0||page==Page.GuildInput) && (Input.GetKeyDown(KeyCode.JoystickButton7)||Input.GetKeyDown(KeyCode.Return))) {
                 if(rename) CheckName();
-                else if(chat) { remote.Chat(line); Go(Page.Playing); }
+                else if(page==Page.GuildInput) GuildSubmit();
+                else if(chat) SubmitChat();
                 else if(field==0) {field=1;symbols=false;}
                 else SignIn(false);
             }

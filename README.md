@@ -1,15 +1,17 @@
 # OpenRotMG-Unity
 
-A **Unity 5.4.1f1 port of the original [OpenRotMG](https://openrotmg.org/) Flash game**. Start a solo adventure in your browser or download the client for **Windows (32-bit and 64-bit), Android (ARMv7) and Xbox 360**.
+This **Unity 5.4.1f1 port of the original [OpenRotMG](https://openrotmg.org/) Flash game** focuses on preserving how the game looked and felt. Classic graphics are the default. **Legacy graphics and Enhanced graphics are optional** and can be switched on independently.
+
+Play solo in your browser or download the client for **Windows (32-bit and 64-bit), Android (ARMv7) and Xbox 360**.
 
 **[Play in your browser](https://olivrrm.github.io/OpenRotMG-Unity/)** · Play solo, try the tutorial or build a world in Workshop.
 
-**[Latest release](https://github.com/OlivrrM/OpenRotMG-Unity/releases/latest)** &nbsp; [Windows 64-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.0/OpenRotMG-Unity-Windows64.zip) · [Windows 32-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.0/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.0/OpenRotMG-Unity.apk) · [Xbox 360](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.0/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
+**[Latest release](https://github.com/OlivrrM/OpenRotMG-Unity/releases/latest)** &nbsp; [Windows 64-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.1/OpenRotMG-Unity-Windows64.zip) · [Windows 32-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.1/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.1/OpenRotMG-Unity.apk) · [Xbox 360](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.1/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
 
 <table>
 <tr>
 <td width="50%" valign="top"><img src="Docs/Online.png" alt="Players gathered in the online Nexus"><br><b>Online co-op</b><br>Use the downloadable client to join the same worlds as Flash players. Select a friend on the minimap or click their name in chat to teleport to them.</td>
-<td width="50%" valign="top"><img src="Docs/LocalBattle.png" alt="A Wizard casts a spell on the beach with Classic graphics"><br><b>Singleplayer</b><br>Explore the Realm with a separate offline character. This beach fight shows the game with Classic graphics.</td>
+<td width="50%" valign="top"><img src="Docs/LocalBattle.png" alt="A Wizard casts a spell in a beach battle"><br><b>Singleplayer</b><br>Explore the Realm with a separate offline character. Scavenge equipment, explore dungeons and take on bosses.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="Docs/Legacy.gif" alt="Legacy HUD, title, saved Wizard, rotating class selection and gravestone"><br><b>Legacy UI and sounds</b><br>Browse all 13 classes on the rotating Legacy Menus screen. Mix early Flash sounds, pixel lettering and fame badges with your preferred graphics.</td>
@@ -21,7 +23,7 @@ A **Unity 5.4.1f1 port of the original [OpenRotMG](https://openrotmg.org/) Flash
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="Docs/TrainingSign.png" alt="Floor messages guide a Wizard through the tutorial"><br><b>Tutorial</b><br>Follow the messages on the floor, try your first spell and equip a ring without risking your online character.</td>
-<td width="50%" valign="top"><img src="Docs/Loot.gif" alt="Taking a potion and moving to the next item in a loot bag"><br><b>Controller</b><br>Hold LT to aim and release to cast. Tap B for mana or click the left stick for health. At a bag, press Y to select the first item and X to take it.</td>
+<td width="50%" valign="top"><img src="Docs/Loot.gif" alt="Taking a potion and moving to the next item in a loot bag"><br><b>Controller</b><br>Use twin sticks to move and aim independently. Navigate menus, compare equipment, collect loot and cast abilities from the controller.</td>
 </tr>
 </table>
 
@@ -30,10 +32,11 @@ A **Unity 5.4.1f1 port of the original [OpenRotMG](https://openrotmg.org/) Flash
 - **[Workshop](GUIDE.md#workshop)** — Select Workshop on the title screen or press F2. Use a mouse and keyboard. Export a room as .wmap or the whole project as .realm. Workshop is offline and unavailable on Xbox 360.
 - **Graphics** — Open Options → Graphics to switch between Classic and Enhanced. For the carousel, open Legacy and enable both **Legacy UI** and **Legacy Menus**.
 - **Getting started** — Move with WASD, aim and fire with the mouse, and press Space to use your ability. Esc opens Options. Online death is permanent, so try the tutorial first.
+- **[Guilds and vaults](GUIDE.md#guilds-and-vaults)** — Type `/guildmenu` in online chat to manage your guild. Approach a locked vault chest to see its price.
 - **Saves and multiplayer** — The browser saves progress in your current browser profile. Clearing site data erases it. Download the client for online play.
 
 ### Technical notes
 
-Windows starts a local server for Singleplayer. WebGL, Android and Xbox 360 run a smaller world directly in the client. An Xbox 360 test build reached the official Nexus in Xenia. Physical Xbox 360 networking and Android gameplay still need testing.
+Windows starts a local server for Singleplayer. WebGL, Android and Xbox 360 run a smaller world directly in the client. An Xbox 360 test build reached the official Nexus in Xenia. If a console times out before login, try the optional [LAN bridge](GUIDE.md#xbox-lan-bridge). Physical Xbox 360 online play and Android gameplay still need verification.
 
 [Controls, troubleshooting and build instructions](GUIDE.md)

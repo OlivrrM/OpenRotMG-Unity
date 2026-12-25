@@ -257,6 +257,10 @@ Shader "Tide/Coast" {
     half4 bed=tex2Dlod(_Terrain,float4(w/64,0,0));
     half4 bank=tex2Dlod(_Bank,float4(w/64,0,0));
     half3 sand=bank.rgb/max(.01,bank.a);
+    // Use the same edge colour on both sides of the tile boundary. Masked
+    // neighbours contribute their ground colour through the linear bank texture.
+    half lavaCoverage=saturate(bed.g);
+    half3 rim=lerp(sand,half3(.82,.225,.056),.42);
     if(terrain.g>.5) {
      // Dark plates cool against the banks. Small hot seams move with the flow.
      half3 wake=wakeAt(w);
@@ -267,8 +271,8 @@ Shader "Tide/Coast" {
      half3 coal=lerp(half3(.30,.075,.047),half3(.97,.29,.046),smoothstep(.17,.58,heat));
      coal+=half3(.18,.47,.13)*smoothstep(.57,.98,heat);
      half3 molten=lerp(c.rgb,coal,.70);
-     c.rgb=lerp(molten,sand*half3(.82,.61,.54),bank.a*1.11);
-     c.rgb+=half3(.068,.045,.014)*heat;
+     half inside=smoothstep(.48,.94,lavaCoverage);
+     c.rgb=lerp(rim,molten+half3(.068,.045,.014)*heat,inside);
     } else if(terrain.r>.5) {
      // Let wakes and foam dissipate across the last few wet pixels.
      // Keep the underlying liquid mask discrete for mirror clipping.
@@ -299,8 +303,8 @@ Shader "Tide/Coast" {
      half fade=smoothstep(0,.5,bed.r);
      half3 beach=lerp(c.rgb,sand,fade*fade);
      c.rgb=lerp(beach,half3(.21,.57,.69),.38*fade*(1+.25*wash*(1-fade)));
-     c.rgb+=half3(.18,.059,.008)*bed.g;
-     c.rgb=lerp(c.rgb*half3(1,1-.44*bed.g,1-.63*bed.g),half3(.82,.22,.052),bed.g*.75);
+     half warmth=smoothstep(.015,.5,lavaCoverage);
+     c.rgb=lerp(c.rgb+half3(.095,.029,.006)*warmth,rim,warmth);
     }
     c.rgb*=1-.25*smoothstep(.025,.74,bed.a);
     #endif

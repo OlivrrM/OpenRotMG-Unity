@@ -45,7 +45,8 @@ namespace Tide {
             }
             bool invite=!single&&remote.Invitation!=""&&remote.Clock<remote.Expires;
             bool contacts=single&&remote.CanEdit(person);
-            int n=single?(contacts?5:3):people.Count+(invite?1:0);
+            bool guildInvite=single&&!localGame&&remote.CanInvite(person);
+            int n=single?(contacts?5:3)+(guildInvite?1:0):people.Count+(invite?1:0);
             int rows=Mathf.Clamp(n,1,7),height=52+rows*34,top;
             float edge;
             PlayerMenuBounds(height,out edge,out top);
@@ -77,9 +78,10 @@ namespace Tide {
                     if(single) {
                         string reason=remote.TeleportError(person);
                         bool locked=remote.Locked(person),ignored=remote.Ignored(person);
-                        string name=i==0?(reason==""?"Teleport":reason):i==1?"Trade":i==2?"Tell":
+                        bool offer=guildInvite&&i==n-1;
+                        string name=offer?"Invite to guild":i==0?(reason==""?"Teleport":reason):i==1?"Trade":i==2?"Tell":
                             i==3?(locked?"Unlock":"Lock"):(ignored?"Unignore":"Ignore");
-                        Frame icon=i==3?c.Catalog.SmallIcon(locked?6:5):i==1?c.Catalog.Interface(7):
+                        Frame icon=offer?new Frame():i==3?c.Catalog.SmallIcon(locked?6:5):i==1?c.Catalog.Interface(7):
                             i==4?c.Catalog.Interface(ignored?9:8):new Frame();
                         if(icon.W>0) c.Outline(icon,c.Origin-126,(t+6)*.6f,10.8f,10.8f);
                         c.Label(name,-114,t+7,16,i==0&&reason!=""?Silver:0xffffff,true,true,198);
@@ -87,7 +89,8 @@ namespace Tide {
                         if(i==0&&reason=="") { remote.Teleport(person);Go(Page.Playing); }
                         if(i==1) { remote.RequestTrade(person.Name);Go(Page.Playing); }
                         if(i==2) { line="/tell "+person.Name+" ";Go(Page.Chat); }
-                        if(i>=3&&remote.EditContact(person,i==4)) Go(Page.Playing);
+                        if(offer) { remote.InviteGuild(person);Go(Page.Playing); }
+                        else if(i>=3&&remote.EditContact(person,i==4)) Go(Page.Playing);
                     } else if(a!=null) {
                         c.Emblem(a.Type,-213,t+4,22);
                         c.PlayerRank(a,-183,t+7);
@@ -133,20 +136,22 @@ namespace Tide {
             } else if(page==Page.Player) {
                 if(person==null||!remote.Actors.ContainsKey(person.Id)) { OpenPlayers(); return; }
                 Panel(person.Name,c.Catalog.Label(person.Type)+"    /    LV "+person.Stat[7]);
-                c.Icon(person.Type,293,106,54,C.Fox);
+                c.Icon(person.Type,300,100,40,C.Fox);
                 bool contacts=remote.CanEdit(person);
-                Move(contacts?5:3);
-                if(Row(0,"Back",170)||Back) {OpenPlayers();return;}
+                bool guildInvite=!localGame&&remote.CanInvite(person);
+                Move((contacts?5:3)+(guildInvite?1:0));
+                if(Row(0,"Back",143)||Back) {OpenPlayers();return;}
                 string reason=remote.TeleportError(person);
-                if(Row(1,reason==""?"Teleport":reason,202)&&reason=="") {
+                if(Row(1,reason==""?"Teleport":reason,171)&&reason=="") {
                     remote.Teleport(person); Go(Page.Playing);
                 }
-                if(Row(2,"Request trade",234)) { remote.RequestTrade(person.Name); Go(Page.Playing);return; }
+                if(Row(2,"Request trade",199)) { remote.RequestTrade(person.Name); Go(Page.Playing);return; }
                 if(contacts) {
-                    if(Row(3,remote.Locked(person)?"Unlock":"Lock",266)) { remote.EditContact(person,false); Go(Page.Playing);return; }
-                    if(Row(4,remote.Ignored(person)?"Unignore":"Ignore",298)) { remote.EditContact(person,true); Go(Page.Playing);return; }
+                    if(Row(3,remote.Locked(person)?"Unlock":"Lock",227)) { remote.EditContact(person,false); Go(Page.Playing);return; }
+                    if(Row(4,remote.Ignored(person)?"Unignore":"Ignore",255)) { remote.EditContact(person,true); Go(Page.Playing);return; }
                 }
-                Hint("TELEPORT IS AVAILABLE ONLY IN ELIGIBLE WORLDS");
+                if(guildInvite&&Row(contacts?5:3,"Invite to guild",contacts?283:227,158,324,22)) { remote.InviteGuild(person);Go(Page.Playing); }
+                Hint(person.Guild==""?"TELEPORT IS AVAILABLE ONLY IN ELIGIBLE WORLDS":person.Guild+"   /   "+GuildRoll.Role(person.Stat[63]));
             } else TradeMenu();
         }
         void TradeMenu() {

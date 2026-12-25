@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.0)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.1)
 
 ## Start playing
 
@@ -43,6 +43,23 @@ Choose **Sign in and remember me** on a private system. On Windows and Xbox 360 
 * Windows uses a local generic credential under your [Windows account](https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw). Software running as that user can read it.
 * On Xbox 360, sign in on controller one and select storage. Before copying the extracted release from Windows, run `./PrepareLogin.ps1` from PowerShell in the directory containing `default.xex`. This creates a private random 64-byte `OpenRotMG.localkey`. Keep it beside the XEX and carry it forward when updating. Setup leaves any existing key untouched. Sign-in remains available without a key, with remembering disabled.
 * The console player save contains an AES-CBC encrypted login with HMAC-SHA256 authentication. The installation file holds the separate encryption and authentication keys. Anyone with both the save and key could recover the login. Never upload or share a prepared game folder. If the key is lost, forget the old entry and sign in again with a newly prepared installation. Wait for saving to finish before exiting.
+
+## Xbox LAN bridge
+
+A **Login TCP 443** timeout happens before the password or character list is exchanged. Direct play is the default. If it times out and your Xbox can reach a trusted PC on the same private network, the PC can forward the two game connections.
+
+1. Extract the Xbox release on that PC. Run `python XboxBridge.py` with Python 3.9 or later. Enter the PC and console LAN IPv4 addresses when prompted.
+2. Copy the generated `OpenRotMG.lan` beside `default.xex` on the console. Leave the PC script running, restart the game and try a guest first.
+3. The PC accepts TCP 14443 and 12050 only from the selected console address. The destinations are fixed to the game's login and realm services. The console still checks the login certificate. Use a trusted network, keep the ports off the public internet and never put passwords in the LAN file.
+4. If the script reports no incoming connection, check the PC address, private firewall rules and whether the devices can reach one another. The bridge cannot fix a console that blocks LAN traffic. Stop it with Ctrl+C and remove `OpenRotMG.lan` to return to direct play.
+
+## Guilds and vaults
+
+Type `/guildmenu` in online chat to view invitations, the Chronicle, ranks, member contributions and the guild board. The Guild Register in the Nexus lets a named character start a guild for 1,000 account Fame. Leaders and officers can invite eligible nearby players through the player menu. An invite lasts one minute. Use `/guild` followed by a message for guild chat.
+
+Select a Chronicle member to see the rank and removal actions available to you. Officers and above can edit the board. Leaders and the founder can upgrade the hall for Guild Fame. Use the guild menu to leave. The server decides eligibility, membership, charges and final results.
+
+Stand near a closed vault chest to see the server price. Select Buy and confirm only if you want to spend the displayed gold. Moving away or a changed price cancels the offer. Unlocked chests work like storage.
 
 ## Controls
 
@@ -176,6 +193,12 @@ A static review found 70 numbered message constants in the supplied Flash client
 | Credit refresh and other collision reports | 48, 51, 66 | The supplied server reads and discards these. The Unity client handles player hits, enemy hits, blocked shots and currency updates separately. |
 
 The player menu reads list snapshots from message 46. Message 53 is sent only for a player action. The client waits for the server to return the updated list. Verification used simulated accounts.
+
+## Image Saver
+
+On Windows, double-click `Tools/SaveImages.cmd` in the source download with Python 3.9+ installed. Paste a public page URL and pick a folder. Start with one page, then raise the page limit to follow links on the same site. The default budget is 250 MB. On other systems run `python Tools/SaveImages.py` or pass the URL, `--pages 10`, `--mb 100` and `--output Images` for command-line use.
+
+Use images you have permission to reuse. The tool checks HTML, lazy and responsive attributes, linked images, inline SVG and stylesheet backgrounds. It skips duplicate files, private network locations, files over 32 MB and unsupported formats. It does not sign in or run page scripts. Images loaded only after scrolling, script execution or a login may be missing. Review downloaded files, especially SVG, before importing them.
 
 ## Build from source
 

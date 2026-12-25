@@ -52,7 +52,7 @@ namespace Tide.Net {
 #if (UNITY_XBOX360 && !UNITY_EDITOR) || TIDE_TLS_TEST
                 // Reuse only a route authenticated by the roster service for this exact host.
                 System.Net.IPAddress gameRoute=ConsoleRequest.GameRoute(host);
-                if(gameRoute!=null) socket.Connect(gameRoute,port);
+                if(gameRoute!=null) socket.Connect(gameRoute,ConsoleRequest.GamePort(port));
                 else
 #endif
                 socket.Connect(host,port);

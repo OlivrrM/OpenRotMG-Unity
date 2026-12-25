@@ -167,6 +167,12 @@ namespace Tide.Net {
                         Me.Name=pendingName;Me.Stat[56]=1; Reply="Your name is now "+pendingName+".";
                     }
                     pendingName=null;Say(Reply);break;
+                case 77:
+                    Inviter=r.Text(); InvitedGuild=r.Text(); GuildExpiry=Clock+60000;
+                    Say(Inviter+" invited you to "+InvitedGuild+". Type /guildmenu to respond.");break;
+                case 58:
+                    bool success=r.Byte()!=0; Reply=r.Text(); ActionPending=false;
+                    Say(Reply!=""?Reply:success?"Guild updated.":"Guild request declined.");break;
                 case 27:
                     int code=r.Int();Reply=r.Text();ActionPending=false;
                     if(Reply=="") Reply=code==0?"Purchase complete.":"Purchase declined.";
@@ -310,6 +316,11 @@ namespace Tide.Net {
         public override void Home() { if(Me!=null && Map!="Nexus") send(new Writer().End(42)); }
         public override void Enter() {
             Actor door=Near(true);
+            if(door!=null && door.Type==0x72f && String.IsNullOrEmpty(Me.Guild)) {
+                Say("Join a guild before entering its hall.");
+                Label(Me,"No guild",0xffb455);
+                return;
+            }
             if(door!=null) send(new Writer().Int(door.Id).End(3));
             else Say("Move closer to a portal");
         }

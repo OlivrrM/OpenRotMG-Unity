@@ -382,6 +382,17 @@ class ImportArt {
                 Sheet sheet=atlas[name];
                 w.Write(sheet.X); w.Write(sheet.Y);
             }
+            // Random tops are independent of the side texture (jungle temple).
+            foreach(var pair in objects) {
+                XmlNodeList tops=pair.Value.SelectNodes("Top/RandomTexture/Texture");
+                if(tops.Count==0)continue;
+                var choices=new List<Tile>();
+                foreach(XmlElement node in tops){Tile t=Locate(node);if(t!=null)choices.Add(t);}
+                if(choices.Count==0)throw new InvalidDataException("Missing top for "+pair.Key);
+                w.Write(pair.Key);w.Write(choices.Count);
+                foreach(var cap in choices)TileData(w,cap);
+                Console.WriteLine("Wall {0:X}: {1} tops",pair.Key,choices.Count);
+            }
             w.Flush(); File.WriteAllBytes(path,output.ToArray());
         }
         Console.WriteLine("{0} sheets, {1} definitions, {2} visual mappings, {3} frame references, {4} projectiles",

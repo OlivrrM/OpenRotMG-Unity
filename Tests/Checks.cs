@@ -229,6 +229,56 @@ class Checks {
         game.Actors.Remove(43);
         Check(!game.EditContact(other,false)&&sent.Count==2,"no stale player edits");
     }
+    static void GuildAndVault(Types types) {
+        foreach(int bag in new int[]{0x500,0x503,0x506,0x507,0x508,0x509})
+            Check(new Actor(1,bag,types.Get(bag)).Stat[2]==80,"default loot scale");
+        Check(Actor.DefaultSize(0x806)==75&&Actor.DefaultSize(0x504)==100,"tutorial bag and vault scale");
+        var sent=new List<Packet>();
+        var game=new Session(types,1,sent.Add) {Self=1};
+        var me=new Actor(1,0x30e,types.Get(0x30e)) {Name="Alice"};
+        var gate=new Actor(2,0x72f,types.Get(0x72f));
+        game.Actors[1]=me;game.Actors[2]=gate;
+        Check(game.Near(true)==gate,"guild portal in catalogue");
+        game.Enter();Check(sent.Count==0,"no guild hall packet for nonmember");
+        me.Guild="Jade";game.Enter();
+        Check(sent.Count==1&&sent[0].Id==3,"member enters");
+        game.Actors.Remove(2);sent.Clear();me.Guild="";
+        var chest=new Actor(3,0x505,types.Get(0x505));
+        game.Actors[3]=chest;chest.Stat[36]=500;
+        Check(game.Near(false)==null&&game.Service()==chest,"closed chest is a shop");
+        Check(!game.Buy(chest,0x504,500,0),"cannot overspend");
+        me.Stat[35]=500;chest.Place(1.5f,0);
+        Check(!game.Buy(chest,0x504,500,0),"must remain in range");
+        chest.Place(1,0);
+        Check(!game.Buy(chest,0x504,400,0)&&!game.Buy(chest,0x505,500,0),"reject stale chest confirmations");
+        Check(game.Buy(chest,0x504,500,0)&&sent[0].Id==50&&new Reader(sent[0].Body).Int()==3,"buy server priced chest");
+        game.Accept(new Writer().Int(0).Text("Done").End(27));
+        game.Actors.Remove(3);
+        game.Accept(new Writer().Text("Bob").Text("Jade").End(77));
+        Check(game.Invited&&!game.JoinGuild("Wrong"),"invite targets only expected guild");
+        game.Clock=60000;Check(!game.JoinGuild("Jade"),"invite expired");
+        game.Accept(new Writer().Text("Bob").Text("Jade").End(77));
+        Check(game.JoinGuild("Jade")&&sent[1].Id==5&&!game.JoinGuild("Jade"),"join once");
+        var desk=new Actor(4,0x1df,types.Get(0x1df));
+        game.Actors[4]=desk;me.Stat[56]=1;me.Stat[39]=1000;
+        Check(!game.CreateGuild(desk,"Bad1")&&game.CreateGuild(desk,"Jade")&&sent[2].Id==15,"create at register");
+        game.Accept(new Writer().Byte(1).Text("Created").End(58));
+        Check(!game.ActionPending&&game.Reply=="Created","guild reply");
+        var roll=GuildRoll.Read("<Guild name='Jade'><HallType>Guild Hall 1</HallType><TotalFame>603</TotalFame><CurrentFame>600</CurrentFame><Member><Name>Bob</Name><Rank>10</Rank><Fame>3</Fame></Member></Guild>");
+        Check(roll.Members.Count==1&&roll.Members[0].Name=="Bob"&&roll.Fame==600&&roll.Total==603,"chronicle");
+        me.Guild=roll.Name;me.Stat[63]=20;
+        Check(!game.ManageGuild("Jade",roll.Members[0],20)&&game.ManageGuild("Jade",roll.Members[0],0)&&sent[3].Id==40,"officer limits");
+        game.Accept(new Writer().Byte(1).Text("Changed").End(58));
+        Check(game.ManageGuild("Jade",roll.Members[0],-1)&&sent[4].Id==78,"remove");
+        game.Accept(new Writer().Byte(1).Text("Removed").End(58));
+        var bob=new Actor(5,0x30e,types.Get(0x30e)){Name="Bob"};game.Actors[5]=bob;
+        bob.Stat[56]=1;bob.Stat[30]=3;
+        Check(game.InviteGuild(bob)&&sent[5].Id==8,"guild invite");
+        game.Actors.Remove(4);desk=new Actor(6,0x736,types.Get(0x736));game.Actors[6]=desk;
+        Check(!game.UpgradeGuild(desk,"Jade",10000),"officer cannot upgrade");
+        me.Stat[63]=30;
+        Check(!game.UpgradeGuild(desk,"Jade",100)&&game.UpgradeGuild(desk,"Jade",10000)&&sent[6].Id==50,"hall upgrade");
+    }
     static void ChatAndGold(Types types) {
         var sent=new List<Packet>();
         var game=new Session(types,7,sent.Add) { Self=1,CanTeleport=true };
@@ -446,6 +496,7 @@ class Checks {
     }
     static void Main() {
         Types types=new Types(File.ReadAllBytes("OpenRotMG-Unity-Client/Assets/Tide/Resources/Types.bytes"));
+        GuildAndVault(types);
         ChatAndGold(types);
         PortableChecks(types);
         FameChecks(types);

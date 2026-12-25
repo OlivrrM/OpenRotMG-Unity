@@ -9,6 +9,37 @@ using Zone=Tide.Net.Adventure.Zone;
 using Design=Tide.Net.Adventure.Design;
 using Artwork=Tide.Net.Adventure.Artwork;
 namespace Tide {
+    public sealed partial class Canvas2D {
+        // IMGUI draws after the world mesh. Use the existing Flash glyph atlas here too.
+        internal bool WorkshopText(float x,float y,float w,float h,string value,Color tint,int size,bool bold,bool centered) {
+            if(String.IsNullOrEmpty(value))return true;
+            Glyph[] face=Face(size,bold)??Face(16,bold);
+            if(face==null)return false;
+            float scale=Face(size,bold)==null?size/16f:1;
+            float measured=0;
+            foreach(char ch in value) measured+=Letter(face,ch).Advance*scale;
+            if(centered&&measured>w)scale*=Mathf.Max(.84f,w/measured);
+            float left=x+(centered?Mathf.Max(0,(w-measured)/2):0);
+            float baseline=y+h*.5f+size*.34f;
+            Color last=GUI.color;
+            for(int pass=0;pass<2;pass++) {
+                GUI.color=pass==0?new Color(0,0,0,.73f):tint;
+                float pen=left;
+                foreach(char ch in value) {
+                    Glyph glyph=Letter(face,ch);Frame f=glyph.Frame;
+                    if(pen+glyph.Advance*scale>x+w+1)break;
+                    if(f.W>0&&f.H>0) {
+                        float k=scale/FontScale;
+                        GUI.DrawTextureWithTexCoords(new Rect(Mathf.Round(pen+glyph.Left*k)+1-pass,
+                            Mathf.Round(baseline+glyph.Top*k)+1-pass,f.W*k,f.H*k),atlas,
+                            new Rect(f.X/(float)atlas.width,f.Y/(float)atlas.height,f.W/(float)atlas.width,f.H/(float)atlas.height));
+                    }
+                    pen+=glyph.Advance*scale;
+                }
+            }
+            GUI.color=last;return true;
+        }
+    }
     internal sealed partial class Studio {
         readonly Canvas2D canvas;
         readonly RealmArt art;
@@ -18,8 +49,9 @@ namespace Tide {
         public int RunRoom=-1;
         int tab,room;
         Zone Z {get{return Doc.Rooms[room];}}
-        const int BG=0x101720, Panel=0x192431, Line=0x324456, Ink=0xeaf2fb, Muted=0x9fb5c7,
-            Mint=0x65e4c1, Gold=0xffc465, On=0x225950, Idle=0x2b3b4c, Dark=0x0c131c,Blue=0x7fc7fd;
+        const int BG=0x202020, Panel=0x363636, Line=0x646464, Ink=0xffffff, Muted=0xc7c7c7,
+            Mint=0xffdc85, Gold=0xffcc44, On=0x737373, Idle=0x535353, Dark=0x191919,Blue=0x88a4e6;
+        internal static Canvas2D Display;
         static GUIStyle style,input;
         static Event E {get{return Event.current;}}
         static bool Paint {get{return E.type==EventType.Repaint;}}
@@ -32,6 +64,7 @@ namespace Tide {
         }
         static void T(float x,float y,float width,string value,int color=Ink,int size=15,bool bold=false,bool center=false,float height=28) {
             if(!Paint)return;
+            if(Display!=null&&Display.WorkshopText(x,y,width,height,value,Tint(color),size,bold,center))return;
             if(style==null)style=new GUIStyle(GUI.skin.label){clipping=TextClipping.Clip,padding=new RectOffset(),richText=false};
             style.normal.textColor=Tint(color);style.fontSize=size;style.fontStyle=bold?FontStyle.Bold:FontStyle.Normal;
             style.alignment=center?TextAnchor.MiddleCenter:TextAnchor.MiddleLeft;
@@ -43,10 +76,20 @@ namespace Tide {
         }
         public static bool Btn(float x,float y,float w,float h,string value,int col=Idle) {
             bool hover=new Rect(x,y,w,h).Contains(E.mousePosition)&&GUI.enabled;
-            Box(x,y,w,h,hover?0x3a566b:col);
-            if(col==On)Box(x,y+h-2,w,2,Mint);
-            T(x+3,y,w-6,value,col==On?Mint:Ink,15,true,true,h);
+            int fill=hover?0x787878:col;
+            if(Paint) {
+                int edge=hover?0xbcbcbc:col==On?0xffcc66:col==Panel?0x505050:0x696969;
+                Cut(x,y+2,w,h,0x171717);
+                Cut(x,y,w,h,edge);
+                Cut(x+1,y+1,w-2,h-2,fill);
+            }
+            T(x+3,y,w-6,value,col==On||hover?Mint:Ink,h>=36?18:16,true,true,h);
             return Tap(x,y,w,h);
+        }
+        static void Cut(float x,float y,float w,float h,int color) {
+            float b=Mathf.Min(4,Mathf.Min(w,h)*.2f);
+            Box(x+b,y,w-2*b,h,color);Box(x,y+b,b,h-b*2,color);Box(x+w-b,y+b,b,h-b*2,color);
+            Box(x+b*.5f,y+b*.5f,w-b,h-b,color);
         }
         static void Heading(int x,int y,string s){T(x,y,280,s,Mint,13,true);}
         string Field(int x,int y,int w,string s,int max=48,bool doc=true){
@@ -131,12 +174,13 @@ namespace Tide {
             bool dialog=choose!=null;
             GUI.enabled=!dialog;
             Box(0,0,1280,720,BG);Box(0,0,1280,62,Panel);
-            Box(19,20,10,10,Mint);Box(31,20,10,10,Gold);Box(19,32,10,10,Blue);Box(31,32,10,10,Mint);
-            T(53,16,152,"WORKSHOP",Ink,20,true);
+            Box(0,61,1280,3,0x141414);
+            Icon(0xa22,13,10,41);
+            T(63,16,152,"Workshop",Ink,25,true);
             for(int i=0;i<Pages.Length;i++)if(Btn(219+i*110,11,105,40,Pages[i],i==tab?On:Panel))Page(i);
             if(Btn(818,13,80,36,"Undo",undo.Count>0?Idle:BG))Restore(true);
             if(Btn(903,13,80,36,"Redo",redo.Count>0?Idle:BG))Restore(false);
-            if(Btn(999,13,166,36,"Play room   F5",0x197758))RunRoom=room;
+            if(Btn(999,13,166,36,"Play room   F5",0x426032))RunRoom=room;
             if(Btn(1174,13,90,36,"Exit"))Close=true;
             if(tab==0)MapPage();else if(tab==1)Pixels();else if(tab==2)Designs();else if(tab==3)WorldPage();else Files();
             GUI.enabled=true;

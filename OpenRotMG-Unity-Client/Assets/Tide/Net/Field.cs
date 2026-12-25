@@ -112,7 +112,7 @@ namespace Tide.Net {
             if(Me==null) return null;
             Actor best=null;float range=2.25f;
             foreach(Actor a in Actors.Values) {
-                if(a.Type!=0x1dc && a.Type!=0x1cc && a.Type!=0x1cb && a.Type!=0x1ca) continue;
+                if(a.Type!=0x1dc && a.Type!=0x1cc && a.Type!=0x1cb && a.Type!=0x1ca && a.Type!=0x505 && !GuildRoll.IsService(a.Type)) continue;
                 float d=Me.Distance2(a.X,a.Y);
                 if(d<range) { best=a;range=d; }
             }
@@ -131,8 +131,9 @@ namespace Tide.Net {
             send(new Writer().Text(text).End(33));return true;
         }
         public bool Buy(Actor npc,int item,int price,int currency) {
-            if(Me==null||ActionPending||npc==null||npc.Type!=0x1ca||npc!=Service()||npc.Stat[34]!=item||
-                item<=0||npc.Stat[36]!=price||price<=0||npc.Stat[42]<=0||Me.Stat[30]<npc.Stat[45]||
+            if(Me==null||ActionPending||npc==null||npc!=Service()||
+                (npc.Type==0x505 ? item!=0x504||currency!=0 : npc.Type!=0x1ca||npc.Stat[34]!=item||npc.Stat[42]<=0)||
+                item<=0||npc.Stat[36]!=price||price<=0||Me.Stat[30]<npc.Stat[45]||
                 currency!=npc.Stat[40]||currency<0||currency>1||Me.Stat[currency==0?35:39]<price) return false;
             ActionPending=true;
             send(new Writer().Int(npc.Id).End(50));return true;

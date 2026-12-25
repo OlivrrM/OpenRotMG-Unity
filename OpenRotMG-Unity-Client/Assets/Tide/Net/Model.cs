@@ -128,8 +128,12 @@ namespace Tide.Net {
         public readonly int[] Stat=new int[66];
         public int Life { get { return Stat[1]; } set { Stat[1]=value; } }
         public int Mana { get { return Stat[4]; } set { Stat[4]=value; } }
+        // Flash's container XML. An explicit server or Workshop scale wins.
+        public static int DefaultSize(int type) {
+            return type==0x806?75:type==0x500||type==0x503||type>=0x506&&type<=0x509?80:100;
+        }
         public Actor(int id,int type,Kind kind) {
-            Id=id; Type=type; Kind=kind; Stat[2]=100; Stat[59]=-1;
+            Id=id; Type=type; Kind=kind; Stat[2]=DefaultSize(type); Stat[59]=-1;
             for(int i=8;i<20;i++) Stat[i]=-1;
         }
         public void Place(float x,float y) { X=TargetX=x; Y=TargetY=y; Slide=Walk=Attack=Stride=0; }
@@ -258,7 +262,7 @@ namespace Tide.Net {
             Actor found=null; float distance=1.0f;
             if(Me==null) return null;
             foreach(Actor a in Actors.Values) {
-                if(!(portal?a.Kind.Portal:a.Kind.Bag)) continue;
+                if(a.Type==0x505||!(portal?a.Kind.Portal:a.Kind.Bag)) continue;
                 float d=a.Distance2(Me.X,Me.Y);
                 if(d<=distance) { distance=d; found=a; }
             }

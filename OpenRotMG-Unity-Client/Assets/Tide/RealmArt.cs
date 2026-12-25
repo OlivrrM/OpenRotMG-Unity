@@ -115,6 +115,8 @@ namespace Tide {
         public float Correction,Rotation;
         public bool Ground,Hidden,Dye,Sink;
         public Frame Cap;
+        public Frame[] Tops;
+        public Frame TopFor(int seed){return Tops==null?Cap:Tops[(seed&0x7fffffff)%Tops.Length];}
         public Frame[] Tiles,Shapes;
         public Sequence[] Clips;
         public int Connected,Priority,Blend;
@@ -378,7 +380,14 @@ namespace Tide {
                 objX=r.ReadInt32(); objTop=r.ReadInt32();
                 smallX=r.ReadInt32(); smallY=r.ReadInt32();
                 for(int j=0;j<Masks.Length;j++) Masks[j]=new Vector2(r.ReadInt32(),r.ReadInt32());
-                if(r.BaseStream.Position!=r.BaseStream.Length) throw new IOException("Unexpected sprite data");
+                // Packs from before the Workshop update end just after the masks.
+                while(r.BaseStream.Position<r.BaseStream.Length){
+                    Definition wall=Find(r.ReadInt32());int count=r.ReadInt32();
+                    if(wall==null||count<1||count>256)throw new IOException("Invalid top texture list");
+                    wall.Tops=new Frame[count];
+                    for(int k=0;k<count;k++)wall.Tops[k]=new Frame(r);
+                    wall.Cap=wall.Tops[0];
+                }
                 Debug.Log("TIDE art: "+sheets+" sheets, "+records+" definitions, "+shots.Count+" projectile references");
             }
         }

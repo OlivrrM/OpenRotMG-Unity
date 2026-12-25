@@ -22,6 +22,30 @@ namespace Tide.Net {
         // console resolver fails. BearSSL must still authenticate the DNS name.
         static readonly IPAddress bootstrap=new IPAddress(new byte[]{152,53,54,205});
         static volatile IPAddress authenticated;
+        // Optional trusted LAN forwarder. Only the TCP destination changes.
+        // The origin, HTTP Host and TLS certificate checks stay the same.
+        static readonly IPAddress bridge=ReadBridge();
+        static IPAddress ReadBridge() {
+#if UNITY_XBOX360 && !UNITY_EDITOR
+            const string path=@"game:\OpenRotMG.lan";
+#elif TIDE_TLS_TEST
+            const string path="OpenRotMG.lan";
+#endif
+            try {
+                if(File.Exists(path)) {
+                    string value=File.ReadAllText(path).Trim();
+                    if(value.Length>15) return null;
+                    IPAddress a=IPAddress.Parse(value);
+                    byte[] b=a.GetAddressBytes();
+                    if(a.ToString()==value&&b.Length==4&&
+                        (b[0]==10||b[0]==172&&b[1]>=16&&b[1]<=31||b[0]==192&&b[1]==168)) return a;
+                }
+            } catch(Exception) {}
+            return null;
+        }
+        internal static int GamePort(int port) {
+            return bridge!=null&&port==Account.Port?12050:port;
+        }
         internal static IPAddress GameRoute(string host) {
             return String.Equals(host,Host,StringComparison.OrdinalIgnoreCase)?authenticated:null;
         }
@@ -47,15 +71,15 @@ namespace Tide.Net {
         const int Limit=1048576;
         public volatile bool isDone;
         public volatile string Phase="Starting secure login";
-        public string Timeout { get { return Phase+" timed out. "+(Phase.StartsWith("TLS")?
-            "Check the console clock and TLS connection.":"Check console internet access and TCP 443."); } }
+        public string Timeout { get { return Phase+" timed out. "+(Phase.StartsWith("LAN")?"Check the PC bridge and LAN address.":Phase.StartsWith("TLS")?
+            "Check the console clock and TLS connection.":"Try the LAN bridge on a trusted PC."); } }
         public string text="",error="";
         volatile bool stopped;
         volatile TcpClient socket;
         byte[] request;
         public ConsoleRequest(string endpoint,byte[] post) {
             Uri u=new Uri(endpoint);
-            if(u.Scheme!="https"||u.Host!=Host||u.Port!=443||!u.AbsolutePath.StartsWith("/legacy-api/")||post.Length>8000)
+            if(u.Scheme!="https"||u.Host!=Host||u.Port!=443||!u.AbsolutePath.StartsWith("/legacy-api/")||post.Length>(u.AbsolutePath=="/legacy-api/guild/setBoard"?49152:8000))
                 throw new ArgumentException();
             byte[] header=Encoding.ASCII.GetBytes("POST "+u.AbsolutePath+" HTTP/1.1\r\nHost: "+Host+
                 "\r\nContent-Type: application/x-www-form-urlencoded\r\nAccept-Encoding: identity\r\nConnection: close\r\nContent-Length: "+
@@ -82,17 +106,26 @@ namespace Tide.Net {
                 // A failed DNS request on some releases of Mono can block a worker for
                 // longer than the connection deadline. Reuse a verified route first.
                 Phase="Login DNS";
-                IPAddress route=authenticated??LoginRoute();
-                Phase="Login TCP 443";
+                IPAddress route=bridge??authenticated??LoginRoute();
+                Phase=bridge==null?"Login TCP 443":"LAN bridge TCP 14443";
                 TcpClient s=new TcpClient(AddressFamily.InterNetwork); socket=s;
                 if(stopped) return;
-                // Apply a separate connect deadline. SendTimeout only takes effect
-                // once the socket is connected.
-                IAsyncResult connect=s.BeginConnect(route,443,null,null);
-                if(!connect.AsyncWaitHandle.WaitOne(9500,false)) { error=Timeout;return; }
-                s.EndConnect(connect);
+                // This is already a dedicated thread. Avoid the old Mono pool's
+                // BeginConnect callback and wait handle on the console.
+                using(Timer timeout=new Timer(delegate(object unused) {
+                    lock(s) {
+                        if(stopped||Phase.IndexOf(" TCP ")<0) return;
+                        error=Timeout;Close();
+                    }
+                },null,15000,System.Threading.Timeout.Infinite)) {
+                    try { s.Connect(route,bridge==null?443:14443); }
+                    catch(Exception) { if(error!=""||stopped) return;throw; }
+                    lock(s) {
+                        if(error!=""||stopped) return;
+                        Phase="TLS handshake";
+                    }
+                }
                 if(stopped) return;
-                Phase="TLS handshake";
                 s.SendTimeout=s.ReceiveTimeout=12000;
                 using(NetworkStream stream=s.GetStream()) Exchange(stream,tls);
                 if(!stopped&&error==""&&text.Length>0) authenticated=route;

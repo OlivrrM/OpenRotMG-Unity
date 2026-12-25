@@ -135,7 +135,7 @@ namespace Tide {
             }
             if(E.rawType==EventType.MouseUp)held=false;
             if(Paint){
-                for(int i=0;i<32;i++)for(int j=0;j<32;j++)Box(167+16*i,147+16*j,16,16,(i+j)%2==0?0x58616e:0x444d5a);
+                for(int i=0;i<32;i++)for(int j=0;j<32;j++)Box(167+16*i,147+16*j,16,16,(i+j)%2==0?0x737373:0x5b5b5b);
                 for(int i=0;i<n*n;i++)if(A.Frames[frame][i]!=0)Box(167+m*(i%n),147+m*(i/n),m,m,A.Frames[frame][i]-1);
                 if(outline)for(int i=0;i<=n;i++){Box(167+m*i,147,1,512,Line);Box(167,147+m*i,512,1,Line);}
                 if(new Rect(167,147,512,512).Contains(E.mousePosition))Outline(167+m*x,147+m*y,m,m,0xffffff);

@@ -127,10 +127,11 @@ namespace Tide {
             if(c==null||!editingMap&&(review||page!=Page.Title||testing||profile.Loading))return;
             var old=GUI.matrix;
             float k=Mathf.Min(Screen.width/1280f,Screen.height/720f);
-            if(editingMap&&Event.current.type==EventType.Repaint)Studio.Box(0,0,Screen.width,Screen.height,0x090e16);
+            if(editingMap&&Event.current.type==EventType.Repaint)Studio.Box(0,0,Screen.width,Screen.height,0x171717);
             GUI.matrix=Matrix4x4.TRS(new Vector3((Screen.width-1280*k)*.5f,(Screen.height-720*k)*.5f,0),Quaternion.identity,Vector3.one*k);
+            Studio.Display=c;
             if(editingMap)studio.Draw();
-            else if(Studio.Btn(1114,17,144,35,"Workshop   F2",0x284352))OpenStudio();
+            else if(Studio.Btn(1124,12,144,38,"Workshop   F2",0x363636))OpenStudio();
             GUI.matrix=old;
         }
     }

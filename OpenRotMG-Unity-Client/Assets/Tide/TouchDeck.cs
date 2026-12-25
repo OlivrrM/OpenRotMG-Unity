@@ -162,7 +162,7 @@ namespace Tide {
         void TextInput(string text) {
             bool secret=page==Page.Login&&field==1;
             input=TouchScreenKeyboard.Open(text,page==Page.Login&&!secret?TouchScreenKeyboardType.EmailAddress:TouchScreenKeyboardType.Default,
-                false,false,secret,false,page==Page.Chat?"Chat":page==Page.Rename?"Character name":secret?"Password":"Email");
+                false,page==Page.GuildInput&&GuildLimit>20,secret,false,page==Page.GuildInput?GuildPrompt:page==Page.Chat?"Chat":page==Page.Rename?"Character name":secret?"Password":"Email");
         }
         void ReadMobile() {
             bool playing=page==Page.Playing&&focused;
@@ -176,7 +176,7 @@ namespace Tide {
             touch.Apply(controls,options,playing,world!=null&&world.Me!=null&&world.Me.Condition(11),Time.unscaledDeltaTime);
             if(!controls.Pad) {
                 controls.OverPanel=true;
-                if(page==Page.Chat&&input==null&&Ready) TextInput(line);
+                if((page==Page.Chat||page==Page.GuildInput)&&input==null&&Ready) TextInput(line);
                 if(page==Page.Login&&controls.Click) for(int i=0;i<2;i++) {
                     if(Hover(238,228+i*80,324,41)) { field=i; TextInput(i==0?user:password); }
                 }
@@ -185,11 +185,11 @@ namespace Tide {
             if(input!=null&&input.done&&focused) {
                 if(!input.wasCanceled) {
                     string value=input.text;
-                    int limit=page==Page.Login?field==0?245:128:page==Page.Rename?10:100;
+                    int limit=page==Page.Login?field==0?245:128:page==Page.Rename?10:page==Page.GuildInput?GuildLimit:100;
                     if(value.Length>limit) value=value.Substring(0,limit);
                     if(page==Page.Login) { if(field==0) user=value; else password=value; }
-                    else { line=value; controls.Ok=page==Page.Chat; }
-                } else if(page==Page.Chat) controls.Cancel=true;
+                    else { line=value; controls.Ok=page==Page.Chat||page==Page.GuildInput; }
+                } else if(page==Page.Chat||page==Page.GuildInput) controls.Cancel=true;
                 input=null;
             }
         }

@@ -11,15 +11,21 @@ namespace Tide {
                 c.Label(pad.Pad?"Get Gold [A]":"Get Gold",100,566,16,0x292929,true,true,width-5,false);
                 return;
             }
-            bool merchant=npc.Type==0x1ca,rename=npc.Type==0x1dc;
-            int type=merchant?npc.Stat[34]:npc.Type;
+            if(GuildRoll.IsService(npc.Type)) {
+                c.Label(c.Catalog.Label(npc.Type),100,518,18,0xffffff,true,true,182);
+                c.Bevel(36,554,128,32,0xffffff,5);
+                c.Label((npc.Type>=0x736?"Upgrade":"Guild")+(pad.Pad?" [A]":""),100,561,16,0x292929,true,true,120,false);
+                return;
+            }
+            bool vault=npc.Type==0x505,merchant=npc.Type==0x1ca||vault,rename=npc.Type==0x1dc;
+            int type=vault?0x504:merchant?npc.Stat[34]:npc.Type;
             string title=merchant?c.Catalog.Label(type):rename?"Change Name":"Change Character";
             string action=merchant?"Buy":rename?"Change":"Select";
             int price=merchant?npc.Stat[36]:rename&&player.Stat[56]>0?1000:0;
-            if(merchant&&npc.Stat[42]<=0) { action="Sold out";price=0; }
+            if(merchant&&!vault&&npc.Stat[42]<=0) { action="Sold out";price=0; }
             else if(merchant&&price<=0) action="Unavailable";
             if(type>0) c.Emblem(type,10,513,32);
-            c.Label(title,50,518,18,Gray,true,false,143);
+            c.Label(title,50,518,18,vault?0xffffff:Gray,true,false,143);
             if(merchant&&npc.Stat[45]>player.Stat[30]) {
                 c.Label("Rank Required:",32,558,16);
                 c.Bevel(146,554,38,24,0x1d1d1d,6);
@@ -83,6 +89,7 @@ namespace Tide {
             vendor=remote==null?null:world.Service();
             if(vendor==null||world.Near(true)!=null) { world.Enter();return; }
             if(remote.ActionPending) { Notify("Waiting for the last request to finish.");return; }
+            if(GuildRoll.IsService(vendor.Type)) { OpenGuild(vendor);return; }
             if(vendor.Type==0x1cb) {
                 if(localGame) { Notify("Gold from the website is for online accounts only.");return; }
 #if UNITY_XBOX360 && !UNITY_EDITOR
@@ -99,8 +106,8 @@ namespace Tide {
                 offerPrice=world.Me.Stat[56]!=0?1000:0;
                 Go(Page.Rename);return;
             }
-            offerPrice=vendor.Stat[36];offerItem=vendor.Stat[34];offerCurrency=vendor.Stat[40];
-            if(vendor.Stat[42]<=0||offerItem<=0||offerPrice<=0) Notify("This item is unavailable.");
+            offerPrice=vendor.Stat[36];offerItem=vendor.Type==0x505?0x504:vendor.Stat[34];offerCurrency=vendor.Stat[40];
+            if(vendor.Type!=0x505&&vendor.Stat[42]<=0||offerItem<=0||offerPrice<=0) Notify("This item is unavailable.");
             else if(world.Me.Stat[30]<vendor.Stat[45]) Notify("Requires "+vendor.Stat[45]+" class stars.");
             else if(world.Me.Stat[offerCurrency==0?35:39]<offerPrice) Notify("Not enough "+(offerCurrency==0?"gold.":"fame."));
             else Go(Page.Buy);

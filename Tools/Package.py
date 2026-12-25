@@ -41,7 +41,7 @@ def package(label, pairs):
 def entries(paths):
     return [(p,p.relative_to(root)) for p in paths]
 
-sources = common + [root / n for n in ['Web/index.html','Tools/Previews.js','Tools/Carousel.js','Tools/ClassicData.py','Tools/ClassicFont.java',
+sources = common + [root / n for n in ['Web/index.html','Tools/XboxBridge.py','Tools/SaveImages.py','Tools/SaveImages.cmd','Tests/Utilities.py','Tools/Previews.js','Tools/Carousel.js','Tools/ClassicData.py','Tools/ClassicFont.java',
     'Tools/PortableWorld.py','Tools/LegacyData.py','Tools/BuildConsoleTls.py','Tools/ConsoleTls.c','Tools/ConsoleRoots.h',
     'Tools/ProtocolData.py','Tools/ImportArt.cs','Tools/ImportArt.ps1','Tools/Package.py','Tools/BuildSolo.py','Tools/ImportSfx.ps1',
     'Tools/PrepareLogin.ps1','Tools/SignAndroid.ps1','Tools/Test.ps1','Tools/Review.ps1','Tools/Build.ps1','Tests/Checks.cs','Tests/packets.txt',
@@ -85,7 +85,7 @@ for target, executable in [('Xbox360','default.xex'),('Windows','OpenRotMG-Unity
                 raise ValueError('Missing Xbox runtime files for '+module.name)
         if binaries[0].read_bytes()[:4]!=b'XEX2':
             raise ValueError('Invalid XEX')
-        package(target,entries(common)+[(root/'Tools/PrepareLogin.ps1',Path('PrepareLogin.ps1'))]+[(p,p.relative_to(base)) for p in binaries])
+        package(target,entries(common)+[(root/'Tools'/f,Path(f)) for f in ('PrepareLogin.ps1','XboxBridge.py')]+[(p,p.relative_to(base)) for p in binaries])
     else:
         # Both archive variants use the same launcher layout and separate local server.
         player=(base/executable).read_bytes()
