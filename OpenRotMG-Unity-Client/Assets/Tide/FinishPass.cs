@@ -17,7 +17,8 @@ namespace Tide {
             if(!enabled) return;
             float h=2*cam.orthographicSize,w=h*cam.aspect;
             float half=wide?260:180;
-            filter.SetVector("_Bounds",new Vector4(.5f-(60+half)/w,.5f-180/h,.5f+(half-60)/w,.5f+180/h));
+            float mid=.5f+(180-cam.transform.position.y)/h;
+            filter.SetVector("_Bounds",new Vector4(.5f-(60+half)/w,mid-180/h,.5f+(half-60)/w,mid+180/h));
         }
         void OnRenderImage(RenderTexture source,RenderTexture target) {
             if(Available) Graphics.Blit(source,target,filter,0);

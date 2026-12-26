@@ -425,8 +425,36 @@ namespace Tide {
             ShowTargets(marker,false);
             if(targets.Count!=2||targets[0].Id!=12||page!=Page.MapPlayers) throw new InvalidOperationException("Stacked markers");
             yield return null;yield return new WaitForEndOfFrame(); Capture("Teleport");
+            painter.FindTargets(world,edge-new Vector2(18,6),false,stack,true);
+            if(stack.Count!=3||stack[0].Id!=13||Painter.MapZoomHit(148,33,true)!=1||Painter.MapZoomHit(148,99,true)!=-1||
+                Painter.MapZoomHit(140,34,true)!=0) throw new InvalidOperationException("Touch minimap ranking");
+            remote.GuardTeleport=true;
+            remote.Chat("   /TeLePoRt Guest2");
+            if(remote.Teleport(targets[0])||sent.Count!=0) throw new InvalidOperationException("Teleport Guard");
+            remote.GuardTeleport=false;
             if(!remote.Teleport(targets[0])||sent.Count!=1||sent[0].Id!=49||new Reader(sent[0].Body).Int()!=12)
                 throw new InvalidOperationException("Map teleport target");
+            previewDeck=true;touch.Selecting=true;
+            targets.Clear();targets.AddRange(stack);
+            yield return null;yield return new WaitForEndOfFrame();Capture("TouchTargets");
+            previewDeck=false;touch.Clear();controls.TouchAim=false;
+            int ticksBefore=remote.Ticks;
+            remote.Ticks=2;
+            remote.UpdateBotLabels(true);remote.UpdateBotLabels(true);
+            if(sent.Count!=2||sent[1].Id!=69||new Reader(sent[1].Body).Text()!="/who") throw new InvalidOperationException("Bot roster throttle");
+            string whoLine="Players online: Guest1 [bot], Guest2";
+            remote.Accept(new Writer().Text("Guest2").Int(12).Int(1).Byte(0).Text("").Text(whoLine).End(25));
+            if(world.Actors[11].IsBot) throw new InvalidOperationException("Roster spoof");
+            int chatBefore=remote.Messages.Count;
+            Packet rosterPacket=new Writer().Text("").Int(-1).Int(-1).Byte(0).Text("").Text(whoLine).End(25);
+            remote.Accept(rosterPacket);
+            if(!world.Actors[11].IsBot||world.Actors[12].IsBot||remote.Messages.Count!=chatBefore)
+                throw new InvalidOperationException("Server bot markers");
+            remote.Accept(rosterPacket);
+            if(remote.Messages.Count==chatBefore) throw new InvalidOperationException("Manual roster hidden");
+            remote.UpdateBotLabels(false);remote.Ticks=ticksBefore;
+            sent.RemoveAt(1);
+            Debug.Log("TIDE bot roster, teleport guard and touch map OK");
             Go(Page.Playing);
             painter.ZoomMap(world,1); if(painter.MapScale!=2) throw new InvalidOperationException("Map intermediate");
             painter.ZoomMap(world,1); if(painter.MapScale!=4) throw new InvalidOperationException("Map reset");

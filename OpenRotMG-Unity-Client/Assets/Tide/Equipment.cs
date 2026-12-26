@@ -84,6 +84,7 @@ namespace Tide {
             if(to==null) return;
             for(int i=to==p?4:0;i<(to==p?12:8);i++)
                 if(to.Stat[8+i]<0) { world.Swap(from,index,to,i); return; }
+            if(from!=p&&gear>=0&&options.Enabled(Options.BagSwap)) {world.Swap(from,index,p,gear);return;}
             world.Say("No empty slot");
         }
         Actor tapOwner,dragOwner;
@@ -132,7 +133,7 @@ namespace Tide {
         void Tap(Actor owner,int index,int button) {
             int item=owner.Stat[8+index];
             float time=Time.unscaledTime;
-            if(item>=0 && tapOwner==owner && index==tapSlot && tapItem==item && tapButton==button && time-tapTime<=.35f) {
+            if((options.Enabled(Options.Context)||controls.Pad||OnTouch)&&item>=0 && tapOwner==owner && index==tapSlot && tapItem==item && tapButton==button && time-tapTime<=.35f) {
                 tapOwner=null; slot=-1; holder=null; Quick(owner,index);
             } else {
                 tapOwner=item>=0?owner:null; tapSlot=index; tapItem=item; tapButton=button; tapTime=time;
@@ -181,6 +182,7 @@ namespace Tide {
             }
             return true;
         }
+        float goldTap=-1;
         void PointerActions() {
             PointerActions(Input.GetKey(KeyCode.LeftShift)||Input.GetKey(KeyCode.RightShift),Time.realtimeSinceStartup);
         }
@@ -192,9 +194,17 @@ namespace Tide {
                 float wheel=Input.mouseScrollDelta.y;
                 if(wheel!=0) painter.ZoomMap(world,wheel>0?1:-1);
                 if(controls.Click) {
-                    if(x>=172&&y<35) painter.ZoomMap(world,y<=21?1:-1);
+                    int zoom=Painter.MapZoomHit(x,y,OnTouch);
+                    if(zoom!=0) painter.ZoomMap(world,zoom);
                     else if(remote!=null) ShowTargets(new Vector2(x,y),false);
+                    return;
                 }
+            }
+            if(controls.Click&&remote!=null&&options.Enabled(Options.DoubleGold)&&painter.CurrencyBounds.Contains(controls.Pointer)) {
+                if(now-goldTap<=.35f) { goldTap=-1;OpenGold(); }
+                else goldTap=now;
+                controls.Shoot=false;
+                return;
             }
             Actor bag=world.Near(false);
             Actor portal=bag!=null||controls.Click?world.Near(true):null;
@@ -217,6 +227,16 @@ namespace Tide {
                     if(loot>=0) Grab(bag,loot,shift,CtrlHeld());
                     else if(remote!=null&&bag==null&&world.Service()!=null) { if(y>=548) Interact(); }
                     else if(bag==null&&portal!=null) world.Enter();
+                    else if(remote!=null&&bag==null&&Painter.InvitePanel(remote,options)!=0) {
+                        if(y>=546) {
+                            if(x>=100) {
+                                if(Painter.InvitePanel(remote,options)==1) remote.Invitation="";
+                                else remote.InvitedGuild="";
+                            } else if(Painter.InvitePanel(remote,options)==1) {
+                                remote.RequestTrade(remote.Invitation);remote.Invitation="";
+                            } else OpenGuild(null);
+                        }
+                    }
                     else if(remote!=null&&bag==null) {
                         Actor other=painter.Neighbor((int)((y-505)/32)*2+(x>=100?1:0));
                         if(other!=null) { person=other; Go(Page.Player); }

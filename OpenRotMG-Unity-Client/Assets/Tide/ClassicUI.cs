@@ -51,6 +51,10 @@ namespace Tide {
                         triangles[i].Position=new Vector3(r.ReadSingle(),r.ReadSingle(),r.ReadSingle());
                         triangles[i].UV=new Vector2(r.ReadSingle(),r.ReadSingle());
                     }
+                    // Tesla uses top-origin OBJ coordinates in the first eight rows of
+                    // its 16x16 cell. The bottom half of this particular texture is blank.
+                    if(System.Array.IndexOf(keys,0x188a)>=0)
+                        for(int i=0;i<triangles.Length;i++) triangles[i].UV.y=1-triangles[i].UV.y;
                     foreach(int key in keys) Models[key]=triangles;
                 }
                 Debug.Log("TIDE classic UI: "+fonts.Count+" Myriad faces, "+graphics.Count+" graphics, "+Models.Count+" modeled types");

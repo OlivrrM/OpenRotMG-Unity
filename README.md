@@ -4,7 +4,7 @@ This **Unity 5.4.1f1 port of the original [OpenRotMG](https://openrotmg.org/) Fl
 
 Available for **Windows (32-bit and 64-bit), Android (ARMv7) and Xbox 360**.
 
-**[Latest release](https://github.com/OlivrrM/OpenRotMG-Unity/releases/latest)** &nbsp; [Windows 64-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.16/OpenRotMG-Unity-Windows64.zip) · [Windows 32-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.16/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.16/OpenRotMG-Unity.apk) · [Xbox 360](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.16/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
+**[Latest release](https://github.com/OlivrrM/OpenRotMG-Unity/releases/latest)** &nbsp; [Windows 64-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.17/OpenRotMG-Unity-Windows64.zip) · [Windows 32-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.17/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.17/OpenRotMG-Unity.apk) · [Xbox 360](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.17/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
 
 <table>
 <tr>
@@ -17,7 +17,7 @@ Available for **Windows (32-bit and 64-bit), Android (ARMv7) and Xbox 360**.
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="Docs/Spellfire.gif" alt="Glowing projectiles over lava and a rippling shoreline in widescreen"><br><b>Enhanced graphics</b><br>The optional Enhanced Graphics mode adds water reflections, moving shadows, glowing spells and bubbling chemical pools in the Mad Lab.</td>
-<td width="50%" valign="top"><img src="Docs/Compact.png" alt="Dual touch sticks and a directional aiming guide"><br><b>Touch controls</b><br>Move and aim with twin touch sticks on Android. Cast abilities, collect loot and manage your inventory from the touchscreen.</td>
+<td width="50%" valign="top"><img src="Docs/Compact.png" alt="Android gameplay with a movable crosshair and two touch sticks"><br><b>Touch controls</b><br>Play in landscape or <a href="Docs/Portrait.png">portrait</a> on Android. Use the right stick to aim, fire and move the cursor over the HUD.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="Docs/Quality.png" alt="QoL settings with Item Tiers, Mana Bar and Bag Previews enabled"><br><b>Quality of life</b><br>In <b>Options → QoL</b>, enable health and mana bars, preview nearby loot, show item tiers and highlight maxed stats in gold. Bind separate keys for HP and MP potions in <b>Options → Hot Keys</b>.</td>

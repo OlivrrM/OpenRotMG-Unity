@@ -22,6 +22,7 @@ Shader "Tide/Coast" {
    float4 _MainTex_TexelSize;
    float4 _Lamp, _Beacon, _Fire;
    float _Lit, _StageEdge;
+   float4 _SpriteOptions;
    struct Input { float4 pos:POSITION; float2 uv:TEXCOORD0; float2 mode:TEXCOORD1; float2 origin:TEXCOORD2; float2 span:TEXCOORD3; fixed4 tint:COLOR; };
    struct Output { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float4 screen:TEXCOORD1; float4 frame:TEXCOORD2; fixed4 tint:COLOR; half pulse:TEXCOORD3; };
    Output vert(Input i) {
@@ -29,6 +30,8 @@ Shader "Tide/Coast" {
     o.pos=mul(UNITY_MATRIX_MVP,i.pos);
     o.uv=i.uv;
     o.screen=float4(i.pos.x,360-i.pos.y,i.mode);
+    // Portrait touch controls sit below the clipped playfield.
+    if(i.pos.z==-4.0) o.screen.y=180;
     // Flash uses a ten-step additive red transform before outlining.
     half critical=step(i.mode.x,-12.0);
     o.screen.z+=16*critical;
@@ -91,9 +94,9 @@ Shader "Tide/Coast" {
    }
    fixed4 projected(Output i) {
     float2 w=worldAt(i.screen.xy);
-    half4 terrain=tex2Dlod(_Terrain,float4((floor(w)+.5)/64,0,0));
+    half4 terrain=tex2Dlod(_Terrain,float4((floor(w)+.5)/128,0,0));
     bool mirror=i.screen.z< -6.5;
-    if(mirror) clip(terrain.r-.5);
+    if(mirror) clip(terrain.a-.5);
     float height=i.screen.w;
     float2 grid=artPixel(w);
     half4 waves=ripplesAt(grid,wakeAt(grid));
@@ -134,7 +137,7 @@ Shader "Tide/Coast" {
      clip(shade-.003);
      return fixed4(.045,.073,.13,shade);
     }
-    half shore=tex2Dlod(_Terrain,float4(w/64,0,0)).r;
+    half shore=tex2Dlod(_Terrain,float4(w/128,0,0)).a;
     half attenuation=i.frame.z<-.5?1-smoothstep(.04,1.42,height):1-smoothstep(.23,1.65,height);
     shade*=attenuation*(.76+.36*waves.z)*smoothstep(.47,.87,shore);
     clip(shade-.003);
@@ -196,6 +199,7 @@ Shader "Tide/Coast" {
       blur.y=-blur.y;
       glow+=softCover(uv+blur,f)+softCover(uv-blur,f);
       #endif
+      if(mode< -2.5) { rim*=1-_SpriteOptions.x; glow*=1-_SpriteOptions.y; }
       half alpha=max(rim,glow*.145)*i.tint.a;
       clip(alpha-.003);
       return fixed4(mode< -3.5 ? (1-rim):0,0,0,alpha);
@@ -226,7 +230,7 @@ Shader "Tide/Coast" {
     #endif
     #if defined(TIDE_FLOOR)
     float2 w=artPixel(worldAt(i.screen.xy));
-    float3 terrain=tex2Dlod(_Terrain,float4((floor(w)+.5)/64,0,0)).rgb;
+    float3 terrain=tex2Dlod(_Terrain,float4((floor(w)+.5)/128,0,0)).rgb;
     #endif
     if(mode>15.5) {
      float2 mask=(floor(float2(mode-16,i.screen.w))+.5)*_MainTex_TexelSize.xy;
@@ -265,8 +269,8 @@ Shader "Tide/Coast" {
     c.rgb+=half3(.24,.21,.16)*mat.a*gloss*sheen;
     #if defined(TIDE_FLOOR)
     if(mode>2.5) return c;
-    half4 bed=tex2Dlod(_Terrain,float4(w/64,0,0));
-    half4 bank=tex2Dlod(_Bank,float4(w/64,0,0));
+    half4 bed=tex2Dlod(_Terrain,float4(w/128,0,0));
+    half4 bank=tex2Dlod(_Bank,float4(w/128,0,0));
     half3 sand=bank.rgb/max(.01,bank.a);
     // Use the same edge colour on both sides of the tile boundary. Masked
     // neighbours contribute their ground colour through the linear bank texture.
@@ -319,7 +323,8 @@ Shader "Tide/Coast" {
       half swirl=smoothstep(.23,.84,waves.z+.29*(waves.w-.5));
       half streak=1-smoothstep(.025,.095,abs(waves.w+.28*waves.z-.61));
       half3 fluid=neon*(.49+.32*swirl+.15*streak+.14*bank.a);
-      water=water*.23+fluid+half3(.115,.142,.098)*streak*swirl;
+      // Chemical vats emit light but have no reflected sky, sun path or scenery.
+      water=c.rgb*.23+fluid+half3(.115,.142,.098)*streak*swirl;
 
       // A dome grows, ruptures and dissolves on the same texel grid as
       // the eddies. Its broken rim stays in the liquid and turns with it.

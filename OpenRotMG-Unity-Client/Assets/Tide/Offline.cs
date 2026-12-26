@@ -66,7 +66,7 @@ namespace Tide {
         string testState;
         void StartLocal() {
             Disconnect(); StopLocal(); account=null; password=user=""; localGame=true;
-            controls.Rotation=Controls.DefaultRotation; loadingMap="";
+            controls.Rotation=options.CameraAngle; loadingMap="";
             try {
 #if UNITY_EDITOR
                 string basePath=Path.GetFullPath(Application.dataPath+"/../../Builds/Windows");

@@ -97,21 +97,21 @@ namespace Tide {
             if(Link(modes,"back",400,36,520)||Back) Title();
         }
         void Notify(string text) { dialogText=text;Go(Page.Notice); }
-        void Interact() {
-            if(world==null||world.Me==null) return;
-            vendor=remote==null?null:world.Service();
-            if(vendor==null||world.Near(true)!=null) { world.Enter();return; }
-            if(remote.ActionPending) { Notify("Waiting for the last request to finish.");return; }
-            if(GuildRoll.IsService(vendor.Type)) { OpenGuild(vendor);return; }
-            if(vendor.Type==0x1cb) {
+        void OpenGold() {
                 if(localGame) { Notify("Gold from the website is for online accounts only.");return; }
 #if UNITY_XBOX360 && !UNITY_EDITOR
                 Notify("Visit https://openrotmg.org/gold/ on your computer.");
 #else
                 if(!review) Application.OpenURL("https://openrotmg.org/gold/");
 #endif
-                return;
-            }
+        }
+        void Interact() {
+            if(world==null||world.Me==null) return;
+            vendor=remote==null?null:world.Service();
+            if(vendor==null||world.Near(true)!=null) { world.Enter();return; }
+            if(remote.ActionPending) { Notify("Waiting for the last request to finish.");return; }
+            if(GuildRoll.IsService(vendor.Type)) { OpenGuild(vendor);return; }
+            if(vendor.Type==0x1cb) { OpenGold();return; }
             if(vendor.Type==0x1cc) { Disconnect();SignIn(false);return; }
             if(vendor.Type==0x1dc) {
                 if(password.Length==0) { Notify("Register an account before choosing a name.");return; }

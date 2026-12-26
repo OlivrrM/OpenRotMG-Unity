@@ -44,7 +44,9 @@ namespace Tide {
             return dy>0?1:-1;
         }
         // The original stage is 800 x 600. At 60% scale, its 600-pixel square world is 360 wide.
+        public Rect CurrencyBounds;
         void Playfield(World w,Options opt,Controls pad) {
+            c.SpriteStyle(opt.Enabled(Options.Outlines),opt.Enabled(Options.Glow));
             enhanced=opt.Values[0]&&!c.Compact; size=opt.Scale;
             focusY=pad.CenterY;c.Wide=opt.Values[1];
             left=c.Wide?0:80; right=520-left;
@@ -84,7 +86,7 @@ namespace Tide {
             visible.Clear();portalHits.Clear();
             linked.Clear();
             foreach(Actor a in w.Actors.Values) {
-                if(a.Type==0x1c9&&w.Map=="Tutorial") continue;
+                if(a.Type==0x1c9&&w.Map=="Tutorial"||a!=player&&a.Kind.Player&&opt.OtherAlpha==0) continue;
                 Vector2 p=Project(a.X,a.Y);
                 Definition obj=c.Catalog.Find(a.Type);
                 if(obj!=null && (obj.Connected!=0||obj.Cap.W!=0)) linked[World.Cell((int)a.X,(int)a.Y)]=a.Type;
@@ -120,16 +122,19 @@ namespace Tide {
                 float k=Mathf.Clamp(a.Stat[2]*.01f,.4f,2.2f)*size;
                 if(!a.Kind.Player&&Submerged(w,a)) continue;
                 float span=Mathf.Max(.60f*size,k*Mathf.Clamp(d.Tiles[0].W/8f,.6f,2));
+                int shadowStart=c.QuadCount;
                 if(enhanced) {
                     c.Soft(p.x,p.y-.7f,1.18f*span,.55f*span,113);
                     c.Soft(p.x,p.y-.3f,span*.73f,span*.30f,89);
                     float thin=Mathf.InverseLerp(.32f,.07f,Mathf.Abs(shadowSun.y));
                     if(thin>0) c.Soft(p.x+shadowSun.x*.43f*span,p.y+shadowSun.y*.35f*span,
                         span*1.43f,span*.39f,(int)(85*thin),0x0c1523);
+                    if(a!=player&&a.Kind.Player)c.FadeFrom(shadowStart,opt.OtherAlpha);
                     continue;
                 }
                 c.Soft(p.x,p.y-.7f,1.34f*span,.62f*span,146);
                 c.Soft(p.x,p.y-.36f*span,1.32f*span,1.38f*span,57);
+                if(a!=player&&a.Kind.Player)c.FadeFrom(shadowStart,opt.OtherAlpha);
             }
             float overlayDepth=pivot.z-.9f;
             // Even a faint glow or shadow writes depth. Keep the entire floor stack
@@ -138,7 +143,7 @@ namespace Tide {
             pivot.z=overlayDepth-Canvas2D.OverlayDepthSpan-.1f;
             bool glow=enhanced&&opt.Enabled(Options.ProjectileGlow);
             float density=Mathf.Clamp(45f/Mathf.Max(1,w.Bolts.Count),.34f,1);
-            PrepareShots(w,glow,density);
+            PrepareShots(w,glow,density,opt.Enabled(Options.Allies));
             // Anchor every object caption to its owner in the floor pass. A
             // passing player covers the text without changing its position.
             foreach(Actor owner in visible) {
@@ -221,6 +226,8 @@ namespace Tide {
                 c.Label(credits,goldX,10,18,0xffffff,false); c.Coin(true,rx,10,16);
                 c.Label(fame,goldX-31-c.Measure(fame,18,false),10,18,0xffffff,false);
                 c.Coin(false,goldX-26,10,16);
+                float start=c.Origin+.6f*(goldX-34-c.Measure(fame,18,false));
+                CurrencyBounds=new Rect(start,3,right-start,17);
             }
             if(w.Hurt>0&&opt.Enabled(19) || player.Condition(8)) {
                 int alpha=player.Condition(8)?180:(int)(320*w.Hurt);
@@ -228,26 +235,21 @@ namespace Tide {
             }
             chatCount=0;
             if(w.Notice>0 && !opt.Values[9]) Messages(w,pad,opt.Enabled(Options.ClassicChat));
-            if(MapHover && InventoryIndex<0 && (pad.Pad||pad.TouchAim||!pad.OverPanel&&ChatTarget(w as Session,pad.Pointer)==null)) {
+            if(MapHover && InventoryIndex<0 && !(pad.TouchAim&&pad.OverPanel) && (pad.Pad||pad.TouchAim||!pad.OverPanel&&ChatTarget(w as Session,pad.Pointer)==null)) {
                 Vector2 p=new Vector2(FocusX,focusY)+new Vector2(pad.ScreenAim.x,pad.ScreenAim.y*PitchCos)*pad.Reach*size;
                 Vector2 origin=new Vector2(FocusX,focusY);
                 Vector2 dir=new Vector2(pad.ScreenAim.x,pad.ScreenAim.y*PitchCos).normalized;
                 bool guided=pad.Pad||pad.TouchAim;
                 int ink=pad.Precision?0xffdc71:guided?0x51fff4:0xffffff;
                 float len=(p-origin).magnitude;
-                float length=Mathf.Min(len-17,Mathf.Max(size*.74f,21));
-                if(guided&&length>9) {
-                    c.Pointer(origin+dir*(length+6),origin+dir*(length-5),6,0x081b2d);
-                    c.Pointer(origin+dir*(length+4),origin+dir*(length-4),4,ink);
-                }
-                float lead=guided?length+6:16;
-                if((opt.Values[20]||guided)&&len>lead+14) {
+                float lead=Mathf.Max(size*.6f,16);
+                if(guided&&len>lead+14) {
                     Vector2 a=origin+dir*lead,b=p-dir*12;
                     c.Stroke(a,b,1.6f,0x072237,54);
-                    c.Stroke(a,b,.78f,ink,opt.Values[20]||pad.Precision?162:96);
+                    c.Stroke(a,b,.78f,ink,pad.Pad&&opt.Values[20]||pad.Precision?162:96);
                 }
                 int arm=opt.Values[4]?6:guided?5:3;
-                for(int j=-1;j<=1;j+=2) {
+                if(!pad.TouchAim) for(int j=-1;j<=1;j+=2) {
                     float x=p.x+j*(arm+2)-arm/2f, y=p.y+j*(arm+2)-arm/2f;
                     c.BoxAt(x-1,p.y-2,arm+2,4,0x111111); c.BoxAt(p.x-2,y-1,4,arm+2,0x111111);
                     c.BoxAt(x,p.y-1,arm,2,ink); c.BoxAt(p.x-1,y,2,arm,ink);
@@ -255,7 +257,7 @@ namespace Tide {
             }
             if(left!=0) { c.BoxAt(0,0,left,360,0x080808); c.BoxAt(560,0,80,360,0x080808); }
             // Keep both personal bars in the HUD pass. Other actors retain their world ordering.
-            bool ownHealth=opt.Values[3]&&player.Life>0&&player.Life<player.Stat[0];
+            bool ownHealth=opt.Values[3]&&player.Life>0&&player.Stat[0]>0;
             if(ownHealth) HealthBar(player,FocusX,focusY);
             if(opt.Values[17]&&player.Stat[3]>0) {
                 float y=focusY+(ownHealth?8:2);
@@ -312,10 +314,11 @@ namespace Tide {
         int ShotBudget(World w) {
             return enhanced?Mathf.Min(192,Mathf.Max(0,(8800-c.QuadCount-w.Bolts.Count)/7)):0;
         }
-        void PrepareShots(World w,bool glow,float density) {
+        void PrepareShots(World w,bool glow,float density,bool allies) {
             shots.Clear();
             int lights=glow?ShotBudget(w):0;
             foreach(Bolt bolt in w.Bolts) {
+                if(!allies&&!bolt.Hostile&&!bolt.Local&&bolt.Owner!=w.Self) continue;
                 Vector2 p=Project(bolt.X,bolt.Y);
                 if(p.x<left-30||p.x>right+30||p.y< -30||p.y>390) continue;
                 Definition d=c.Catalog.Projectile(bolt.Source,bolt.Index);
@@ -483,20 +486,25 @@ namespace Tide {
             if(!projecting&&inspectMerchants&&a.Type==0x1ca&&a.Stat[34]>0&&
                 new Rect(sx,foot-sh,sw,sh).Contains(merchantPointer)) pointedMerchant=a;
             int alpha=a.Condition(13)?94:255;
+            if(a!=player&&a.Kind.Player) alpha=alpha*opt.OtherAlpha/255;
             int first=c.QuadCount;
-            c.Outline(f,sx,foot-sh,sw,sh,flip,a.Flash>0?0xff5959:0xffffff,alpha,4,a.Kind.Player&&a.Stat[59]!=-1);
+            c.Outline(f,sx,foot-sh,sw,sh,flip,a.Flash>0&&(!a.Kind.Enemy||opt.Enabled(Options.Flashing))?0xff5959:0xffffff,alpha,4,a.Kind.Player&&a.Stat[59]!=-1);
             if(a.Kind.Player) {
                 if(!illusion&&art==a.Type) c.Costume(f,sx,foot-sh,scale,flip,a==player?previewClothing:a.Stat[32],a==player?previewTrim:a.Stat[33],alpha);
                 if(!projecting&&a.Critical) c.CriticalFrom(first);
             }
             if(projecting) return;
             c.Depth=0;
+            int extras=c.QuadCount;
             if(a.Stat[29]!=0) Conditions(a,p.x,foot-sh);
-            if(a!=player && opt.Values[3] && a.Life>0 && a.Life<a.Stat[0]) HealthBar(a,p.x,foot);
+            if(a!=player&&a.Life>0&&a.Stat[0]>0&&
+                (a.Kind.Player&&opt.Values[Options.PlayersHP]||a.Kind.Enemy&&opt.Values[Options.EnemiesHP]))
+                HealthBar(a,p.x,foot);
+            if(a!=player&&a.Kind.Player) c.FadeFrom(extras,opt.OtherAlpha);
         }
         void HealthBar(Actor a,float x,float foot) {
             c.BoxAt(x-10,foot+2,20,4,0x131313);
-            c.BoxAt(x-9,foot+3,18f*a.Life/a.Stat[0],2,a.Kind.Enemy?0xee3d3d:0x4ad54e);
+            c.BoxAt(x-9,foot+3,18f*Mathf.Clamp01((float)a.Life/a.Stat[0]),2,a.Kind.Enemy?0xee3d3d:0x4ad54e);
         }
     }
 }

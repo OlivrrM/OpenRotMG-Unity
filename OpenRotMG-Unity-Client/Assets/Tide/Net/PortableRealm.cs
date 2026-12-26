@@ -373,7 +373,7 @@ namespace Tide.Net {
                     if(hero.Type==0x323) {Affect(a,22,duration);continue;}
                     int damage=Math.Min(power.Amount>0?power.Amount:100,a.Life);
                     a.Life-=damage;absorbed+=damage;
-                    Label(a,"-"+damage,0xff5555);EnemyHit(a,null,a.Life==0);
+                    Label(a,"-"+damage,DamageInk(a,a.Life,false,0xff5555));EnemyHit(a,null,a.Life==0);
                     if(a.Life==0)dead.Add(a.Id);
                     else if(hero.Type==0x322)Affect(a,4,duration);
                     if(power.Targets>0&&++hits>=power.Targets)break;

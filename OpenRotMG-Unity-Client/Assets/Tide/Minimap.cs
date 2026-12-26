@@ -36,7 +36,7 @@ namespace Tide {
         public float MapScale { get { return scale; } }
         void InitMap(World w) {
             if(w==mapWorld && w.Map==mapName) return;
-            mapName=w.Map;mapWorld=w;
+            mapName=w.Map;mapWorld=w;bagMarks.Clear();
             scale=4;lastScale=0;
             int shorter=Mathf.Max(1,Mathf.Min(w.Width,w.Height));
             minimum=shorter<48?1:192f/shorter;
@@ -70,14 +70,14 @@ namespace Tide {
             Definition d=c.Catalog.Find(a.Type);
             return d==null||!d.Hidden;
         }
-        public void FindTargets(World w,Vector2 point,bool all,List<Actor> result) {
+        public void FindTargets(World w,Vector2 point,bool all,List<Actor> result,bool nearest=false) {
             InitMap(w);
             result.Clear();
             if(w.Me==null) return;
             Vector2 center=MapCenter(w);
             foreach(Actor a in w.Actors.Values) {
                 if(a==w.Me||!a.Kind.Player||!OnMap(a)) continue;
-                if(all||(Marker(a,center)-point).sqrMagnitude<=36) result.Add(a);
+                if(all||nearest||(Marker(a,center)-point).sqrMagnitude<=36) result.Add(a);
             }
             result.Sort(delegate(Actor a,Actor b) {
                 float da=all?a.Distance2(w.Me.X,w.Me.Y):(Marker(a,center)-point).sqrMagnitude;
@@ -116,18 +116,74 @@ namespace Tide {
             }
             c.MapImage(pixels,dirty);
         }
+        internal static int MapZoomHit(float x,float y,bool touch) {
+            if(x<4||x>=196||y<4||y>=196) return 0;
+            if(touch) return x<146||y>=104?0:y<54?1:-1;
+            return x<172||y>=35?0:y<22?1:-1;
+        }
+        // Easy's five bag thresholds refer to object ids 0x500, 503, 507, 508 and 509.
+        static int BagRank(int type) {
+            switch(type) {
+                case 0x500:return 0;case 0x503:return 1;case 0x507:return 2;case 0x508:return 3;case 0x509:return 4;
+                default:return -1;
+            }
+        }
+        struct BagMark {
+            public int Type,Rank;
+            public float X,Y,FirstSeen;
+        }
+        readonly Dictionary<int,BagMark> bagMarks=new Dictionary<int,BagMark>();
+        readonly List<int> expiredMarks=new List<int>();
+        void MapBags(World w,Vector2 center) {
+            float now=Time.unscaledTime;
+            // Keep a marker for up to 60 seconds from first sight if the bag
+            // has only fallen outside the server's 18-tile object range.
+            expiredMarks.Clear();
+            foreach(var pair in bagMarks) {
+                BagMark mark=pair.Value;
+                Actor current;
+                if(w.Actors.TryGetValue(pair.Key,out current)) {
+                    if(current.Type!=mark.Type) expiredMarks.Add(pair.Key);
+                } else if(now-mark.FirstSeen>60||player.Distance2(mark.X,mark.Y)<324)
+                    expiredMarks.Add(pair.Key);
+            }
+            foreach(int id in expiredMarks) bagMarks.Remove(id);
+            foreach(Actor a in w.Actors.Values) {
+                int rank=BagRank(a.Type);
+                if(rank<0) continue;
+                Island island=w as Island;
+                if(island!=null&&!island.Seen((int)a.X,(int)a.Y)) continue;
+                BagMark mark;
+                if(!bagMarks.TryGetValue(a.Id,out mark)||mark.Type!=a.Type)
+                    mark=new BagMark {Type=a.Type,Rank=rank,FirstSeen=now};
+                mark.X=a.X;mark.Y=a.Y;
+                bagMarks[a.Id]=mark;
+            }
+            // Rarest on top. Minimap icons are fixed-size even on the world view.
+            for(int i=slotOptions.BagLevel;i<5;i++) foreach(BagMark mark in bagMarks.Values) {
+                if(mark.Rank!=i) continue;
+                float x=100+(mark.X-center.x)*scale,y=100+(mark.Y-center.y)*scale;
+                if(x<8||x>192||y<8||y>192) continue;
+                Definition d=c.Catalog.Find(mark.Type);
+                Frame icon=d==null?new Frame():d.Select(0,0,Time.time);
+                if(icon.W>0) c.Draw(icon,c.Origin+(x-4)*.6f,(y-4)*.6f,4.8f,4.8f);
+                else c.RectAt(x-2,y-2,4,4,0xffffff);
+            }
+        }
         void MapBox(World w,Controls pad) {
             InitMap(w);
             Vector2 center=MapCenter(w);
             MapTerrain(w,center);
             Vector2 mouse=new Vector2((pad.Pointer.x-right)/.6f,pad.Pointer.y/.6f);
+            bool touch=pad.TouchAim;
             bool hover=MapHover&&!pad.Pad&&mouse.x>=4&&mouse.x<196&&mouse.y>=4&&mouse.y<196&&
-                !(mouse.x>=172&&mouse.y<35);
+                MapZoomHit(mouse.x,mouse.y,touch)==0;
             Actor best=null;float dist=37;int nearby=0;
             for(int pass=0;pass<2;pass++) foreach(Actor a in w.Actors.Values) {
                 Island land=w as Island;
                 if(land!=null&&!land.Seen((int)a.X,(int)a.Y)) continue;
                 if(a==player||a.Kind.Player!=(pass==1)||!OnMap(a)) continue;
+                if(BagRank(a.Type)>=0) continue;
                 int color=a.Kind.Player?(a.Condition(21)?0x7f7f7f:0xffff00):a.Kind.Enemy?0xff0000:a.Kind.Portal?0x00ffff:
                     a.Kind.Bag?0x9f45df:a.Kind.Cover?0x222222:a.Kind.Solid?0x145214:-1;
                 if(color<0) continue;
@@ -149,7 +205,15 @@ namespace Tide {
                 float x=me.x-sin*(i-2)+cos*j, y=me.y-cos*(i-2)-sin*j;
                 if(x>=4&&x<195&&y>=4&&y<195) c.RectAt(x,y,1.4f,1.4f,0x0000ff);
             }
-            if(!c.Legacy||TouchDeck.Mobile||mouse.x>168&&mouse.x<200&&mouse.y<36&&mouse.y>=0) {
+            MapBags(w,center);
+            if(touch) {
+                for(int i=0;i<2;i++) {
+                    int y=4+50*i,ink=(i==0?scale>=4:scale<=minimum)?0x898989:0xffffff;
+                    c.RectAt(146,y,50,49,0x111820,198);
+                    c.RectAt(160,y+22,22,4,ink);
+                    if(i==0) c.RectAt(169,y+13,4,22,ink);
+                }
+            } else if(!c.Legacy||mouse.x>168&&mouse.x<200&&mouse.y<36&&mouse.y>=0) {
                 for(int i=0;i<4;i++) {
                     c.RectAt(183-i,17-i,2*i+2,1,scale>=4?0x777777:0xffffff);
                     c.RectAt(183-i,26+i,2*i+2,1,scale<=minimum?0x777777:0xffffff);
@@ -174,12 +238,51 @@ namespace Tide {
         readonly List<Actor> targets=new List<Actor>();
         void ShowTargets(Vector2 where,bool all) {
             if(remote==null||remote.Me==null) return;
-            painter.FindTargets(remote,where,all,targets);
-            if(targets.Count>0) Go(Page.MapPlayers);
+            painter.FindTargets(remote,where,all,targets,OnTouch&&!all);
+            if(targets.Count>0||OnTouch) Go(Page.MapPlayers);
             else if(all) remote.Say("No other players on the map.");
         }
+        void TouchTargets() {
+            c.Origin=80;
+            c.BoxAt(80,0,480,360,0,143);
+            c.Bevel(82,28,636,544,0x929292);
+            c.Bevel(84,30,632,540,0x282828);
+            int first=selected/5*5,total=targets.Count;
+            bool hit=Ready&&controls.Click;
+            c.Label("Teleport",110,48,29);
+            c.Label(total==0?"":(first+1)+" - "+Mathf.Min(first+5,total)+" of "+total,406,54,19,Silver,true,true);
+            c.Bevel(550,39,148,56,0x484848);
+            c.Label("Close",624,51,23,0xffffff,true,true);
+            if(Back||hit&&(!Hover(82,28,636,544)||Hover(550,39,148,56))) { Go(Page.Playing);return; }
+            if(total==0) {c.Label("No other players on this map.",400,270,24,Silver,true,true);return;}
+            for(int i=first;i<Mathf.Min(first+5,total);i++) {
+                int y=108+(i-first)*72;
+                Actor a=targets[i];
+                bool hover=Hover(102,y,596,70);
+                if(hover&&hit) selected=i;
+                c.Bevel(102,y,596,67,selected==i?0x555551:hover?0x424242:0x363636);
+                c.Emblem(a.Type,118,y+11,44,C.Friend);
+                c.PlayerRank(a,186,y+24);
+                c.Label(a.Name,222,y+16,24,selected==i?Amber:0xffffff,true,false,342);
+                c.Label("Lv "+a.Stat[7],626,y+18,21,Silver,true,true);
+            }
+            string reason=remote.TeleportError(targets[selected]);
+            c.Bevel(240,481,320,70,reason==""?0xffffff:0x343434);
+            c.Label(reason==""?"Teleport":reason,400,500,23,reason==""?0x292929:Silver,true,true,302);
+            if(hit&&Hover(240,481,320,70)&&reason=="") {
+                remote.Teleport(targets[selected]);Go(Page.Playing);return;
+            }
+            for(int j=0;j<2;j++) {
+                int x=j==0?102:572,next=first+(j==0?-5:5);
+                if(next<0||next>=total) continue;
+                c.Bevel(x,481,126,70,0x464646);
+                c.Label(j==0?"Prev":"Next",x+63,500,23,0xffffff,true,true);
+                if(hit&&Hover(x,481,126,70)) selected=next;
+            }
+        }
         void MapPlayers() {
-            if(remote==null || remote.Me==null || targets.Count==0) { Go(Page.Playing);return; }
+            if(remote==null || remote.Me==null || !OnTouch&&targets.Count==0) { Go(Page.Playing);return; }
+            if(OnTouch) { TouchTargets();return; }
             int total=targets.Count,count=Mathf.Min(total,6);
             if(Ready && !controls.Pad && Input.mouseScrollDelta.y!=0)
                 selected=Mathf.Clamp(selected-(Input.mouseScrollDelta.y>0?1:-1),0,total-1);

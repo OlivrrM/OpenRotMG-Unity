@@ -217,7 +217,7 @@ namespace Tide.Net {
             if(Portable&&a.Life>damage&&pack.OnHit.TryGetValue(b.Source*256+b.Index,out effects))
                 foreach(WorldPack.Effect effect in effects) Affect(a,effect.Id,effect.Seconds);
             a.Life=Math.Max(0,a.Life-damage); a.Flash=.11f; EnemyHit(a,b,a.Life==0);
-            if(damage>0)Label(a,"-"+damage,piercing?0x9000ff:0xff5555);
+            if(damage>0)Label(a,"-"+damage,DamageInk(a,a.Life,piercing,0xff5555));
             if(a==hero) { Hurt=.27f; if(hero.Life<=0) Ended=Dirty=true; }
             else if(a.Life==0) dead.Add(a.Id);
         }

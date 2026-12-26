@@ -73,6 +73,7 @@ namespace Tide.Net {
         int nextTeleport;
         public string TeleportError(Actor target) {
             Actor current;
+            if(GuardTeleport) return "Teleport Guard is on.";
             if(!CanTeleport) return "Cannot teleport in this world.";
             if(Me==null || Ended || target==null || !target.Kind.Player || target==Me ||
                 !Actors.TryGetValue(target.Id,out current) || current!=target) return "Player unavailable.";

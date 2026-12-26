@@ -95,6 +95,13 @@ namespace Tide {
         }
         public int ArtFor(int type,int fallback) { int code; return replacements.TryGetValue(type,out code)?code:fallback; }
         readonly Material groundPass,castPass;
+        public void SpriteStyle(bool outlines,bool glow) {
+            mat.SetVector("_SpriteOptions",new Vector4(outlines?0:1,glow?0:1,0,0));
+        }
+        public void FadeFrom(int first,int opacity) {
+            if(opacity==255) return;
+            for(int j=first*4;j<count;j++) colors[j].a=(byte)(colors[j].a*opacity/255);
+        }
         readonly int[][] ranges=new int[3][];
         int groundEnd,effectsEnd;
         public void StartProjection() { groundEnd=count; }

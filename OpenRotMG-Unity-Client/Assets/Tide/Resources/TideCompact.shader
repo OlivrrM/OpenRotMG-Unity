@@ -17,6 +17,7 @@ Shader "Tide/Compact" {
    sampler2D _MainTex, _MiniMap;
    float4 _MainTex_TexelSize;
    float _StageEdge;
+   float4 _SpriteOptions;
    struct Input { float4 pos:POSITION; float2 uv:TEXCOORD0; float2 mode:TEXCOORD1; float2 origin:TEXCOORD2; float2 span:TEXCOORD3; fixed4 tint:COLOR; };
    struct Output { float4 pos:SV_POSITION; float2 uv:TEXCOORD0; float4 screen:TEXCOORD1; float4 frame:TEXCOORD2; fixed4 tint:COLOR; half pulse:TEXCOORD3; };
    Output vert(Input i) {
@@ -24,6 +25,8 @@ Shader "Tide/Compact" {
     o.pos=mul(UNITY_MATRIX_MVP,i.pos);
     o.uv=i.uv;
     o.screen=float4(i.pos.x,360-i.pos.y,i.mode);
+    // Portrait touch controls sit below the clipped playfield.
+    if(i.pos.z==-4.0) o.screen.y=180;
     // Flash uses a ten-step additive red transform before outlining.
     half critical=step(i.mode.x,-12.0);
     o.screen.z+=16*critical;
@@ -55,6 +58,7 @@ Shader "Tide/Compact" {
      pixel.rgb=saturate(pixel.rgb+half3(1,-1,-1)*i.pulse);
      fixed a=max(sampleCell(lo,i.frame).a,sampleCell(hi,i.frame).a);
      a=max(a,max(sampleCell(float2(lo.x,hi.y),i.frame).a,sampleCell(float2(hi.x,lo.y),i.frame).a));
+     if(mode< -2.5) a*=1-_SpriteOptions.x;
      body*=pixel.a>.001?pixel:fixed4(0,0,0,a);
     } else if(mode>4.5&&mode<5.5) {
      float2 delta=uv*2-1;

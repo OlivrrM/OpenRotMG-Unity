@@ -18,7 +18,7 @@ packages.mkdir(exist_ok=True)
 apk=root/'Builds/Android/OpenRotMG-Unity.apk'
 if not apk.is_file(): raise ValueError('Missing Android APK')
 common = [root / 'README.md',root / 'GUIDE.md',root / 'Notices/OpenRotMG-Server-LICENSE.txt']
-common += [root/'Docs'/(shot+'.png') for shot in ('Teleport','LocalNexus','Shots','Compact','Loot','Quality','Legacy','TrainingSign','Maxed','MaxedLegacy','LegacyClasses','Carousel')]
+common += [root/'Docs'/(shot+'.png') for shot in ('Teleport','Portrait','TouchTargets','LocalNexus','Shots','Compact','Loot','Quality','Legacy','TrainingSign','Maxed','MaxedLegacy','LegacyClasses','Carousel')]
 common += [root/'Docs'/(shot+'.png') for shot in ('Online','Browser','Confused','EarlyDeath','EarlyRoster','EarlyRogue','LegacyTitle','LegacySettings','LegacyOptions','Unranked','LocalBattle','RosterAttack')]
 common += [root/'Docs'/(shot+'.gif') for shot in ('Spellfire','Legacy','Loot','Carousel','Workshop','ExaltClasses','Xbox360')]
 common.append(root/'Notices/BearSSL-LICENSE.txt')

@@ -380,7 +380,7 @@ namespace Tide {
             c.Label(player.Name==""?c.Catalog.Label(player.Type):player.Name,60,212,18,0xffffff,true,false,end-60-(maxCount>=0?35:0),false);
             if(maxCount>=0) c.Label(maxCount+"/8",end-16,214,14,maxCount==8?MaxGold:0xffffff,true,true,33,false);
             if(TouchDeck.Mobile) c.Label("...",178,208,18,Gray,true,true);
-            bool hover=!pad.Pad&&px>56&&px<184&&py>=232&&py<282;
+            bool hover=slotOptions.Enabled(Options.Numbers)||!pad.Pad&&px>56&&px<184&&py>=232&&py<282;
             bool fame=player.Stat[7]>=20;
             c.Label("LV."+player.Stat[7],60,234,11,0xffffff,true,false,38,false);
             int current=player.Stat[57],goal=player.Stat[58];
@@ -395,6 +395,11 @@ namespace Tide {
             VintageStat(17,306,"SPD",22);VintageStat(103,306,"DEX",28);
             VintageStat(17,319,"VIT",26);VintageStat(103,319,"WIS",27);
         }
+        internal static int InvitePanel(Session s,Options opt) {
+            if(s==null) return 0;
+            if(opt.Enabled(Options.Trades)&&s.Invitation!=""&&s.Clock<s.Expires) return 1;
+            return opt.Enabled(Options.Guilds)&&s.Invited?2:0;
+        }
         void Sidebar(World w,Controls pad) {
             c.Origin=right;
             c.RectAt(0,0,200,600,c.Legacy?0x333333:Dark);
@@ -402,7 +407,7 @@ namespace Tide {
             float px=(pad.Pointer.x-right)/.6f,py=pad.Pointer.y/.6f;
             MapBox(w,pad);
             UpdateCaps();
-            statFocus=classStats!=null&&!pad.Pad&&(!TouchDeck.Mobile||pad.TouchPointer)&&InventoryIndex<0&&HeldIndex<0
+            statFocus=classStats!=null&&!pad.Pad&&InventoryIndex<0&&HeldIndex<0
                 ?HoverStat(px,py,c.Legacy):-1;
             if(c.Legacy) VintagePanel(pad,px,py);
             else {
@@ -413,7 +418,7 @@ namespace Tide {
                 Frame wrench=c.Catalog.Interface(safe?5:6);
                 if(wrench.W>0) c.Outline(wrench,right+103,122,11,11);
                 else c.Label(safe?"*":"R",174,204,18);
-                bool hoverBar=!pad.Pad&&px>12&&px<188&&py>=232&&py<=296;
+                bool hoverBar=slotOptions.Enabled(Options.Numbers)||!pad.Pad&&px>12&&px<188&&py>=232&&py<=296;
                 if(player.Stat[7]>=20) Bar(232,0xe25f00,"Fame",player.Stat[57],player.Stat[58],hoverBar);
                 else Bar(232,0x5a8025,"Lvl "+player.Stat[7],player.Stat[6],player.Stat[5],hoverBar);
                 Bar(256,0xe03434,"HP",player.Life,player.Stat[0],hoverBar);
@@ -459,6 +464,14 @@ namespace Tide {
                 if(MapHover&&!pad.Pad&&!pad.TouchAim&&InventoryIndex<0&&HeldIndex<0&&
                     service.Type==0x1ca&&service.Stat[34]>0&&px>=8&&px<194&&py>=505&&py<595)
                     shop=service;
+            }
+            else if(InvitePanel(w as Session,slotOptions)!=0) {
+                Session s=(Session)w;
+                bool trade=InvitePanel(s,slotOptions)==1;
+                c.Label(trade?"Trade with "+s.Invitation:"Join "+s.InvitedGuild+"?",100,512,16,0xffffff,true,true,182);
+                c.Bevel(10,550,86,36,0xffffff);c.Bevel(104,550,86,36,0x555555);
+                c.Label(trade?"Accept":"Review",53,558,16,Dark,true,true);
+                c.Label("Decline",147,558,16,0xffffff,true,true);
             }
             else Closest(w);
             int item=hover>=0?player.Stat[8+hover]:loot>=0&&bag!=null?bag.Stat[8+loot]:-1;

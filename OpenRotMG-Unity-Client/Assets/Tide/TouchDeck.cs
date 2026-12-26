@@ -14,73 +14,116 @@ namespace Tide {
         const int Walk=0,Fire=1,Spell=2,TurnLeft=3,TurnRight=4,Point=5;
         readonly int[] owner={-1,-1,-1,-1,-1,-1};
         readonly Vector2[] values=new Vector2[6];
-        static readonly Vector2 left=new Vector2(40,247),right=new Vector2(600,247);
-        readonly Rect[] keys={ new Rect(5,304,70,48),new Rect(565,304,70,48),
-            new Rect(5,126,33,37),new Rect(42,126,33,37),new Rect(565,126,33,37),new Rect(602,126,33,37),
-            new Rect(5,7,70,34),new Rect(5,47,34,36),new Rect(565,7,70,34),new Rect(565,48,70,34),
-            new Rect(5,89,70,30),new Rect(565,89,70,30),new Rect(41,47,34,36) };
-        readonly string[] names={"NEXUS","ABILITY","<",">","-","+","CHAT","HP","OPTIONS","USE","RESET","MAP","MP"};
+        Vector2 left,right,cursor=new Vector2(357,195);
+        float radius,travel,offset,deckHeight;
+        bool portrait,pointFrame,stickTap,selecting;
+        float fireTime;
+        Vector2 fireStart;
+        public Vector2 Cursor { get { return cursor; } }
+        public bool Portrait { get { return portrait; } }
+        public bool Selecting { set { selecting=value; } }
+        // The game always has a 480 x 360 touch viewport. Only the controls move on rotation.
+        readonly Rect[] keys=new Rect[11];
+        const int HomeKey=0,Ability=1,LeftKey=2,RightKey=3,ChatKey=4,Health=5,OptionsKey=6,Reset=7,Map=8,Mana=9,ClickKey=10;
+        readonly string[] names={"NEXUS","ABILITY","<",">","CHAT","HP","OPTIONS","RESET","MAP","MP","CLICK"};
         static readonly string[] totals={"0","1","2","3","4","5","6","7","8"};
         Vector2 spellStart;
         bool release,dragged,reset,overStick,cancel;
         float hpPressed,mpPressed;
-        public bool Aborted;
-        public bool Chat;
+        public bool Aborted,Chat;
+        public TouchDeck() { Layout(false,360); }
+        public void Layout(bool vertical,float height) {
+            if(vertical!=portrait) Clear();
+            portrait=vertical;
+            if(!vertical) {
+                deckHeight=360;offset=0;radius=32;travel=28;
+                left=new Vector2(43,239);right=new Vector2(597,239);
+                keys[HomeKey]=new Rect(7,296,66,49);keys[Ability]=new Rect(567,296,66,49);
+                keys[LeftKey]=new Rect(565,102,33,41);keys[RightKey]=new Rect(602,102,33,41);
+                keys[ChatKey]=new Rect(7,12,66,37);keys[Map]=new Rect(7,56,66,39);
+                keys[Health]=new Rect(565,55,33,41);keys[Mana]=new Rect(602,55,33,41);
+                keys[OptionsKey]=new Rect(567,12,66,37);keys[Reset]=new Rect(7,102,66,41);
+                keys[ClickKey]=new Rect(7,150,66,35);
+            } else {
+                deckHeight=Mathf.Clamp(height-380,235,336);
+                offset=360+Mathf.Min(26,(height-deckHeight-360)*.3f);
+                float bottom=deckHeight-59,mid=79+(bottom-79)*.5f;
+                left=new Vector2(169,mid);right=new Vector2(471,mid);
+                radius=Mathf.Min(62,(bottom-79)*.5f-4);travel=radius*.82f;
+                keys[HomeKey]=new Rect(96,bottom,101,48);keys[Ability]=new Rect(443,bottom,101,48);
+                keys[ChatKey]=new Rect(96,10,80,45);keys[Map]=new Rect(183,10,72,45);
+                keys[OptionsKey]=new Rect(263,10,114,45);
+                keys[Health]=new Rect(385,10,76,45);keys[Mana]=new Rect(468,10,76,45);
+                keys[Reset]=new Rect(204,bottom,96,48);keys[ClickKey]=new Rect(267,mid-24,106,48);
+                keys[LeftKey]=new Rect(319,bottom,55,48);keys[RightKey]=new Rect(381,bottom,55,48);
+            }
+        }
+#if UNITY_STANDALONE_WIN
+        public Vector2 StickPoint(bool fire,Vector2 direction) {
+            return (fire?right:left)+new Vector2(0,offset)+direction*travel;
+        }
+#endif
         public void Clear() {
-            for(int j=0;j<owner.Length;j++) { owner[j]=-1;values[j]=Vector2.zero; }
-            release=dragged=cancel=overStick=false;
+            for(int j=0;j<owner.Length;j++) {owner[j]=-1;values[j]=Vector2.zero;}
+            release=dragged=cancel=overStick=stickTap=pointFrame=selecting=false;
         }
         public void Begin(Controls pad) {
-            Aborted=Chat=reset=release=false;
+            Aborted=Chat=reset=release=pointFrame=false;
             pad.TouchPointer=owner[Point]>=0;
             pad.TouchAim=false;
             pad.Click=false;
         }
         public void Finger(int id,Vector2 pos,TouchPhase phase,bool playing,Controls pad,Options options) {
             int slot=System.Array.IndexOf(owner,id);
+            Vector2 local=pos-new Vector2(0,offset);
             if(phase==TouchPhase.Began) {
                 pad.Pad=false;
-                if(playing && (pos.x<80||pos.x>=560)) {
-                    if(pos.y>166&&pos.y<301) slot=pos.x<80?Walk:Fire;
-                    else {
-                        for(int k=0;k<keys.Length;k++) if(keys[k].Contains(pos)) {
-                            switch(k) {
-                                case 0: pad.Home=true;break;
-                                case 1: slot=Spell;break;
-                                case 2: slot=TurnLeft;break;
-                                case 3: slot=TurnRight;break;
-                                case 4: case 5: options.ZoomCamera(k==4?-1:1);break;
-                                case 6: Chat=true;break;
-                                case 7: pad.Quick=true;hpPressed=Time.unscaledTime+.14f;break;
-                                case 8: pad.Pause=true;break;
-                                case 9: pad.Interact=true;break;
-                                case 10: reset=true;break;
-                                case 11: pad.MapPeople=true;break;
-                                case 12: pad.QuickMana=true;mpPressed=Time.unscaledTime+.14f;break;
-                            }
-                            break;
+                if(playing && (portrait?pos.y>=360:pos.x<80||pos.x>=560)) {
+                    float reach=radius+11;
+                    if((local-left).sqrMagnitude<reach*reach) slot=Walk;
+                    else if((local-right).sqrMagnitude<reach*reach) slot=Fire;
+                    else for(int k=0;k<keys.Length;k++) if(keys[k].Contains(local)) {
+                        if(selecting&&k!=ClickKey) return;
+                        switch(k) {
+                            case HomeKey: pad.Home=true;break;
+                            case Ability: slot=Spell;break;
+                            case LeftKey: slot=TurnLeft;break;
+                            case RightKey: slot=TurnRight;break;
+                            case ChatKey: Chat=true;break;
+                            case Health: pad.Quick=true;hpPressed=Time.unscaledTime+.14f;break;
+                            case OptionsKey: pad.Pause=true;break;
+                            case ClickKey: if(owner[Point]<0) {pad.Click=true;pad.Pointer=cursor;} break;
+                            case Reset: reset=true;break;
+                            case Map: pad.MapPeople=true;break;
+                            case Mana: pad.QuickMana=true;mpPressed=Time.unscaledTime+.14f;break;
                         }
+                        break;
                     }
                 } else slot=Point;
                 if(slot<0||owner[slot]>=0) return;
                 owner[slot]=id;
                 if(slot==Point) pad.Click=true;
-                if(slot==Spell) { spellStart=pos;cancel=dragged=overStick=false;values[Spell]=Vector2.zero; }
+                if(slot==Fire) {fireTime=Time.unscaledTime;fireStart=local;stickTap=true;}
+                if(slot==Spell) {spellStart=local;cancel=dragged=overStick=false;values[Spell]=Vector2.zero;}
             }
             if(slot<0) return;
             bool end=phase==TouchPhase.Ended||phase==TouchPhase.Canceled;
             if(slot==Point) {
+                pointFrame=true;
                 pad.Pointer=pos;pad.TouchPointer=!end;
-                if(phase==TouchPhase.Canceled) Aborted=true;
+                if(phase==TouchPhase.Canceled) {Aborted=true;pad.Click=false;}
             } else if(slot==Walk||slot==Fire) {
-                Vector2 d=(pos-(slot==Walk?left:right))/31;
+                Vector2 d=(local-(slot==Walk?left:right))/travel;
                 values[slot]=end?Vector2.zero:Controls.Stick(d,.105f);
+                if(slot==Fire) {
+                    if((local-fireStart).sqrMagnitude>25||d.sqrMagnitude>.08f) stickTap=false;
+                    if(stickTap&&phase==TouchPhase.Ended&&Time.unscaledTime-fireTime<.32f&&owner[Point]<0)
+                        pad.Click=true;
+                }
             } else if(slot==Spell) {
-                if((pos-right).sqrMagnitude<35*35) overStick=true;
-                // Return a dragged cast to its own button to abort. A tap still
-                // casts at the current target, including while firing.
-                cancel=overStick&&keys[1].Contains(pos);
-                Vector2 v=overStick?(pos-right)/31:(pos-spellStart)/32;
+                if((local-right).sqrMagnitude<=radius*radius) overStick=true;
+                cancel=overStick&&keys[Ability].Contains(local);
+                Vector2 v=overStick?(local-right)/travel:(local-spellStart)/travel;
                 if(!cancel&&(overStick||v.sqrMagnitude>.0361f)) {
                     values[Spell]=Vector2.ClampMagnitude(v,1);dragged=true;
                 }
@@ -90,72 +133,126 @@ namespace Tide {
         }
         public void Apply(Controls pad,Options opt,bool playing,bool confused,float dt) {
             if(!playing||pad.Pad) return;
-            pad.TouchAim=true;
+            pad.TouchAim=true;large=opt.Values[4];
             float turn=(owner[TurnRight]>=0?1:0)-(owner[TurnLeft]>=0?1:0);
-            pad.Rotation=reset||opt.Values[8]?Controls.DefaultRotation:Controls.Turn(pad.Rotation,confused?-turn:turn,dt);
+            pad.Rotation=reset||opt.Values[8]?opt.CameraAngle:Controls.Turn(pad.Rotation,confused?-turn:turn,dt);
             pad.Move=Controls.Rotate(confused?Controls.Confuse(values[Walk]):values[Walk],-pad.Rotation);
             pad.Precision=owner[Spell]>=0;
-            Vector2 aim=(pad.Precision||release)&&dragged?values[Spell]:values[Fire];
-            if((pad.Precision||release)&&dragged&&aim.sqrMagnitude<=.001f) pad.Reach=0;
-            else if(aim.sqrMagnitude>.001f) {
-                pad.ScreenAim=aim.normalized;
-                pad.Reach=Mathf.Lerp(.2f,Controls.AimLimit(pad.ScreenAim,opt.Scale,false,pad.CenterY),aim.magnitude);
-            } else pad.Reach=Mathf.Min(pad.Reach,Controls.AimLimit(pad.ScreenAim,opt.Scale,false,pad.CenterY));
+            Vector2 center=new Vector2(260,pad.CenterY);
+            // Stick deflection controls speed. Releasing the stick leaves the pointer exactly where it was.
+            if((pad.Precision||release)&&dragged&&!cancel) {
+                Vector2 v=values[Spell];
+                cursor=center+v*(Controls.AimLimit(v.normalized,opt.Scale,false,pad.CenterY)*opt.Scale);
+            } else if(!pad.Precision) {
+                Vector2 v=values[Fire];
+                cursor+=v*((95+260*v.sqrMagnitude)*Mathf.Min(.05f,dt));
+            }
+            cursor.x=Mathf.Clamp(cursor.x,81,559);cursor.y=Mathf.Clamp(cursor.y,1,359);
+            if(!pointFrame&&owner[Point]<0) pad.Pointer=cursor;
+            pad.OverPanel=pad.Pointer.x>=440||selecting;
+            if(cursor.x<440&&!selecting) {
+                Vector2 target=cursor-center;
+                target.y/=Painter.PitchCos;
+                if(target.sqrMagnitude>.001f) pad.ScreenAim=target.normalized;
+                pad.Reach=Mathf.Min(16,target.magnitude/opt.Scale);
+            }
             pad.Aim=Controls.Rotate(pad.ScreenAim,-pad.Rotation);
-            pad.Shoot=values[Fire].sqrMagnitude>.024f&&!pad.Precision;
-            pad.Cast=release;
+            pad.Shoot=owner[Fire]>=0&&!pad.Precision&&cursor.x<440&&!selecting&&!pad.Click;
+            pad.Cast=release&&!selecting;
         }
-        void Ring(Canvas2D c,Vector2 center,float radius,int color,int alpha) {
-            Vector2 a=center+Vector2.right*radius;
+        void Ring(Canvas2D c,Vector2 center,float r,int color,int alpha) {
+            Vector2 a=center+Vector2.right*r;
             for(int n=1;n<=32;n++) {
-                Vector2 b=center+Controls.Rotate(Vector2.right,Mathf.PI*n/16)*radius;
+                Vector2 b=center+Controls.Rotate(Vector2.right,Mathf.PI*n/16)*r;
                 c.Stroke(a,b,1.1f,color,alpha);a=b;
             }
         }
         void Joystick(Canvas2D c,Vector2 center,int color,int slot) {
-            c.Soft(center.x,center.y,83,83,62,color);
-            Ring(c,center,35,color,116);
-            Vector2 p=center+values[slot]*22;
-            c.Soft(p.x,p.y,35,35,207,color);
-            Ring(c,p,12,color,210);
-            c.BoxAt(p.x-1.3f,p.y-1.3f,2.6f,2.6f,0xffffff);
+            float r=radius;
+            c.Soft(center.x,center.y,2.28f*r,2.28f*r,74,color);
+            Ring(c,center,r,color,146);
+            Vector2 p=center+values[slot]*(r*.60f);
+            c.Soft(p.x,p.y,r,r,215,color);
+            Ring(c,p,r*.34f,color,229);
+            c.BoxAt(p.x-1.6f,p.y-1.6f,3.2f,3.2f,0xffffff);
         }
         public void Draw(Canvas2D c,Net.Types types,Net.Actor hero,bool online) {
             c.TouchRails=true;
-            for(int j=0;j<2;j++) {
+            int from=c.QuadCount;
+            if(portrait) {
+                c.BoxAt(80,0,480,deckHeight,0x0d1119);
+                c.BoxAt(80,0,480,1,0x424a57);
+            } else for(int j=0;j<2;j++) {
                 float x=j==0?0:560;
                 c.BoxAt(x,0,80,360,0x0d1119);
                 c.BoxAt(x+(j==0?79:0),0,1,360,0x424a57);
             }
             for(int j=0;j<keys.Length;j++) {
-                if(!online&&(j==6||j==11)) continue;
+                if(!online&&(j==ChatKey||j==Map)) continue;
                 Rect r=keys[j];
-                bool abort=j==1&&owner[Spell]>=0&&cancel;
-                int color=j==7||abort?0xff9591:j==12?0x8ebdff:j==0?0xffb99c:j==1?0x72efe2:0xdce3ed;
-                bool pressed=j==1&&owner[Spell]>=0||j==2&&owner[TurnLeft]>=0||j==3&&owner[TurnRight]>=0||
-                    j==7&&hpPressed>Time.unscaledTime||j==12&&mpPressed>Time.unscaledTime;
+                bool abort=j==Ability&&owner[Spell]>=0&&cancel;
+                int color=j==Health||abort?0xff9591:j==Mana?0x8ebdff:j==HomeKey?0xffb99c:j==Ability?0x72efe2:0xdce3ed;
+                bool pressed=j==Ability&&owner[Spell]>=0||j==LeftKey&&owner[TurnLeft]>=0||j==RightKey&&owner[TurnRight]>=0||
+                    j==Health&&hpPressed>Time.unscaledTime||j==Mana&&mpPressed>Time.unscaledTime;
+                if(selecting&&j!=ClickKey) color=0x606b78;
                 c.BoxAt(r.x,r.y,r.width,r.height,pressed?color:j<2?color:0x3a4251,pressed?218:151);
-                c.BoxAt(r.x+1,r.y+1,r.width-2,r.height-2,j==0?0x452b2b:j==1?0x183637:0x171e29,pressed?100:235);
-                if(j==7||j==12) {
-                    int n=types.Potions(hero,j==12).Doses;
+                c.BoxAt(r.x+1,r.y+1,r.width-2,r.height-2,j==HomeKey?0x452b2b:j==Ability?0x183637:0x171e29,pressed?100:235);
+                if(j==Health||j==Mana) {
+                    int n=types.Potions(hero,j==Mana).Doses;
                     float x=(r.center.x-c.Origin)/.6f;
-                    c.Label(names[j],x,(r.y+4)/.6f,21,color,true,true,48,false);
-                    c.Label(n<totals.Length?totals[n]:n.ToString(),x,(r.y+18)/.6f,20,n>0?0xffffff:0x8494aa,true,true,48,false);
+                    c.Label(names[j],x,(r.y+4)/.6f,22,color,true,true,48,false);
+                    c.Label(n<totals.Length?totals[n]:n.ToString(),x,(r.y+21)/.6f,20,n>0?0xffffff:0x8494aa,true,true,48,false);
                     continue;
                 }
-                int font=j>=2&&j<=5?26:j<2?22:18;
+                int font=j==LeftKey||j==RightKey?28:j<2?22:19;
                 c.Label(abort?"CANCEL":names[j],(r.center.x-c.Origin)/.6f,r.center.y/.6f-font*.5f,font,color,true,true,(r.width-4)/.6f,false);
             }
-            c.Label("MOVE",(40-c.Origin)/.6f,298,16,0xf1bd69,true,true,110,false);
-            c.Label("FIRE",(600-c.Origin)/.6f,298,16,0x72efe2,true,true,110,false);
+            c.Label("MOVE",(left.x-c.Origin)/.6f,(left.y-radius-20)/.6f,17,0xf1bd69,true,true,110,false);
+            c.Label("FIRE",(right.x-c.Origin)/.6f,(right.y-radius-20)/.6f,17,0x72efe2,true,true,110,false);
             Joystick(c,left,0xf1bd69,Walk);
             if(owner[Spell]>=0&&overStick) Joystick(c,right,0xffdc71,Spell);
             else Joystick(c,right,0x72efe2,Fire);
+            if(portrait) c.PositionDeck(from,offset);
+            // Last pass, even above the minimap, loot previews, tooltips and teleport menu.
+            float oldDepth=c.Depth;c.Depth=-2;
+            int ink=owner[Spell]>=0?0xffcf55:0x66fff6;
+            int arm=large?7:5;
+            for(int j=-1;j<=1;j+=2) {
+                float x=cursor.x+j*(arm*.5f+3.6f)-arm*.5f;
+                float y=cursor.y+j*(arm*.5f+3.6f)-arm*.5f;
+                c.BoxAt(x-1.6f,cursor.y-3,arm+3.2f,6,0x07101c);
+                c.BoxAt(cursor.x-3,y-1.6f,6,arm+3.2f,0x07101c);
+                c.BoxAt(x,cursor.y-1.35f,arm,2.7f,ink);
+                c.BoxAt(cursor.x-1.35f,y,2.7f,arm,ink);
+            }
+            c.BoxAt(cursor.x-1.7f,cursor.y-1.7f,3.4f,3.4f,0x040813);
+            c.BoxAt(cursor.x-.85f,cursor.y-.85f,1.7f,1.7f,0xffffff);
+            c.Depth=oldDepth;
+        }
+        bool large;
+    }
+    public sealed partial class Canvas2D {
+        public void PositionDeck(int first,float dy) {
+            // Separate virtual panel below the stage. Its UVs and hit regions stay in deck coordinates.
+            for(int j=first*4;j<count;j++) {vertices[j].y-=dy;vertices[j].z=-4;}
         }
     }
 
     public sealed partial class Harbour {
         readonly TouchDeck touch=new TouchDeck();
+        bool TouchPlay { get { return page==Page.Playing||page==Page.MapPlayers; } }
+        bool OnTouch { get { return TouchDeck.Mobile&&!controls.Pad||previewDeck; } }
+        bool lastVertical;
+        void FitStage(float aspect) {
+            bool deck=OnTouch&&TouchPlay;
+            bool vertical=deck&&aspect<1;
+            if(lastVertical!=vertical) {touch.Clear();drag=-1;dragOwner=tapOwner=null;lastVertical=vertical;}
+            float height=vertical?Mathf.Max(620,480/aspect):Mathf.Max(360,(deck?690:world!=null&&page!=Page.Finish&&options.Values[1]?640:480)/aspect);
+            if(deck) touch.Layout(vertical,height);
+            float pad=vertical?(height-360-Mathf.Clamp(height-380,235,336))*.5f:0;
+            cam.orthographicSize=height*.5f;
+            cam.transform.position=new Vector3(320,vertical?360+pad-height*.5f:180,-10);
+        }
 #if UNITY_ANDROID && !UNITY_EDITOR
         TouchScreenKeyboard input;
         void TextInput(string text) {
@@ -164,7 +261,8 @@ namespace Tide {
                 false,page==Page.GuildInput&&GuildLimit>20,secret,false,page==Page.GuildInput?GuildPrompt:page==Page.Chat?"Chat":page==Page.Rename?"Character name":secret?"Password":"Email");
         }
         void ReadMobile() {
-            bool playing=page==Page.Playing&&focused;
+            bool playing=TouchPlay&&focused;
+            touch.Selecting=page==Page.MapPlayers;
             touch.Begin(controls);
             for(int j=0;j<Input.touchCount;j++) {
                 Touch finger=Input.GetTouch(j);
@@ -174,7 +272,7 @@ namespace Tide {
             if(touch.Aborted) {drag=-1;dragOwner=tapOwner=null;}
             touch.Apply(controls,options,playing,world!=null&&world.Me!=null&&world.Me.Condition(11),Time.unscaledDeltaTime);
             if(!controls.Pad) {
-                controls.OverPanel=true;
+                if(!playing)controls.OverPanel=true;
                 if((page==Page.Chat||page==Page.GuildInput)&&input==null&&Ready) TextInput(line);
                 if(page==Page.Login&&controls.Click) for(int i=0;i<2;i++) {
                     if(Hover(238,228+i*80,324,41)) { field=i; TextInput(i==0?user:password); }

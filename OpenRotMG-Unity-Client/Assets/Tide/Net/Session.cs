@@ -31,6 +31,47 @@ namespace Tide.Net {
             types=definitions; CharacterId=character; send=transmit;
         }
 
+        // Only the server's per-world roster identifies autonomous players.
+        readonly HashSet<string> bots=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        bool markBots,rosterDirty;
+        public bool GuardTeleport,ShowTips;
+        static readonly string[] tips={
+            "Keep spare gear in your Vault before entering the Realm.",
+            "Select a player on the minimap to teleport to them.",
+            "Stand near a portal to see its destination.",
+            "Return to the Nexus before you run out of health."
+        };
+        int nextRoster,waitingRoster;
+        public void UpdateBotLabels(bool enabled) {
+            if(markBots!=enabled) {
+                markBots=enabled;
+                rosterDirty=enabled;
+                bots.Clear();
+                foreach(Actor a in Actors.Values) a.IsBot=false;
+            }
+            if(!enabled||Me==null||Ended||Ticks<2||Clock<nextRoster) return;
+            if(!rosterDirty&&waitingRoster==0) return;
+            // /who is a private information command. Coalesce arrivals and never poll a quiet world.
+            waitingRoster=Clock+6000;nextRoster=Clock+30000;
+            rosterDirty=false;
+            Chat("/who");
+        }
+        bool RosterReply(string line) {
+            const string prefix="Players online: ";
+            if(!line.StartsWith(prefix,StringComparison.Ordinal)) return false;
+            bool automatic=waitingRoster>0&&Clock<waitingRoster;
+            waitingRoster=0;
+            if(markBots) {
+                bots.Clear();
+                foreach(string part in line.Substring(prefix.Length).Split(',')) {
+                    string entry=part.Trim();
+                    if(entry.EndsWith(" [bot]",StringComparison.Ordinal)) bots.Add(entry.Substring(0,entry.Length-6));
+                }
+                foreach(Actor a in Actors.Values) a.IsBot=a.Id!=Self&&a.Kind.Player&&bots.Contains(a.Name);
+                rosterDirty=false;
+            }
+            return automatic;
+        }
         void Status(Reader r,int type) {
             int id=r.Int();
             float x=r.Real(), y=r.Real();
@@ -47,7 +88,13 @@ namespace Tide.Net {
                 int key=r.Byte();
                 if(key==31||key==62) {
                     string s=r.Text();
-                    if(a!=null && key==31) a.Name=s;
+                    if(a!=null && key==31) {
+                        if(markBots&&a.Kind.Player&&id!=Self&&a.Name!=s) {
+                            rosterDirty=true;
+                            a.IsBot=bots.Contains(s);
+                        }
+                        a.Name=s;
+                    }
                     if(a!=null && key==62) a.Guild=s;
                 } else {
                     int value=r.Int();
@@ -83,7 +130,7 @@ namespace Tide.Net {
                     if(hit.Target==target.Id && hit.Directional && hit.Age<.25f) { piercing=hit.Piercing;break; }
                 }
             }
-            Label(target,"-"+amount,piercing?0x9000ff:0xff0000);
+            Label(target,"-"+amount,DamageInk(target,target.Life-target.ReportedDamage-amount,piercing,0xff0000));
         }
         void RemoveObject(int id) {
             Actor target;
@@ -111,6 +158,7 @@ namespace Tide.Net {
                     if(characterRequested) return;
                     Width=r.Int(); Height=r.Int(); Map=r.Text();
                     Say("Production Build #"+Account.Version);Say("Connecting to "+Map);Say("Connected!");
+                    if(ShowTips) Say("Tip: "+tips[(Clock&int.MaxValue)%tips.Length]);
                     if(r.Left>=9) { r.Int(); r.Int(); CanTeleport=r.Byte()!=0; }
                     if(Width<=0||Height<=0||Width>65535||Height>65535) throw new IOException("Map bounds");
                     characterRequested=true;
@@ -192,6 +240,7 @@ namespace Tide.Net {
                 case 25:
                     string name=r.Text(); int speaker=r.Int(),stars=r.Int(),duration=r.Byte(); string to=r.Text();
                     string text=r.Text();
+                    if(name==""&&speaker==-1&&stars==-1&&duration==0&&to==""&&RosterReply(text)) return;
                     Actor talker;
                     Actors.TryGetValue(speaker,out talker);
                     // Guild and tell messages can omit the object ID. Resolve those only
@@ -334,7 +383,15 @@ namespace Tide.Net {
             }
         }
         public void Chat(string line) {
-            if(!String.IsNullOrEmpty(line) && line.Length<=100) send(new Writer().Text(line).End(69));
+            if(String.IsNullOrEmpty(line)||line.Length>100) return;
+            if(GuardTeleport) {
+                string command=line.TrimStart();
+                if(command.StartsWith("/teleport",StringComparison.OrdinalIgnoreCase)&&
+                    (command.Length==9||char.IsWhiteSpace(command[9]))) {
+                    Cue(-1,9);Say("Teleport Guard is on.");return;
+                }
+            }
+            send(new Writer().Text(line).End(69));
         }
         public override void Home() { if(Me!=null && Map!="Nexus") send(new Writer().End(42)); }
         public override void Enter() {

@@ -88,7 +88,11 @@ namespace Tide {
             Screen.sleepTimeout=SleepTimeout.NeverSleep;
 #endif
             Application.runInBackground=true;
+#if UNITY_XBOX360 || UNITY_WEBGL
             QualitySettings.vSyncCount=1;
+#else
+            QualitySettings.vSyncCount=0;
+#endif
             // Sampling across a sprite-sheet boundary at a partially covered pixel leaks adjacent tiles.
             QualitySettings.antiAliasing=0;
             cam=gameObject.AddComponent<Camera>();
@@ -97,6 +101,7 @@ namespace Tide {
             cam.orthographic=true; cam.orthographicSize=180; cam.farClipPlane=1800;
             gameObject.AddComponent<AudioListener>();
             profile.Begin(); controls=new Controls(); options=new Options(profile);
+            controls.Centered=options.Enabled(Options.Center);controls.Rotation=options.CameraAngle;
             types=new Types(Resources.Load<TextAsset>("Types").bytes);
             c=new C(new GameObject("Coast"));
             sounds=new Sounds(gameObject,c.Catalog,types);
@@ -158,7 +163,7 @@ namespace Tide {
             localFailure=localGame; Disconnect(); StopLocal(); user=password=""; error=message; Go(Page.Failure);
         }
         void StartSurvival(int seed=0) {
-            Disconnect();StopLocal();user=password="";account=null;controls.Rotation=Controls.DefaultRotation;
+            Disconnect();StopLocal();user=password="";account=null;controls.Rotation=options.CameraAngle;
             world=island=new Island(types,"",seed,true); world.Sound=sounds.Cue; Go(Page.Playing);
         }
         bool choosingLocal;
@@ -177,7 +182,7 @@ namespace Tide {
                     portableData=new WorldPack(asset.bytes);
                     Resources.UnloadAsset(asset);
                 }
-                controls.Rotation=Controls.DefaultRotation;
+                controls.Rotation=options.CameraAngle;
                 world=island=new Island(types,portableData,review?"":profile.Character,type,training,review?100:0);
                 world.Sound=sounds.Cue;account=null;choosingLocal=false;Go(Page.Playing);
             } catch(Exception e) { Fail("Cannot load offline data ("+e.GetType().Name+")."); }
@@ -189,7 +194,7 @@ namespace Tide {
 #else
             if(!review) {BeginPortable(false);return;}
 #endif
-            Disconnect(); controls.Rotation=Controls.DefaultRotation;
+            Disconnect(); controls.Rotation=options.CameraAngle;
             island=new Island(types,review?"":profile.Character,review?3107:0); world=island;world.Sound=sounds.Cue; Go(Page.Playing);
         }
         void SignIn(bool guest) {
@@ -334,7 +339,7 @@ namespace Tide {
             float aspect=Screen.width/(float)Mathf.Max(1,Screen.height);
             cam.aspect=aspect;
             if(TouchDeck.Mobile) { options.Values[1]=false; if(c.Compact) options.Values[0]=false; }
-            cam.orthographicSize=Mathf.Max(180,(TouchDeck.Mobile||world!=null&&page!=Page.Finish&&options.Values[1]?320:240)/aspect);
+            FitStage(aspect);
             if(!review && editing<0 && (controls.Keys[23]==KeyCode.F11 || page!=Page.Login&&page!=Page.Chat&&page!=Page.GuildInput&&page!=Page.Rename)
                 && controls.Press(23))
                 ToggleDisplay();
@@ -344,15 +349,22 @@ namespace Tide {
             if(profile.Loading) {
                 painter.Title(); Panel("Storage","Loading profile..."); painter.Finish(); return;
             }
-            if(waiting) { options.Reload(); best=profile.Best; }
+            if(waiting) { options.Reload();controls.Centered=options.Enabled(Options.Center);controls.Rotation=options.CameraAngle; best=profile.Best; }
             if(profile.UserChanged) {
                 Title(); profile.UserChanged=false; options.Reload(); best=0;
+                controls.Centered=options.Enabled(Options.Center);controls.Rotation=options.CameraAngle;
             }
             if(c.HasExalt)c.SetExalt(options.Enabled(Options.Exalt));
 #if !UNITY_XBOX360
             if(WorkshopUpdate())return;
 #endif
             if(page==Page.Playing&&focused&&!review) options.ZoomCamera((controls.Press(34)?1:0)-(controls.Press(35)?1:0));
+            controls.RightCast=options.Enabled(Options.RightClick);
+            controls.ResetAngle=options.CameraAngle;
+            bool centeredBefore=controls.Centered;
+#if !UNITY_WEBGL && !UNITY_XBOX360
+            if(!review&&Application.targetFrameRate!=options.FrameRate) Application.targetFrameRate=options.FrameRate;
+#endif
             controls.Read(cam,options.Scale,options.Values[5],options.Values[6],page==Page.Playing&&focused&&!review,options.Values[1],options.Values[8],
                 world!=null&&world.Me!=null&&world.Me.Condition(11));
 #if UNITY_STANDALONE_WIN
@@ -360,15 +372,25 @@ namespace Tide {
                 controls.Pad=reviewPad;
                 if(reviewAim) { controls.ScreenAim=new Vector2(.85f,.53f).normalized; controls.Reach=5; }
                 if(previewDeck) touch.Apply(controls,options,true,false,.016f);
-                if(reviewPointer!=Vector2.zero) controls.Pointer=reviewPointer;
+                if(!previewDeck&&reviewPointer!=Vector2.zero) controls.Pointer=reviewPointer;
             }
 #endif
 #if UNITY_ANDROID && !UNITY_EDITOR
             ReadMobile();
 #endif
+            if(!review&&centeredBefore!=controls.Centered&&controls.Centered!=options.Enabled(Options.Center)) options.Toggle(Options.Center);
             sounds.Settings(options,review);
             if(world!=null) world.ShowFameGain=options.Enabled(Options.FameGain);
+            if(world!=null) {
+                world.DamageColours=options.Enabled(Options.DamageColours);
+                world.ShowEffects=options.Enabled(Options.Effects);
+            }
+            if(remote!=null) {
+                remote.GuardTeleport=options.Enabled(Options.TeleportGuard);
+                remote.ShowTips=options.Enabled(Options.Tips);
+            }
             Network();
+            if(remote!=null&&page==Page.Playing&&!review) remote.UpdateBotLabels(options.Enabled(Options.MarkBots));
             float dt=Mathf.Min(.1f,Time.unscaledDeltaTime);
             bool accepting=focused&&!review;
             if(accepting && page==Page.Playing && controls.Lost) { controls.AutoFire=false;Go(Page.Pause); }
@@ -406,7 +428,7 @@ namespace Tide {
 #endif
                 float angle=Mathf.Atan2(controls.Aim.y,controls.Aim.x);
                 if(active && !blocked && drag<0) {
-                    if(controls.Shoot||controls.AutoFire) world.Shoot(angle);
+                    if(controls.Shoot||controls.AutoFire&&!(controls.TouchAim&&controls.OverPanel)) world.Shoot(angle);
                     if(controls.Cast) {
                         UseOwned(1);
                     }
@@ -430,6 +452,7 @@ namespace Tide {
             painter.InventoryIndex=page==Page.Bag?selected:-1;
             painter.MapHover=page==Page.Playing;
             c.FameRanks=options.Enabled(Options.FameRanks);
+            c.BotMarks=options.Enabled(Options.MarkBots);
 #if UNITY_STANDALONE_WIN
             if(painter.LiquidProbe) painter.MapHover=false;
 #endif
@@ -442,7 +465,7 @@ namespace Tide {
                 c.Icon(dragItem,controls.Pointer.x-12,controls.Pointer.y-12,24);
             if(showPerformance&&page==Page.Playing&&world!=null&&world.Me!=null) Performance();
             if((page==Page.Playing||page==Page.Roster)&&Time.unscaledTime<loadingFadeUntil) Loading(Mathf.SmoothStep(0,1,(loadingFadeUntil-Time.unscaledTime)*2));
-            if(page==Page.Playing && world!=null && (TouchDeck.Mobile&&!controls.Pad||previewDeck)) touch.Draw(c,types,world.Me,remote!=null||previewDeck);
+            if(OnTouch&&TouchPlay&&world!=null&&world.Me!=null) touch.Draw(c,types,world.Me,remote!=null||previewDeck);
             if(profile.Saving) c.Text("SAVING",5,5,1,C.Gold);
             if(page==Page.Title && profile.Temporary) c.Text("TEMPORARY SESSION  /  SAVES UNAVAILABLE",280,339,1,C.Gold);
             post.Select(cam,page==Page.Playing&&world!=null&&world.Me!=null&&options.Values[0],c.Wide);
@@ -693,12 +716,37 @@ namespace Tide {
             touch.Apply(controls,options,true,false,.016f);
             if(controls.Cast||controls.Move.sqrMagnitude==0) throw new InvalidOperationException("Touch cancel while moving");
             controls.Quick=controls.QuickMana=false;
-            touch.Finger(1,new Vector2(58,65),TouchPhase.Began,true,controls,options);
+            touch.Finger(1,new Vector2(618,65),TouchPhase.Began,true,controls,options);
             if(!controls.QuickMana||controls.Quick) throw new InvalidOperationException("Touch MP");
             controls.QuickMana=false;
-            touch.Finger(2,new Vector2(21,65),TouchPhase.Began,true,controls,options);
+            touch.Finger(2,new Vector2(580,65),TouchPhase.Began,true,controls,options);
             if(!controls.Quick||controls.QuickMana) throw new InvalidOperationException("Touch HP");
             controls.Quick=false;
+            touch.Clear();
+            touch.Begin(controls);
+            touch.Finger(3,touch.StickPoint(true,Vector2.right),TouchPhase.Began,true,controls,options);
+            for(int j=0;j<25;j++) touch.Apply(controls,options,true,false,.05f);
+            if(controls.Shoot||!controls.OverPanel||controls.Pointer.x<440) throw new InvalidOperationException("Cursor HUD");
+            Vector2 stopped=touch.Cursor;
+            touch.Finger(3,touch.StickPoint(true,Vector2.right),TouchPhase.Ended,true,controls,options);
+            touch.Begin(controls);
+            touch.Finger(5,touch.StickPoint(true,Vector2.zero),TouchPhase.Began,true,controls,options);
+            touch.Finger(5,touch.StickPoint(true,Vector2.zero),TouchPhase.Ended,true,controls,options);
+            touch.Apply(controls,options,true,false,.02f);
+            if(!controls.Click||touch.Cursor!=stopped||controls.Pointer!=stopped) throw new InvalidOperationException("Cursor HUD click");
+            touch.Layout(true,853);
+            touch.Begin(controls);
+            touch.Finger(3,touch.StickPoint(true,Vector2.left),TouchPhase.Began,true,controls,options);
+            touch.Finger(7,touch.StickPoint(false,Vector2.up),TouchPhase.Began,true,controls,options);
+            for(int j=0;j<10;j++) touch.Apply(controls,options,true,false,.05f);
+            if(!controls.Shoot||controls.Move.magnitude<.5f||controls.Pointer.x>=440) throw new InvalidOperationException("Portrait sticks");
+            touch.Layout(false,360);
+            touch.Begin(controls);
+            touch.Apply(controls,options,true,false,.016f);
+            if(controls.Shoot||controls.Move.sqrMagnitude!=0) throw new InvalidOperationException("Rotation released sticks");
+            if(NextSetting(1,19,true,1,0)!=3||NextSetting(0,19,true,-1,0)!=19||NextSetting(19,19,true,0,1)!=21)
+                throw new InvalidOperationException("Options navigation");
+            Debug.Log("TIDE cursor, portrait, rotation and options grid OK");
             Debug.Log("TIDE separate potion targets and touch cast cancel OK");
             Debug.Log("TIDE touch move, fire, release to cast and precision stick OK");
             touch.Clear();controls.TouchAim=previewDeck=false;
@@ -964,12 +1012,25 @@ namespace Tide {
                 throw new InvalidOperationException("Incomplete settings");
             var migration=new Profile { Flags=(1<<22)|(1<<23)|(1<<24), Temporary=true };
             var oldOptions=new Options(migration);
-            for(int mode=0;mode<4;mode++) {
-                if(oldOptions.FameGuard!=mode||new Options(migration).FameGuard!=mode)
-                    throw new InvalidOperationException("Fame Guard selection");
-                oldOptions.CycleFameGuard();
+            for(int guard=0;guard<8;guard++) {
+                migration.Flags=((long)(guard&3)<<Options.Mundane)|((long)(guard>>2)<<Options.TeleportGuard);
+                oldOptions.Reload();
+                if(oldOptions.Enabled(Options.Mundane)!=((guard&1)!=0)||oldOptions.Enabled(Options.Thirsty)!=((guard&2)!=0)||
+                    oldOptions.Enabled(Options.TeleportGuard)!=(guard>3)) throw new InvalidOperationException("Independent guards");
             }
-            if(oldOptions.FameGuard!=0) throw new InvalidOperationException("Fame Guard cycle");
+            oldOptions.Defaults(false);
+            if(oldOptions.CameraAngle!=Controls.DefaultRotation||oldOptions.Display(Options.Angle)!="45 deg")
+                throw new InvalidOperationException("Initial camera angle");
+            oldOptions.Toggle(Options.Angle);
+            if(new Options(migration).CameraAngle!=0) throw new InvalidOperationException("Zero camera angle");
+            oldOptions.Toggle(Options.Angle);
+            for(int choice=Options.ZoomOut;choice<Options.Count;choice++) {
+                string beforeChoice=oldOptions.Display(choice);
+                oldOptions.Toggle(choice);
+                if(oldOptions.Display(choice)==beforeChoice||oldOptions.Display(choice)!=new Options(migration).Display(choice))
+                    throw new InvalidOperationException("Saved settings choices");
+            }
+            oldOptions.Defaults(false);
             if(oldOptions.Enabled(Options.FameGain)) throw new InvalidOperationException("Fame gain default");
             oldOptions.Toggle(Options.FameGain);
             if(!Profile.ReadFlags(migration.Flags.ToString(),out migration.Flags)||!new Options(migration).Enabled(Options.FameGain))

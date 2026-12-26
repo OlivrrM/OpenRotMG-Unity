@@ -77,7 +77,16 @@ namespace Tide {
             Sprite(slot,Origin+x*Unit,(y+1)*Unit,size*Unit,0,false,0,195);
             Sprite(slot,Origin+x*Unit,y*Unit,size*Unit,0,false,metalColors[(rank-1)/9]);
         }
+        public bool BotMarks;
         public void PlayerRank(Actor who,float x,float y) {
+            if(BotMarks&&who!=null&&who.IsBot) {
+                for(int j=-7;j<=7;j++) {
+                    int half=7-Mathf.Abs(j);
+                    RectAt(x+7-half,y+7+j,half*2+3,1.2f,0x10222b);
+                    if(half>0) RectAt(x+8-half,y+7+j,half*2+1,1.2f,j<0?0x8effef:0x29cfbf);
+                }
+                return;
+            }
             if(!FameRanks) { RankStar(who.Stat[30],x,y);return; }
             Soft(Origin+(x+8)*Unit,(y+8)*Unit,16,16,225);
             Bevel(x,y,16,16,0x121212,4,165);
@@ -195,7 +204,7 @@ namespace Tide {
                 c.BoxAt(x-.6f,y-.6f,side+1.2f,side+1.2f,0);
                 c.BoxAt(x,y,side,side,fx.Color);
             }
-            foreach(Impact hit in w.Impacts) {
+            if(opt.Enabled(Options.Hits)) foreach(Impact hit in w.Impacts) {
                 if(hit.Particles==null) {
                     Definition def=hit.Target==0?c.Catalog.Projectile(hit.Source,hit.Index):c.Catalog.Find(hit.Source);
                     if(def==null) continue;
@@ -215,8 +224,10 @@ namespace Tide {
                 Vector2 p=Project(a.X,a.Y);
                 int gap=20;
                 float width=Mathf.Min(120,c.Measure(a.Name,16)),x=(p.x-c.Origin)/.6f-(width+gap)/2,y=p.y/.6f+5;
+                int nameStart=c.QuadCount;
                 c.PlayerRank(a,x,y);
                 c.Label(a.Name,x+gap,y,16,NameColor(a),true,false,120);
+                c.FadeFrom(nameStart,opt.OtherAlpha);
             }
             if(!opt.Values[14]) foreach(Actor a in visible) {
                 if(a.SpeechLeft>0) Bubble(a,a.Speech,a.SpeechColor,a.SpeechFill,a.SpeechBorder,false);
@@ -378,7 +389,7 @@ namespace Tide {
                 if(row==chatRects.Length)break;
                 float y=baseY-row*lineHeight;
                 if(x>start) {
-                    if(c.FameRanks) c.PlayerRank(m.Speaker,start,y);
+                    if(c.FameRanks||c.BotMarks&&m.Speaker!=null&&m.Speaker.IsBot) c.PlayerRank(m.Speaker,start,y);
                     else c.RankStar(m.Stars,start,y);
                 }
                 if(!sys) {

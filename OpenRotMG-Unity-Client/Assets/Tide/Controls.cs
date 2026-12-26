@@ -57,7 +57,8 @@ namespace Tide {
         public float Reach=5;
         // Flash stores the view angle (7pi/4), while the renderer rotates the map.
         public const float DefaultRotation=Mathf.PI*.25f;
-        public float Rotation=DefaultRotation;
+        public float Rotation=DefaultRotation,ResetAngle=DefaultRotation;
+        public bool RightCast=true;
         public bool OverPanel,Quick,QuickMana,People,MapPeople,AutoFire,Centered=true;
         public int QuickSlot=-1;
         public Vector2 ScreenAim=Vector2.right;
@@ -181,8 +182,8 @@ namespace Tide {
                 if(Press(26)) AutoFire=!AutoFire;
                 float turn=(Input.GetKey(Keys[5])||Input.GetKey(KeyCode.JoystickButton5)?1:0)
                     -(Input.GetKey(Keys[4])||Input.GetKey(KeyCode.JoystickButton4)?1:0);
-                Rotation=fixedCamera?DefaultRotation:Turn(Rotation,confused?-turn:turn,Time.unscaledDeltaTime);
-                if(Key(Keys[6])||Down(9)&&!centerChord) Rotation=DefaultRotation;
+                Rotation=fixedCamera?ResetAngle:Turn(Rotation,confused?-turn:turn,Time.unscaledDeltaTime);
+                if(Key(Keys[6])||Down(9)&&!centerChord) Rotation=ResetAngle;
                 Move=Rotate(Move,-Rotation);
             }
             KeyboardMove=Rotate(KeyboardMove,-Rotation);
@@ -200,7 +201,7 @@ namespace Tide {
             }
             Aim=Rotate(ScreenAim,-Rotation);
             Shoot=rt||(!OverPanel&&!callingPortal&&Input.GetMouseButton(0))||(twin&&!lt&&!trigger&&stick.sqrMagnitude>.25f);
-            Cast=(playing&&Pad&&!lt&&trigger&&Precision&&!cancelCast)||Key(Keys[7])||(!OverPanel && Input.GetMouseButtonDown(1));
+            Cast=(playing&&Pad&&!lt&&trigger&&Precision&&!cancelCast)||Key(Keys[7])||(RightCast&&!OverPanel && Input.GetMouseButtonDown(1));
             if(!lt) Precision=false;
             bool wasAiming=trigger;
             trigger=lt;
@@ -228,13 +229,17 @@ namespace Tide {
     }
 
     public sealed class Options {
-        public readonly string[] Names={"Enhanced Graphics","Wide View","","Health Bars","Large Reticle","Stick Fires","Swap Sticks","Play Sound Effects","Allow Camera Rotation","Show Chat","Play Weapon Sounds","Play Music","","Draw Shadows","Text Bubbles","Show Quest Portraits",
-            "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts","","","","Legacy UI","Projectile Glow","Maxed Stats","Classic Chat","Legacy Rankings","Legacy Sounds","Legacy Menus","Exalt Sprites","Fame Guard","","Show fame gain"};
+        public readonly string[] Names={"Enhanced Graphics","Wide View","","My Health Bar","Large Reticle","Stick Fires","Swap Sticks","Play Sound Effects","Allow Camera Rotation","Show Chat","Play Weapon Sounds","Play Music","","Draw Shadows","Text Bubbles","Show Quest Portraits",
+            "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts","","","","Legacy UI","Projectile Glow","Maxed Stats","Classic Chat","Legacy Rankings","Legacy Sounds","Legacy Menus","Exalt Sprites","Mundane Guard","Thirsty Guard","Show fame gain","Mark Bots",
+            "Teleport Guard","Default Camera Angle","Ally Projectiles","Outlines","Glow","Hit Particles","Effects","Flashing",
+            "Damage Colours","Player Health Bars","Enemy Health Bars","Bar Numbers","Center On Player","Show Tips","Show Trade Request Panel",
+            "Show Guild Invite Panel","Contextual Click","Double Click for Gold","Right-Click Ability","Bag Swap",
+            "Zoom Out","Other Players","Frame Rate","Minimap Bags"};
         public readonly string[] Help={
             "Lighting, reflections, shadows and color grading",
             "See more of the surrounding terrain",
             "",
-            "Show health above wounded characters",
+            "Show a health bar below your character",
             "Make the aiming marker easier to see",
             "Fire while pushing the aim stick",
             "Aim with the left stick and move with the right",
@@ -245,7 +250,7 @@ namespace Tide {
             "Draw shadows beneath objects and characters","Show speech above characters","Show the quest target at the edge of the screen",
             "Mark equipment icons with their tier or UT", "Show mana beneath your character",
             "Preview known contents of all visible loot bags","Flash red briefly when you take damage",
-            "Strengthen the controller guide or show it with a mouse","Show available HP and MP doses, including elixirs",
+            "Show a line from your character towards the controller reticle","Show available HP and MP doses, including elixirs",
             "","","","Pixel lettering, vintage portraits, compact bars and inventory panel",
             "Light around shots and on the ground. Physical attacks give off a faint glow.",
             "Gold marks maxed stats. Hover to see base stats, class caps and potions needed for all eight.",
@@ -254,21 +259,62 @@ namespace Tide {
             "Play the original effects where available. Keep newer sounds and music unchanged.",
             "Use early menus and death screen. Hold Shift and click for individual screen options.",
             "Use Exalt artwork where available. Unmatched sprites keep their original art.",
-            "Mundane blocks abilities. Thirsty blocks potions from your inventory.","",
-            "Show fame and gold gains above your character, like XP."
+            "Block abilities to keep the Mundane fame bonus.","Block inventory potions to keep the Thirsty fame bonus.",
+            "Show fame and gold gains above your character, like XP.",
+            "Replace a bot's star with a teal diamond using the server's /who list.",
+            "Block player teleports to keep Boots on the Ground.",
+            "Set the camera angle for new games and camera resets.",
+            "Show shots from other players.",
+            "Draw a black border around world sprites.",
+            "Show soft halos around world sprites.",
+            "Show pixel bursts from hits and deaths.",
+            "Show ability and healing particles. Area warnings always stay visible.",
+            "Allow enemies to flash when hit.",
+            "Enemy damage numbers change from green to red as health falls.",
+            "Show health bars under other players.","Show enemy health bars.",
+            "Always show XP or fame, HP and MP values in the sidebar.",
+            "Keep your character in the center of the playfield.",
+            "Show a gameplay tip when entering a world.",
+            "Show incoming trade requests on the sidebar as well as in chat.",
+            "Show guild invitations on the sidebar as well as in chat.",
+            "Double-click items to use, equip or move them.",
+            "Double-click your gold or fame to open the gold page.",
+            "Right-click the playfield to use your ability.",
+            "Swap compatible gear from a bag when your inventory is full.",
+            "Increase the visible area around your character.",
+            "Set the opacity of other players and their names.",
+            "Choose a frame rate limit. Device and display limits still apply.",
+            "Choose the lowest bag rarity shown on the minimap."
         };
         // Keep the retired graphics bits reserved for existing profiles.
         public const int Legacy=25,ProjectileGlow=26,Maxed=27,ClassicChat=28,FameRanks=29,LegacySounds=30,LegacyMenus=31,Exalt=32,
-            Mundane=33,Thirsty=34,FameGain=35,Count=36;
-        // Two profile bits make one four-state selector, matching the Easy client.
-        static readonly string[] guardNames={"Off","Mundane","Thirsty","Both"};
-        public int FameGuard { get { return (Values[Mundane]?1:0)|(Values[Thirsty]?2:0); } }
-        public string GuardName { get { return guardNames[FameGuard]; } }
-        public void CycleFameGuard() {
-            int next=(FameGuard+1)&3;
-            Values[Mundane]=(next&1)!=0;
-            Values[Thirsty]=(next&2)!=0;
-            SaveOptions();
+            Mundane=33,Thirsty=34,FameGain=35,MarkBots=36,
+            TeleportGuard=37,Angle=38,Allies=39,Outlines=40,Glow=41,Hits=42,Effects=43,Flashing=44,
+            DamageColours=45,PlayersHP=46,EnemiesHP=47,Numbers=48,Center=49,Tips=50,Trades=51,Guilds=52,
+            Context=53,DoubleGold=54,RightClick=55,BagSwap=56,ZoomOut=57,Opacity=58,Fps=59,Bags=60,Count=61;
+        static readonly int[] opacity={100,75,50,25,10,0}, rates={60,120,144,240};
+        static readonly string[] bagNames={"Brown+","Purple+","Blue+","Cyan+","White","Off"};
+        static readonly int[] sizes={5,6,4,6};
+        int Choice(int i) { return ((profile.Choices>>(3*(i-ZoomOut)))&7)%sizes[i-ZoomOut]; }
+        public int OtherAlpha { get { return opacity[Choice(Opacity)]*255/100; } }
+        public int FrameRate { get { return rates[Choice(Fps)]; } }
+        public int BagLevel { get { return Choice(Bags); } }
+        public float CameraAngle { get { return Values[Angle]?0:Controls.DefaultRotation; } }
+        public string Display(int i) {
+            switch(i) {
+                case Angle:return Values[i]?"0 deg":"45 deg";
+                case ZoomOut:return (100+50*Choice(i))+"%";
+                case Opacity:return opacity[Choice(i)]+"%";
+                case Fps:return FrameRate.ToString();
+                case Bags:return bagNames[BagLevel];
+                default:return Enabled(i)?"On":"Off";
+            }
+        }
+        public void Defaults(bool pad) {
+            System.Array.Clear(Values,0,Count);
+            Values[8]=!pad&&!TouchDeck.Mobile;
+            profile.MenuParts=15;profile.Choices=0;
+            SetTouchZoom(0);SaveOptions();
         }
         // Keep bit 32 reserved so v0.6.3 profiles still load on every platform.
         public static readonly bool ExaltAvailable=false;
@@ -283,10 +329,10 @@ namespace Tide {
             SaveOptions();
         }
         // Default-on options store the opt-out bit, including on pre-existing profiles.
-        public bool Enabled(int i) { return Values[i]^(i>=7&&i<=15||i==19||i==ProjectileGlow); }
+        public bool Enabled(int i) { return Values[i]^(i>=7&&i<=15||i==19||i==ProjectileGlow||i>=Allies&&i<=Flashing||i==Center||i>=Trades&&i<=Context||i==RightClick||i==BagSwap); }
         public readonly bool[] Values=new bool[Count];
         public int ZoomSteps;
-        public float Scale { get { return Mathf.Clamp((Values[1]?20:30)+5*ZoomSteps,20,50); } }
+        public float Scale { get { return Mathf.Clamp((Values[1]?20:30)+5*ZoomSteps,20,50)/(1+.5f*Choice(ZoomOut)); } }
         public void ZoomCamera(int delta) {
             ZoomSteps=Mathf.Clamp(ZoomSteps+delta,Values[1]?0:-2,Values[1]?6:4);
         }
@@ -296,8 +342,23 @@ namespace Tide {
             if(!ExaltAvailable) profile.Flags&=~(1L<<Exalt);
             for(int i=0;i<Values.Length;i++) Values[i]=i!=2&&i!=12&&(i<22||i>=Legacy)&&(profile.Flags&(1L<<i))!=0;
             ZoomSteps=0;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            ZoomSteps=Mathf.Clamp(PlayerPrefs.GetInt("Tide.TouchZoom",0),-2,4);
+#endif
+        }
+        public void SetTouchZoom(int steps) {
+            ZoomSteps=Mathf.Clamp(steps,-2,4);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            PlayerPrefs.SetInt("Tide.TouchZoom",ZoomSteps);PlayerPrefs.Save();
+#endif
         }
         public void Toggle(int i) {
+            if(i>=ZoomOut) {
+                int bit=3*(i-ZoomOut);
+                profile.Choices=(profile.Choices&~(7<<bit))|(((Choice(i)+1)%sizes[i-ZoomOut])<<bit);
+                if(i==ZoomOut) SetTouchZoom(0);
+                SaveOptions();return;
+            }
             if(i==Exalt&&!ExaltAvailable)return;
             if(i==LegacyMenus) profile.MenuParts=15;
             Values[i]=!Values[i];

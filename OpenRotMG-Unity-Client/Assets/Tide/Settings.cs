@@ -4,31 +4,34 @@ namespace Tide {
         static readonly string[] tabs={"Controls","Hot Keys","Chat","Graphics","Sound","QoL"};
         // Positive entries are rebindable keys. Negative entries refer to the option array.
         static readonly int[][] rows={
-            new int[]{0,1,2,3,-9,4,5,6,7,8,9,26,24,33},
+            new int[]{0,1,2,3,-9,4,5,6,7,8,9,26,24,33,-1-Options.Context,-1-Options.DoubleGold,-1-Options.RightClick,-1-Options.BagSwap},
 #if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
             new int[]{12,13,14,15,16,17,18,19,21,22,10,11,25},
 #else
             new int[]{12,13,14,15,16,17,18,19,21,22,34,35,10,11,25,23},
 #endif
-            new int[]{20,-10,28,29,30,31,32,-15},
+            new int[]{20,-10,28,29,30,31,32,-15,-1-Options.Trades,-1-Options.Guilds,-1-Options.Tips},
             GraphicsRows(),
             new int[]{-12,-8,-11,-1-Options.LegacySounds},
 #if UNITY_ANDROID && !UNITY_EDITOR
-            new int[]{-4,-5,-17,-18,-19,-20,-21,-22,-1-Options.Maxed,-1-Options.Mundane,-1-Options.FameGain}
+            new int[]{-4,-5,-17,-18,-19,-20,-21,-22,
 #else
-            new int[]{-2,-4,-5,-17,-18,-19,-20,-21,-22,-6,-7,-1-Options.Maxed,-1-Options.Mundane,-1-Options.FameGain}
+            new int[]{-2,-4,-5,-17,-18,-19,-20,-21,-22,-6,-7,
 #endif
+                -1-Options.Maxed,-1-Options.FameGain,-1-Options.MarkBots,-1-Options.Mundane,-1-Options.Thirsty,-1-Options.TeleportGuard,
+                -1-Options.PlayersHP,-1-Options.EnemiesHP,-1-Options.Numbers,-1-Options.DamageColours,-1-Options.Bags,-1-Options.Center}
         };
+        static readonly int[] chatRows={-10,-15,-1-Options.Trades,-1-Options.Guilds,-1-Options.Tips};
         static readonly string[] gamepad={"Left stick","Right stick","RT","","LB","RB","RS click","LT","X","A","Y","LS click",
             "Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Back","D-pad right","D-pad left","Keyboard","RB + RS","B","Settings",""};
         static readonly int[][] padRows={
             new int[]{0,1,2,7,4,5,6,-9,8,9,10,24,11,25},
             new int[]{12,13,14,15,16,17,18,19,21,22,-97,-96},
-            new int[]{20,-10,-15}
+            new int[]{20,-10,-15,-1-Options.Trades,-1-Options.Guilds,-1-Options.Tips}
         };
         static readonly string[][] touchHelp={
-            new string[]{"Move","Drag the left stick","Aim and fire","Drag the right stick","Quick cast","Tap Ability to cast at the crosshair","Aim a spell","Hold Ability. Slide into the Fire circle","Cast","Aim inside the circle, then lift your finger","Cancel","Slide back to Ability before lifting","Rotate","Hold the arrows. Tap Reset to recenter","Camera zoom","Use minus and plus"},
-            new string[]{"Wear or use","Double-tap an item","Swap","Drag to another slot","Take loot","Double-tap a bag item","Potions","Tap HP for health or MP for mana","Interact","Tap Use","Return to Nexus","Tap Nexus","Teleport","Tap Map or a minimap marker"}
+            new string[]{"Move","Drag the left stick","Aim and fire","Hold the right stick. Slide to move the cursor.","Click","Tap the right stick or press Click","Quick cast","Tap Ability at your current target","Aim a spell","Slide Ability into Fire, then lift to cast","Cancel","Slide back to Ability before lifting","Rotate","Hold the arrows. Tap Reset to recenter.","Camera zoom","Change the view under Graphics"},
+            new string[]{"Wear or use","Double-tap an item","Swap","Drag to another slot","Take loot","Double-tap a bag item","Potions","Tap HP for health or MP for mana","Interact","Tap the action in the lower right","Return to Nexus","Tap Nexus","Teleport","Tap the minimap, select a player, then Teleport"}
         };
         int optionsTab,editing=-1;
         bool legacySettings,menuDetails;
@@ -79,9 +82,20 @@ namespace Tide {
 #if (!UNITY_XBOX360 && !UNITY_ANDROID && !UNITY_WEBGL) || UNITY_EDITOR
             entries.Add(-98);
 #endif
+#if UNITY_ANDROID && !UNITY_EDITOR
+            entries.Add(-95);
+#endif
             entries.Add(-1);
             if(Options.ExaltAvailable)entries.Add(-1-Options.Exalt);
-            entries.AddRange(new int[]{-14,-16,-99,-1-Options.ProjectileGlow});
+            entries.AddRange(new int[]{-14,-16,-99,-1-Options.ZoomOut,-1-Options.Opacity,
+                -1-Options.Allies,-1-Options.Outlines,-1-Options.Glow,-1-Options.Hits,-1-Options.Effects,-1-Options.Flashing,
+#if !UNITY_XBOX360 && !UNITY_WEBGL
+                -1-Options.Fps,
+#endif
+#if UNITY_ANDROID && !UNITY_EDITOR
+                -1-Options.BagSwap,
+#endif
+                -1-Options.ProjectileGlow});
             return entries.ToArray();
         }
         // Remove the final row from both rendering and controller navigation.
@@ -90,6 +104,57 @@ namespace Tide {
             if(key==KeyCode.None) return "Not Set";
             string name=key.ToString();
             return name.StartsWith("Alpha")?name.Substring(5):name;
+        }
+        int firstOption,previousTab=-1,returnCell;
+        bool scrollingOptions;
+        const int ViewRows=8;
+        // Within the grid vertical movement preserves the column. The footer is one horizontal row.
+        internal static int NextSetting(int at,int count,bool tutorial,int down,int across) {
+            if(at>=count) {
+                if(across!=0) {
+                    int key=at-count;
+                    if(key==0) return count+(across<0?1:2);
+                    return count;
+                }
+                if(down>0) return tutorial&&at!=count+3?count+3:0;
+                if(down<0) return at==count+3?count:Mathf.Max(0,count-1);
+                return at;
+            }
+            if(down<0) return at<2?count:at-2;
+            if(down>0) return Mathf.Min(at+2,count);
+            if(across!=0) return Mathf.Min(count-1,(at&~1)+(across>0?1:0));
+            return at;
+        }
+        void ScrollSettings(int count,bool tutorial,bool capture) {
+            int max=Mathf.Max(0,(count+1)/2-ViewRows);
+            if(previousTab!=optionsTab||changed==Time.frameCount) {
+                previousTab=optionsTab;firstOption=returnCell=0;scrollingOptions=false;
+            }
+            if(!capture&&Ready) {
+                if(controls.Pad) {
+                    if(Input.GetKeyDown(KeyCode.JoystickButton3)) {
+                        if(selected<count) {returnCell=selected;selected=count;}
+                        else selected=Mathf.Min(returnCell,count);
+                    } else selected=NextSetting(selected,count,tutorial,controls.Step,controls.Side);
+                } else Move(count+(tutorial?4:3));
+            }
+            if(selected<count) firstOption=Mathf.Clamp(firstOption,selected/2-ViewRows+1,selected/2);
+            firstOption=Mathf.Clamp(firstOption,0,max);
+            if(max==0) {scrollingOptions=false;return;}
+            float thumb=348f*ViewRows/(max+ViewRows);
+            if(controls.Pad||capture) scrollingOptions=false;
+            if(Ready&&!capture&&!controls.Pad) {
+                if(controls.Click&&Hover(764,114,36,360)) scrollingOptions=true;
+                if(!controls.TouchPointer&&!Input.GetMouseButton(0)&&!controls.Click) scrollingOptions=false;
+                float wheel=Input.mouseScrollDelta.y;
+                if(scrollingOptions||wheel!=0) {
+                    firstOption=Mathf.Clamp(scrollingOptions?Mathf.RoundToInt((controls.Pointer.y/.6f-122-thumb*.5f)*max/(348-thumb)):
+                        firstOption+(wheel<0?1:-1),0,max);
+                    selected=Mathf.Clamp(selected,firstOption*2,Mathf.Min(count,(firstOption+ViewRows)*2)-1);
+                }
+            }
+            c.RectAt(776,122,12,348,0x222222);
+            c.Bevel(773,122+(348-thumb)*firstOption/max,18,thumb,scrollingOptions?Amber:Silver,3);
         }
         void Settings() {
             if(controls.Pad) editing=-1;
@@ -110,7 +175,7 @@ namespace Tide {
             }
             if(Ready&&!capture) {
                 int step=Input.GetKeyDown(KeyCode.JoystickButton4)?-1:Input.GetKeyDown(KeyCode.JoystickButton5)?1:
-                    Input.GetKeyDown(KeyCode.Tab)?1:controls.Side;
+                    Input.GetKeyDown(KeyCode.Tab)?1:controls.Pad?0:controls.Side;
                 if(step!=0) { optionsTab=(optionsTab+step+tabs.Length)%tabs.Length; selected=0; keyboardFocus=true; }
             }
             for(int n=0;n<tabs.Length;n++) {
@@ -132,14 +197,35 @@ namespace Tide {
                     c.Label(hints[j+1],285,y+7,18,Silver,false,false,450);
                 }
             }
-            if(mobile&&optionsTab==2) { entries=new int[]{-10,-15};count=2; }
+            if(mobile&&optionsTab==2) { entries=chatRows;count=entries.Length; }
             bool tutorial=remote!=null&&remote.Map=="Nexus";
             if(selected>=count+(tutorial?4:3)) selected=0;
-            if(!capture) Move(count+(tutorial?4:3));
+            ScrollSettings(count,tutorial,capture);
+            if(controls.Pad) {
+                c.Label("LB / RB   Tabs",26,34,17,Silver);
+                c.Label(selected<count?"Y   Bottom buttons":"Y   Settings",674,34,17,Amber,true,true);
+            }
             string tip="";
-            for(int i=0;i<count;i++) {
-                int x=i%2==0?20:415,y=122+i/2*44,key=entries[i],index=-key-1;
-                bool pressed=!capture && Select(i,Hover(x,y,365,38));
+            for(int i=firstOption*2;i<Mathf.Min(count,(firstOption+ViewRows)*2);i++) {
+                int x=i%2==0?20:406,y=122+(i/2-firstOption)*44,key=entries[i];
+                if(key==-21&&!controls.Pad) key=-1-Options.Angle;
+                int index=-key-1;
+                bool pressed=!capture&&!scrollingOptions&&Select(i,Hover(x,y,356,38));
+                if(key==-95) {
+                    c.Bevel(x,y,68,37,0x484848,4);
+                    c.Bevel(x+148,y,68,37,0x484848,4);
+                    c.Label("-",x+34,y+2,28,0xffffff,true,true);
+                    c.Label("+",x+182,y+2,28,0xffffff,true,true);
+                    c.Label((options.Scale/30f).ToString("0.0")+"x",x+108,y+5,19,Amber,true,true);
+                    c.Label("Camera zoom",x+225,y+6,18,Silver,true,false,130);
+                    if(pressed) {
+                        if(controls.Pad) options.SetTouchZoom(options.ZoomSteps==4?-2:options.ZoomSteps+1);
+                        if(Hover(x,y,68,37)) options.SetTouchZoom(options.ZoomSteps-1);
+                        if(Hover(x+148,y,68,37)) options.SetTouchZoom(options.ZoomSteps+1);
+                    }
+                    if(selected==i) tip="Use minus or plus to zoom. Tap the minimap controls to zoom the map.";
+                    continue;
+                }
                 if(key==-99) {
                     c.Bevel(x,y,124,32,selected==i?0x999999:0x666666,4);
                     c.Bevel(x+2,y+2,120,28,0x262626,3);
@@ -152,7 +238,7 @@ namespace Tide {
                 bool help=key==-97||key==-96,display=key==-98,isKey=key>=0,on=selected==i;
                 string name=help?(key==-97?"Players":"Teleport"):display?"Fullscreen Mode":isKey?controls.KeyNames[key]:options.Names[index];
                 string val=help?(key==-97?"D-pad up":"D-pad down"):display?(Screen.fullScreen?"On":"Off"):isKey?(controls.Pad?gamepad[key]:KeyName(controls.Keys[key])):
-                    index==Options.Mundane?options.GuardName:(options.Enabled(index)?"On":"Off");
+                    options.Display(index);
                 if(controls.Pad&&key>=0&&key<3) {
                     name=key==0?"Move":key==1?"Aim":"Fire";
                     if(key<2&&options.Values[6]) val=gamepad[1-key];
@@ -163,7 +249,7 @@ namespace Tide {
                 c.Bevel(x,y,124,32,on?0x999999:0x666666,4);
                 c.Bevel(x+2,y+2,120,28,0x262626,3);
                 c.Label(val,x+62,y+5,20,on?Amber:0xffffff,true,true,110);
-                c.Label(name,x+137,y+6,18,on?0xffffff:Silver,true,false,230);
+                c.Label(name,x+134,y+6,18,on?0xffffff:Silver,true,false,222);
                 if(on) tip=help?"Controller shortcuts":display?"Switch between a window and the full display":isKey?(capture?"Press a key, Delete to clear or Escape to cancel":
                     controls.Pad?"LB / RB to change tabs":"Select the binding to change it"):options.Help[index];
                 if(on&&controls.Pad&&(key==1||key==7)) tip="Hold LT and nudge the right stick for precise aim. Release LT to cast, B cancels.";
@@ -177,8 +263,11 @@ namespace Tide {
                     if(help) return;
                     if(display) { ToggleDisplay(); return; }
                     if(isKey) { if(!controls.Pad) editing=key; }
-                    else if(index==Options.Mundane) options.CycleFameGuard();
-                    else options.Toggle(index);
+                    else {
+                        options.Toggle(index);
+                        if(index==Options.Center) controls.Centered=options.Enabled(index);
+                        if(index==Options.Angle) controls.Rotation=options.CameraAngle;
+                    }
                 }
             }
             c.Label(tip,400,479,16,Silver,false,true,735);
@@ -186,8 +275,8 @@ namespace Tide {
             if(Link(count,"continue",400,36,520)||Back) { Go(back); return; }
             if(Link(count+1,"reset to defaults",111)) {
                 controls.Bind(-1,KeyCode.None);
-                controls.Centered=true;options.ZoomSteps=0;
-                for(int i=0;i<options.Values.Length;i++) if(options.Values[i]!=(i==8&&!controls.Pad&&!TouchDeck.Mobile)) options.Toggle(i);
+                options.Defaults(controls.Pad);
+                controls.Centered=true;controls.Rotation=options.CameraAngle;
             }
             if(Link(count+2,"back to home",690)) { Title();return; }
             if(tutorial&&Link(count+3,"tutorial",400,18,575)) {

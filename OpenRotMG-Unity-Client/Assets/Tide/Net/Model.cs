@@ -191,6 +191,7 @@ namespace Tide.Net {
             TargetX=x; TargetY=y; Slide=seconds;
         }
         public string Name="";
+        public bool IsBot;
         public string Speech="",Guild="";
         public float SpeechLeft,LevelTime;
         // Local input state belongs to this drop, never to the dungeon type.
@@ -312,7 +313,13 @@ namespace Tide.Net {
             AddMessage("",-1,"",text);
         }
         public const int FameColor=0xff8000,GoldColor=0xffd600;
-        public bool ShowFameGain;
+        public bool ShowFameGain,DamageColours,ShowEffects=true;
+        public int DamageInk(Actor target,int remaining,bool piercing,int fallback) {
+            if(piercing) return 0x9000ff;
+            if(!DamageColours||!target.Kind.Enemy||target.Stat[0]<=0) return fallback;
+            int percent=(int)(Math.Max(0,Math.Min(remaining,target.Stat[0]))*100L/target.Stat[0]);
+            return percent<=50?0xff0000+percent*1280:0x00ff00+(100-percent)*327680;
+        }
         // A map snapshot (or a late first balance) establishes a baseline.
         // Stat 39 is account fame, separate from the character's earned fame.
         protected void SetRewardStat(Actor a,int key,int value,bool initial=false) {

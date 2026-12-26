@@ -10,8 +10,10 @@ namespace Tide {
             int pigment=(p.r<<16)|(p.g<<8)|p.b;
             return pigment==0xf7e26b||pigment==0xa29446;
         }
-        readonly Color32[] bankColors=new Color32[64*64];
-        readonly Color32[] terrainMask=new Color32[64*64];
+        // At 300% zoom the widescreen diagonal can span more than 64 tiles.
+        const int TerrainSpan=128;
+        readonly Color32[] bankColors=new Color32[TerrainSpan*TerrainSpan];
+        readonly Color32[] terrainMask=new Color32[TerrainSpan*TerrainSpan];
         static int HeightOf(Color32 p) { return p.a==0?0:48+((p.r*54+p.g*183+p.b*19)>>8); }
         // RG = tangent normal, B = roughness, A = metallic. Keep the original albedo untouched.
         // The importer packs all world sheets into the lower 1024 rows, then the UI above them.
@@ -49,10 +51,10 @@ namespace Tide {
         }
         void BakeSurfaces() {
             BakeMaterials(atlas.GetPixels32());
-            waterMask=new Texture2D(64,64,TextureFormat.RGBA32,false);
+            waterMask=new Texture2D(TerrainSpan,TerrainSpan,TextureFormat.RGBA32,false);
             waterMask.wrapMode=TextureWrapMode.Repeat;waterMask.filterMode=FilterMode.Bilinear;
             mat.SetTexture("_Terrain",waterMask);
-            bankMap=new Texture2D(64,64,TextureFormat.RGBA32,false);
+            bankMap=new Texture2D(TerrainSpan,TerrainSpan,TextureFormat.RGBA32,false);
             bankMap.wrapMode=TextureWrapMode.Repeat;bankMap.filterMode=FilterMode.Bilinear;
             // Periodic wave slopes. Two drifting samples break up the repeat without screen-space swimming.
             const int n=128;
@@ -71,13 +73,16 @@ namespace Tide {
         }
         // A bilinear lookup gives both the local material coverage and the colour
         // of the adjacent shore. Empty and liquid cells contribute no land colour.
+        public static bool LabLiquid(int id) { return id==0xa9||id==0xa7||id==0x82||id==0x83; }
         public void SetTerrain(int x,int y,int tile,bool water,bool lava) {
-            int i=(x&63)+64*(y&63);
+            int i=(x&(TerrainSpan-1))+TerrainSpan*(y&(TerrainSpan-1));
             // Blue encodes ordinary water depth in 45..221. The endpoints
             // mark the green and blue Lab vats, including the no-slow tiles.
             int depth=!water?0:tile==0xa9||tile==0x82?0:tile==0xa7||tile==0x83?255:
                 tile==0xb3||tile==0x73?45:tile==0xb2?118:221;
-            terrainMask[i]=new Color32((byte)(water?255:0),(byte)(lava?255:0),(byte)depth,0);
+            // Alpha is reflectivity. Vats still drive the liquid simulation and bank mask.
+            terrainMask[i]=new Color32((byte)(water?255:0),(byte)(lava?255:0),(byte)depth,
+                (byte)(water&&!LabLiquid(tile)?255:0));
             Definition bank=water||lava||tile<0||tile>=253?null:Catalog.Find(-1-tile);
             int rgb=bank==null?0:bank.Color;
             bankColors[i]=new Color32((byte)(rgb>>16),(byte)(rgb>>8),(byte)rgb,(byte)(bank==null?0:255));
@@ -146,7 +151,7 @@ namespace Tide {
         Vector2 shadowSun;
         bool IsLava(int id) { return id==0x21||id==0x70||id==0xf4; }
         bool IsWater(int id) {
-            return id>=0&&id<256&&!IsLava(id)&&(types.Water[id]&&!types.Hazard[id]||
+            return Canvas2D.LabLiquid(id)||id>=0&&id<256&&!IsLava(id)&&(types.Water[id]&&!types.Hazard[id]||
                 id==0x72||id==0x73||id==0xbc||id==0xb1||id==0xb2||id==0xb3||id==0xc9||id==0xfa||id==0xed);
         }
         void Sunlight(World w,Options opt,int mx,int my,int reach) {
@@ -155,7 +160,7 @@ namespace Tide {
             for(int dy=-reach-3;dy<=reach+3;dy++) for(int dx=-reach-3;dx<=reach+3;dx++) {
                 int x=mx+dx,y=my+dy,t=Terrain(w,x,y);
                 bool lava=IsLava(t),water=IsWater(t);
-                wet|=water; liquid|=lava||water;
+                wet|=water&&!Canvas2D.LabLiquid(t); liquid|=lava||water;
                 c.SetTerrain(x,y,t,water,lava);
                 if(lava&&dx*dx+dy*dy<hot) {
                     hot=dx*dx+dy*dy;

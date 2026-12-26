@@ -57,6 +57,8 @@ namespace Tide.Net {
             float x=reader.Real(),y=reader.Real(),u=reader.Real(),v=reader.Real();
             int color=reader.Int()&0xffffff;
             reader.Done();
+            // Ground warnings use AreaImpact and are independent of cosmetic ability effects.
+            if(!ShowEffects) return;
             Actor a;
             Actors.TryGetValue(target,out a);
             if(a==null&&kind!=2&&kind!=4) return;
