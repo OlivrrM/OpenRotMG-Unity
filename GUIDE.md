@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.19)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.20)
 
 ## Start playing
 
@@ -41,12 +41,14 @@ The portable simulation reads the supplied Nexus, Vault, 2048×2048 Realm, Pirat
 - Hold the left stick to move. Hold the right stick to shoot and slide your thumb to move the cursor. Lift your thumb to stop shooting. The cursor stays put.
 - Tap the right stick to click at the cursor. To drag an item, position the cursor over it, lift, then press the stick again and slide. Lift to drop it. Direct taps still work. Shooting pauses over the sidebar.
 - Tap **Ability** to cast at the cursor. To aim a spell separately, press **Ability**, drag onto the right stick and lift to cast. Gold corners frame the target while you aim. Slide back onto **Ability** before lifting to cancel.
-- Use **HP** and **MP** on the right for potions. The rotation arrows are on the right and **Reset** is on the left. Change the camera zoom in **Options → Graphics**.
+- Use **HP** and **MP** on the right for potions. The rotation arrows are on the right. **Reset** restores the camera angle and **Camera** toggles centering on the left. Change the camera zoom in **Options → Graphics**.
 - Tap the minimap to open the [teleport list](Docs/TouchTargets.png). Players nearest the spot you tapped appear first. Select a name, then tap **Teleport**. Use the large **+** and **−** buttons to change the minimap scale.
+
+The online character list shows empty slots alongside the next slot offer when available. The server supplies the price. Confirm the purchase to spend gold.
 
 ### Offline activities
 
-Choose **Play → Tutorial** for the supplied tutorial and Kitchen on any platform. Follow the white messages on the floor. Use the last portal or return to the Nexus to leave training. A separate server tutorial is available under Options in supported online and Windows singleplayer sessions.
+Choose **Play → Tutorial** for the supplied tutorial and Kitchen on any platform. Follow the white messages on the floor. Use the last portal or return to the Nexus to leave training.
 
 ### Remembering your login
 
@@ -127,7 +129,7 @@ In Options, the D-pad or left stick moves between rows and columns. Use **LB/RB*
 
 **Aim Guide** starts on for controllers. Turn it off in QoL to hide the line completely. Ordinary aiming stays at full range. Hold the ability trigger to bring the cursor closer. Black-outlined gold corners frame your chosen crosshair until you cast or cancel, even with Aim Guide off. In **Options → Controller** or **Hot Keys**, select an action, press A, then press the new button, trigger or D-pad direction. Already assigned buttons swap places. Menu controls stay fixed. Wait seven seconds to cancel a change.
 
-In **Options → Graphics → Cursor**, choose Flash, Cross, Diamond, Dot or Open Ring for mouse, controller or touch.
+In **Options → Graphics → Cursor**, choose Flash, Cross, Diamond, Dot or Open Ring. The mouse starts with Cross. Controller and touch start with Flash. Hold the controller ability trigger to aim out to the edge of the playfield. On touch, tap Camera on the left to switch between centered and offset views.
 
 ## Workshop
 
@@ -165,7 +167,7 @@ Approach the character changer to return to the roster. The name changer require
 
 The upper-right toolbar icon opens options in the Nexus and Vault and returns you to the Nexus in the field.
 
-Press Esc or Start to open Options. The six tabs are Controls, Hot Keys, Chat, Graphics, Sound and QoL. Esc and Start remain fixed. Switch tabs with the mouse, arrow keys or controller bumpers. Select a key on Windows to reassign it. Esc cancels rebinding. R resets the view to the angle chosen in **QoL → Default Camera Angle**. Choose 0 or 45 degrees with touch or mouse input. The same slot shows **Aim Guide** when using a controller. New desktop settings start with Allow Camera Rotation off, following the supplied Flash defaults. Turn it on under Controls for Q and E or controller bumpers. Existing saved rotation preferences carry over. On the console, controller rotation defaults to on. Assign Toggle Centering of Player in Controls. Assigning a key removes its previous action. F3 toggles a frame-time graph, frame rate, network traffic, tick rate, world coordinates, object counts, managed memory and camera information. Graphics includes Draw Shadows and Show Quest Portraits. Chat includes Text Bubbles. Losing focus releases input and clears autofire. It leaves the current screen open and the world running. F11 is retained as a Windows shortcut. Using a controller switches the settings to controller bindings and opens a controller keyboard for text entry. Mouse or keyboard input restores the desktop interface. The game continues online while menus are open.
+Press Esc or Start to open Options. The six tabs are Controls, Hot Keys, Chat, Graphics, Sound and QoL. Esc and Start remain fixed. Switch tabs with the mouse, arrow keys or controller bumpers. Select a key on Windows to reassign it. Esc cancels rebinding. R resets the view to the angle chosen in **QoL → Default Camera Angle**. Choose 0 or 45 degrees with touch or mouse input. The same slot shows **Aim Guide** when using a controller. New desktop settings start with Allow Camera Rotation off, following the supplied Flash defaults. Turn it on under Controls for Q and E or controller bumpers. Existing saved rotation preferences carry over. On the console, controller rotation defaults to on. Assign Toggle Centering of Player in Controls. Assigning a key removes its previous action. Press F3 to show performance stats. When reporting a slowdown, include the graph, frame cap, P95 frame time, peak, graphics device and build. Network diagnostics show traffic in both directions, server tick interval, observed tick rate, jitter, longest gap and time since the last packet and tick. The client measures these gaps when it processes messages, so a local freeze can increase them. They do not measure round-trip latency. Graphics includes Draw Shadows and Show Quest Portraits. Chat includes Text Bubbles. Losing focus releases input and clears autofire. It leaves the current screen open and the world running. F11 is retained as a Windows shortcut. Using a controller switches the settings to controller bindings and opens a controller keyboard for text entry. Mouse or keyboard input restores the desktop interface. The game continues online while menus are open.
 
 **Show fame gain** displays orange `+N Fame` and yellow `+N Gold` above your character. They scroll up like XP and stack when earned together. Loading a character, changing maps, spending gold or changing your account fame won’t trigger a popup.
 

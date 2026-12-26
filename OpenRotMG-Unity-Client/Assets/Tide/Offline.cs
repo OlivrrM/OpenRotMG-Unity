@@ -184,6 +184,13 @@ namespace Tide {
                 Debug.Log("TIDE solo world "+remote.Map+" ticks "+remote.Ticks+" tiles "+remote.Tiles.Count);
                 yield return new WaitForEndOfFrame(); Capture("Solo"+pass);
                 if(pass==1) {
+                    showPerformance=true;
+                    yield return new WaitForSeconds(1.25f);
+                    yield return new WaitForEndOfFrame(); Capture("ServerStats");
+                    showPerformance=false;
+                    back=Page.Playing;Go(Page.Options);
+                    yield return null;yield return new WaitForEndOfFrame();Capture("ServerFooter");
+                    Go(Page.Playing);
                     // Walk through the center aisle on the bundled Nexus map using normal input.
                     float limit=Time.realtimeSinceStartup+22;
                     Actor door=null;

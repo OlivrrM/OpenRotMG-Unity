@@ -48,7 +48,7 @@ namespace Tide {
             new int[]{-10,-15,-1-Options.Trades,-1-Options.Guilds,-1-Options.Tips}
         };
         static readonly string[][] touchHelp={
-            new string[]{"Move","Drag the left stick","Aim and fire","Hold the right stick. Slide to move the cursor.","Click or drag","Tap Fire to click. Hold and slide to drag.","Quick cast","Tap Ability at your current target","Aim a spell","Slide Ability into Fire, then lift to cast","Cancel","Slide back to Ability before lifting","Rotate","Hold the arrows. Tap Reset to recenter.","Camera zoom","Change the view under Graphics"},
+            new string[]{"Move","Drag the left stick","Aim and fire","Hold the right stick. Slide to move the cursor.","Click or drag","Tap Fire to click. Hold and slide to drag.","Quick cast","Tap Ability at your current target","Aim a spell","Slide Ability into Fire, then lift to cast","Cancel","Slide back to Ability before lifting","Rotate","Hold the arrows. Reset restores the angle.","Camera","Toggle centering on your character.","Camera zoom","Change the view under Graphics"},
             new string[]{"Wear or use","Double-tap an item","Swap","Drag to another slot","Take loot","Double-tap a bag item","Potions","Tap HP for health or MP for mana","Interact","Tap the action in the lower right","Return to Nexus","Tap Nexus","Teleport","Tap the minimap, select a player, then Teleport"}
         };
         int optionsTab,editing=-1;
@@ -128,15 +128,17 @@ namespace Tide {
         bool scrollingOptions;
         const int ViewRows=8;
         // Within the grid vertical movement preserves the column. The footer is one horizontal row.
-        internal static int NextSetting(int at,int count,bool tutorial,int down,int across) {
+        internal static int NextSetting(int at,int count,bool logs,int down,int across) {
             if(at>=count) {
                 if(across!=0) {
                     int key=at-count;
-                    if(key==0) return count+(across<0?1:2);
+                    if(key==0) return count+(across<0?1:logs?3:2);
+                    if(logs&&key==3) return count+(across<0?0:2);
+                    if(logs&&key==2&&across<0) return count+3;
                     return count;
                 }
-                if(down>0) return tutorial&&at!=count+3?count+3:0;
-                if(down<0) return at==count+3?count:Mathf.Max(0,count-1);
+                if(down>0) return 0;
+                if(down<0) return Mathf.Max(0,count-1);
                 return at;
             }
             if(down<0) return at<2?count:at-2;
@@ -144,7 +146,7 @@ namespace Tide {
             if(across!=0) return Mathf.Min(count-1,(at&~1)+(across>0?1:0));
             return at;
         }
-        void ScrollSettings(int count,bool tutorial,bool capture) {
+        void ScrollSettings(int count,bool logs,bool capture) {
             int max=Mathf.Max(0,(count+1)/2-ViewRows);
             if(previousTab!=optionsTab||changed==Time.frameCount) {
                 previousTab=optionsTab;firstOption=returnCell=0;scrollingOptions=false;
@@ -154,8 +156,8 @@ namespace Tide {
                     if(Input.GetKeyDown(KeyCode.JoystickButton3)) {
                         if(selected<count) {returnCell=selected;selected=count;}
                         else selected=Mathf.Min(returnCell,count);
-                    } else selected=NextSetting(selected,count,tutorial,controls.Step,controls.Side);
-                } else Move(count+(tutorial?4:3));
+                    } else selected=NextSetting(selected,count,logs,controls.Step,controls.Side);
+                } else Move(count+(logs?4:3));
             }
             if(selected<count) firstOption=Mathf.Clamp(firstOption,selected/2-ViewRows+1,selected/2);
             firstOption=Mathf.Clamp(firstOption,0,max);
@@ -224,9 +226,12 @@ namespace Tide {
                 }
             }
             if(mobile&&optionsTab==2) { entries=chatRows;count=entries.Length; }
-            bool tutorial=remote!=null&&remote.Map=="Nexus";
-            if(selected>=count+(tutorial?4:3)) selected=0;
-            ScrollSettings(count,tutorial,capture);
+            bool logs=false;
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            logs=localGame&&world!=null;
+#endif
+            if(selected>=count+(logs?4:3)) selected=0;
+            ScrollSettings(count,logs,capture);
             if(controls.Pad) {
                 c.Label("LB / RB   Tabs",26,34,17,Silver);
                 c.Label(selected<count?"Y   Bottom buttons":"Y   Settings",674,34,17,Amber,true,true);
@@ -312,25 +317,18 @@ namespace Tide {
                     }
                 }
             }
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
-            if(localGame&&!controls.Pad) {
-                bool logs=Hover(637,562,143,34);
-                c.Label("Server logs",709,570,17,logs?Amber:Silver,true,true);
-                if(logs&&Ready&&controls.Click&&!capture) OpenManager("--logs");
-            }
-#endif
             c.Label(tip,400,479,16,Silver,false,true,735);
             if(capture) return;
-            if(Link(count,"continue",400,36,520)||Back) { Go(back); return; }
-            if(Link(count+1,"reset to defaults",111)) {
+            if(Link(count,"continue",logs?310:400,logs?31:36,logs?525:520)||Back) { Go(back); return; }
+            if(Link(count+1,"reset to defaults",logs?101:111,logs?19:22)) {
                 controls.Bind(-1,KeyCode.None);
                 options.Defaults(controls.Pad);
                 controls.Centered=true;controls.Rotation=options.CameraAngle;
             }
             if(Link(count+2,"back to home",690)) { Title();return; }
-            if(tutorial&&Link(count+3,"tutorial",400,18,575)) {
-                remote.Chat("/tutorial"); Go(Page.Playing);
-            }
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            if(logs&&Link(count+3,"Server logs",504,21)) OpenManager("--logs");
+#endif
         }
     }
 }

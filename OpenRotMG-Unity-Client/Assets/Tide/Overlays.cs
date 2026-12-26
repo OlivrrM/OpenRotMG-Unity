@@ -291,7 +291,9 @@ namespace Tide {
                 c.Label(a.Name,x+gap,y,16,NameColor(a),true,false,120);
                 c.FadeFrom(nameStart,opt.OtherAlpha);
             }
-            if(!opt.Values[14]) foreach(Actor a in visible) {
+            // A speaker can be offscreen while part of its balloon is still visible.
+            if(!opt.Values[14]) foreach(Actor a in w.Actors.Values) {
+                if(a!=player&&a.Kind.Player&&opt.OtherAlpha==0) continue;
                 if(a.SpeechLeft>0) Bubble(a,a.Speech,a.SpeechColor,a.SpeechFill,a.SpeechBorder,false);
                 else if(a.Type==0x1ca&&a.Stat[34]>0) {
                     int mins=a.Stat[43],discount=a.Stat[44];
@@ -334,17 +336,20 @@ namespace Tide {
             if(string.IsNullOrEmpty(text)) return;
             if(border<0) border=ink;
             Vector2 p=Project(a.X,a.Y);
-            if(p.x<left||p.x>right||p.y<0||p.y>370) return;
+            if(p.x<left-120||p.x>right+120||p.y<0) return;
             Definition d=c.Catalog.Find(a.Type);
             float rows=d!=null&&d.Tiles.Length>0?d.Tiles[0].H:8;
             float bottom=(p.y-size*rows*a.Stat[2]*.001f)/.6f-14;
-            if(bottom<0) return;
+            if(bottom< -16||bottom>600+16+parts.Length*17+12) return;
             float width;
             // Flash TextField has two pixels of gutter on each side of its 150 px box.
             int lines=WrapText(text,bold,out width,146);
             float h=16+lines*17,w=Mathf.Floor(width)+16;
             float x=Mathf.Clamp((p.x-c.Origin)/.6f-w*.5f,(left-c.Origin)/.6f+1,(right-c.Origin)/.6f-w-1);
+            // Follow the speaker beyond the edge after the pointer reaches its limit.
+            x+=(p.x-Mathf.Clamp(p.x,left,right))/Canvas2D.Unit;
             float y=bottom-h;
+            if(y>612||c.Origin+(x+w+12)*Canvas2D.Unit<left||c.Origin+(x-12)*Canvas2D.Unit>right) return;
             // Keep the pointer and its shadow together as the body clamps to either edge.
             float anchor=Mathf.Clamp((p.x-c.Origin)/Canvas2D.Unit,x+9,x+w-9);
             c.BalloonShadow(x,y,w,h,true,255,anchor-(x+w*.5f));

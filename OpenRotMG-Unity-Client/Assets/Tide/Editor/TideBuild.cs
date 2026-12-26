@@ -99,7 +99,6 @@ namespace Tide {
             var exceptions=settings.FindProperty("webGLExceptionSupport");
             if(exceptions!=null)exceptions.intValue=1; // Allow invalid Workshop imports to be caught.
             settings.ApplyModifiedProperties();
-            PlayerSettings.bundleVersion="0.6.19";
             Build(BuildTarget.WebGL,"Web");
         }
         public static void Targets() {
@@ -155,8 +154,7 @@ namespace Tide {
         [MenuItem("OpenRotMG-Unity/Build Android")]
         public static void Android() {
             PlayerSettings.bundleIdentifier="org.openrotmg.unityclient";
-            PlayerSettings.bundleVersion="0.6.19";
-            PlayerSettings.Android.bundleVersionCode=619;
+            PlayerSettings.Android.bundleVersionCode=620;
             PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel9;
             PlayerSettings.Android.targetDevice=AndroidTargetDevice.ARMv7;
             PlayerSettings.Android.forceInternetPermission=true;
@@ -173,6 +171,8 @@ namespace Tide {
         }
 
         static void Build(BuildTarget target, string output) {
+            // All players report the same release regardless of the previous build target.
+            PlayerSettings.bundleVersion="0.6.20";
             if (target==BuildTarget.XBOX360 && String.IsNullOrEmpty(PlayerSettings.xboxTitleId))
                 PlayerSettings.xboxTitleId=LocalTitle;
             if (!File.Exists(StartScene)) throw new InvalidOperationException("Run OpenRotMG-Unity / Prepare project first.");

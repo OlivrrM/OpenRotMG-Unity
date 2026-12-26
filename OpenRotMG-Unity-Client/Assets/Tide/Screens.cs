@@ -106,7 +106,8 @@ namespace Tide {
             if(index<account.Characters.Count) {
                 chosenClass=account.Characters[index].Type;
                 Connect(account.Characters[index].Id,-2,0,new byte[0]);
-            } else if(index<account.Capacity) Go(Page.Classes);
+            } else if(index<account.OwnedRows) Go(Page.Classes);
+            else if(index>=account.RosterRows||localGame) return;
             else if(password.Length==0) Notify("Register an account to buy character slots.");
             else if(account.Credits<account.SlotPrice) Notify("You need "+account.SlotPrice+" gold to buy this slot.");
             else { offerPrice=account.SlotPrice;Go(Page.BuySlot); }
@@ -193,29 +194,34 @@ namespace Tide {
             c.Label(credits,gx,32,18,0xffffff,false);c.Coin(true,776,32,16);
             return true;
         }
+        int rosterTop;
         void Characters() {
-            int n=account.Characters.Count,total=n+(n<account.Capacity||account.SlotPrice>0&&n<14?1:0);
+            int n=account.Characters.Count,total=account.RosterRows;
             Move(total+2);
             if(total>0) lastHero=Mathf.Clamp(selected<total?selected:lastHero,0,total-1);
             if(!AccountHeader(true)) return;
             c.Label("Select a Character",22,77,18,Silver);c.Label("News",348,77,18,Silver);
             c.RectAt(0,99,800,2,0x545454);c.RectAt(329,100,2,424,0x545454);
-            int first=Mathf.Max(0,lastHero-6);
-            if(Ready&&Hover(5,105,320,412)&&Input.mouseScrollDelta.y!=0&&total>0)
-                selected=lastHero=Mathf.Clamp(lastHero-(int)Input.mouseScrollDelta.y,0,total-1);
+            // Keep the list still when hovering a different row in a scrolled roster.
+            int end=Mathf.Max(0,total-7);
+            rosterTop=Mathf.Clamp(rosterTop,0,end);
+            if(Ready&&Hover(5,105,320,412)&&Input.mouseScrollDelta.y!=0&&total>7) {
+                rosterTop=Mathf.Clamp(rosterTop-(int)Mathf.Sign(Input.mouseScrollDelta.y),0,end);
+                selected=lastHero=Mathf.Clamp(lastHero,rosterTop,rosterTop+6);
+            }
+            int first=rosterTop=Mathf.Clamp(rosterTop,Mathf.Max(0,lastHero-6),Mathf.Min(lastHero,end));
             for(int i=first;i<total&&i<first+7;i++) {
                 int y=105+(i-first)*56;
                 bool remove=i<n&&Hover(296,y+14,26,25);
                 bool hit=Select(i,!remove&&Hover(5,y,320,52));
                 c.RectAt(5,y,320,52,selected==i?0x5d5d5d:0x202020);
-                if(i==n) {
-                    bool buy=i>=account.Capacity;
+                if(i>=n) {
+                    bool buy=i==account.OwnedRows;
                     NewSlot(32,y+6);
-                    string suffix=n==1?"2nd":n==2?"3rd":(n+1)+"th";
-                    c.Label(buy?"Buy "+suffix+" Character Slot":"New Character",66,y+6,18,0xffffff,true,false,186);
+                    c.Label(buy?account.NextSlotName:"New Character",66,y+6,17,0xffffff,true,false,190);
                     string sale=account.SlotPrice<1000?"Normally 1000 gold.  Save "+(100-account.SlotPrice/10)+"%!":"Unlock another character";
                     c.Label(buy?sale:"Choose a class",66,y+27,14,Silver,false,false,245);
-                    if(buy) { c.Label(account.SlotPrice.ToString(),284,y+6,18,0xffffff,false,true,40);c.Coin(true,301,y+8,16); }
+                    if(buy) { c.Label(account.SlotPrice.ToString(),280,y+6,17,0xffffff,false,true,40);c.Coin(true,301,y+8,16); }
                 } else {
                     Character ch=account.Characters[i];
                     c.Portrait(ch.Type,10,y+6,40,ch.Tex1,ch.Tex2);

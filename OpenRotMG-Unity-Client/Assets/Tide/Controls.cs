@@ -104,14 +104,14 @@ namespace Tide {
         // With LT held, the same stick nudges the target freely like a mouse.
         public void AimStick(Vector2 input,bool fine,float dt,float pixels,bool wide) {
             float magnitude=input.magnitude;
-            float limit=AimLimit(ScreenAim,pixels,wide,CenterY);
+            float limit=AimLimit(ScreenAim,pixels,wide,CenterY,fine);
             Reach=Mathf.Min(Reach,limit);
             if(fine) {
                 stickActive=false;
                 if(magnitude<.04f) return;
                 Vector2 cursor=ScreenAim*Reach+input*(1.9f+9.5f*magnitude*magnitude)*dt;
                 if(cursor.sqrMagnitude>.0001f) ScreenAim=cursor.normalized;
-                Reach=Mathf.Min(cursor.magnitude,AimLimit(ScreenAim,pixels,wide,CenterY));
+                Reach=Mathf.Min(cursor.magnitude,AimLimit(ScreenAim,pixels,wide,CenterY,true));
                 return;
             }
             Reach=limit;
@@ -161,10 +161,11 @@ namespace Tide {
             return raw*(Mathf.Clamp01((m-dead)/(1-dead))/m);
         }
         // Distance to the inner edge of the visible field along the current aim ray.
-        public static float AimLimit(Vector2 direction,float pixels,bool wide,float centerY=195) {
+        public static float AimLimit(Vector2 direction,float pixels,bool wide,float centerY=195,bool ability=false) {
             float x=(wide?246f:166f)/Mathf.Max(.001f,Mathf.Abs(direction.x));
             float y=(direction.y<0?centerY-14:346-centerY)/Mathf.Max(.001f,Mathf.Abs(direction.y)*Painter.PitchCos);
-            return Mathf.Min(9,Mathf.Min(x,y)/pixels);
+            float edge=Mathf.Min(x,y)/pixels;
+            return ability?edge:Mathf.Min(9,edge);
         }
         static int Dir(float axis) { return axis>.55f?1:axis<-.55f?-1:0; }
         public static Vector2 Confuse(Vector2 v) { return new Vector2(-v.y,-v.x); }
@@ -340,7 +341,17 @@ namespace Tide {
         static readonly string[] bagNames={"Brown+","Purple+","Blue+","Cyan+","White","Off"};
         static readonly string[] cursorNames={"Flash","Cross","Diamond","Dot","Open Ring"};
         static readonly int[] sizes={5,6,4,6,cursorNames.Length};
-        public int Reticle { get { return Choice(CursorStyle); } }
+        public bool MouseCursor;
+        // The original 3-bit field remains the controller/touch selection.
+        // Higher bits store a separate desktop cursor. Zero means no mouse override.
+        public int Reticle {
+            get {
+                int saved=Choice(CursorStyle);
+                if(!MouseCursor) return saved;
+                int mouse=(profile.Choices>>15)&7;
+                return mouse>0&&mouse<=cursorNames.Length?mouse-1:(saved==0?1:saved);
+            }
+        }
         int Choice(int i) { return ((profile.Choices>>(3*(i-ZoomOut)))&7)%sizes[i-ZoomOut]; }
         public int OtherAlpha { get { return opacity[Choice(Opacity)]*255/100; } }
         public int FrameRate { get { return rates[Choice(Fps)]; } }
@@ -400,6 +411,18 @@ namespace Tide {
 #endif
         }
         public void Toggle(int i) {
+            if(i==CursorStyle) {
+                int next=(Reticle+1)%cursorNames.Length;
+                if(MouseCursor) profile.Choices=(profile.Choices&32767)|((next+1)<<15);
+                else {
+                    if((profile.Choices>>15)==0) {
+                        int old=Choice(CursorStyle);
+                        profile.Choices|=((old==0?1:old)+1)<<15;
+                    }
+                    profile.Choices=(profile.Choices&~(7<<12))|(next<<12);
+                }
+                SaveOptions();return;
+            }
             if(i>=ZoomOut) {
                 int bit=3*(i-ZoomOut);
                 profile.Choices=(profile.Choices&~(7<<bit))|(((Choice(i)+1)%sizes[i-ZoomOut])<<bit);

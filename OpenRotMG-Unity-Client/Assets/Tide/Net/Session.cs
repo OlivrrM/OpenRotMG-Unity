@@ -26,9 +26,17 @@ namespace Tide.Net {
         // Native characters start at one. Server-originated volleys use the upper half.
         int bullet=1, nextFire,nextAbility;
         public bool CanTeleport;
-        public int Clock,Received,BytesIn;
+        public int Clock,Received,BytesIn,Sent,BytesOut;
+        // Arrival times are measured at the game loop, including stalls in the client.
+        public int LastTickAt,TickGap,LongestGap,TickPeriod;
+        public float TickJitter;
+        public int LastPacketAt;
         public Session(Types definitions,int character,Action<Packet> transmit) {
-            types=definitions; CharacterId=character; send=transmit;
+            types=definitions; CharacterId=character;
+            send=delegate(Packet packet) {
+                transmit(packet);
+                Sent++;BytesOut=unchecked(BytesOut+5+packet.Body.Length);
+            };
         }
 
         // Only the server's per-world roster identifies autonomous players.
@@ -158,7 +166,7 @@ namespace Tide.Net {
             Actors.Remove(id);
         }
         public void Accept(Packet p) {
-            Received++; BytesIn=unchecked(BytesIn+p.Body.Length+5);
+            LastPacketAt=Clock;Received++; BytesIn=unchecked(BytesIn+p.Body.Length+5);
             var r=new Reader(p.Body);
             switch(p.Id) {
                 case 0:
@@ -188,10 +196,16 @@ namespace Tide.Net {
                     if(Actors.Count>30000 || Tiles.Count>3000000) throw new IOException("World too large");
                     r.Done(); IndexMap(); send(new Writer().End(11)); return;
                 case 62:
-                    int tick=r.Int(); interpolation=Math.Min(.25f,Math.Max(.025f,r.Int()*.001f));
+                    int tick=r.Int(); TickPeriod=r.Int();interpolation=Math.Min(.25f,Math.Max(.025f,TickPeriod*.001f));
                     for(int n=r.Count(14);n>0;n--) Status(r,-1);
                     r.Done();
                     if(Me==null) throw new IOException("Missing local character");
+                    if(Ticks>0) {
+                        TickGap=Math.Max(0,Clock-LastTickAt);
+                        LongestGap=Math.Max(LongestGap,TickGap);
+                        TickJitter+=(Math.Abs((float)TickGap-TickPeriod)-TickJitter)*.125f;
+                    }
+                    LastTickAt=Clock;
                     Ticks++;
                     bool held=Me.Condition(14)||Me.Condition(21);
                     send(new Writer().Int(tick).Int(Clock).Real(held?-1:Me.X).Real(held?-1:Me.Y).Short(0).End(7));

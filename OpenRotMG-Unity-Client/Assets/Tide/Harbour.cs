@@ -298,7 +298,7 @@ namespace Tide {
                         else Notify("The server declined this request. Check your character list.");
                         return;
                     }
-                    account=Account.Parse(body,localGame); if(localGame) account.SlotPrice=0; newsOffset=lastHero=0;
+                    account=Account.Parse(body,localGame); if(localGame) account.SlotPrice=0; newsOffset=lastHero=rosterTop=0;
                 }
                 catch(Exception) { Fail("Could not read roster. Check your sign-in."); return; }
                 request.Dispose(); request=null; loadingFadeUntil=Time.unscaledTime+.5f; Go(Page.Roster);
@@ -378,6 +378,7 @@ namespace Tide {
 #if UNITY_ANDROID && !UNITY_EDITOR
             ReadMobile();
 #endif
+            options.MouseCursor=!controls.Pad&&!TouchDeck.Mobile&&!previewDeck;
             if(!review&&centeredBefore!=controls.Centered&&controls.Centered!=options.Enabled(Options.Center)) options.Toggle(Options.Center);
             sounds.Settings(options,review);
             if(world!=null) world.ShowFameGain=options.Enabled(Options.FameGain);
@@ -518,6 +519,10 @@ namespace Tide {
             if(testPad.Reach!=before) throw new InvalidOperationException("Aim drift on stick return");
             testPad.AimStick(Vector2.left,true,.05f,30,false);
             if(testPad.Reach>=before || testPad.Reach<before-1) throw new InvalidOperationException("Precision speed");
+            testPad.AimStick(Vector2.right,false,.05f,12,true);
+            if(testPad.Reach!=9) throw new InvalidOperationException("Normal stick range");
+            for(int j=0;j<40;j++) testPad.AimStick(Vector2.right,true,.05f,12,true);
+            if(Mathf.Abs(testPad.Reach*12-246)>.1f) throw new InvalidOperationException("Full width cast");
             Debug.Log("TIDE stick tests OK");
             foreach(int scale in new int[]{20,30,40}) for(int i=0;i<360;i++) {
                 Vector2 dir=Controls.Rotate(Vector2.right,i*Mathf.Deg2Rad);
@@ -637,7 +642,7 @@ namespace Tide {
                 if(i==9) controls.Rotation=.65f;
                 if(i==10) { Title(); Go(Page.Online); }
                 if(i==11) {
-                    account=new Account { Name="Guest",Capacity=1,Stars=5,Credits=200,Fame=194,SlotPrice=600 };
+                    account=new Account { Name="Guest",Capacity=2,Stars=5,Credits=200,Fame=194,SlotPrice=800 };
                     account.Characters.Add(new Character { Type=0x30e, Level=20,Fame=172 });
                     for(int j=0;j<10;j++) {
                         account.News.Add(j==0?"News from OpenRotMG":"Your "+c.Catalog.Label(classes[j])+" died at level "+(20-j));
@@ -694,7 +699,10 @@ namespace Tide {
             Title(); Solo(); island.Labels.Clear(); island.Notice=0;
             Go(Page.Options); optionsTab=5;selected=rows[5].Length-1;
             yield return null; yield return new WaitForEndOfFrame(); Capture("Quality");
-            Go(Page.Playing); reviewPad=false;options.Values[1]=false;island.Notice=0;
+            Go(Page.Playing); showPerformance=true;
+            yield return null;yield return new WaitForEndOfFrame();Capture("Performance");
+            showPerformance=false;
+            reviewPad=false;options.Values[1]=false;island.Notice=0;
             island.Width=island.Height=89; island.Map="Vault"; island.Tiles.Clear();
             island.Me.Place(44.5f,44.5f);
             Actor playerFixture=island.Me; island.Actors.Clear();island.Actors.Add(1,playerFixture);
@@ -749,6 +757,10 @@ namespace Tide {
             touch.Finger(2,new Vector2(580,65),TouchPhase.Began,true,controls,options);
             if(!controls.Quick||controls.QuickMana) throw new InvalidOperationException("Touch HP");
             controls.Quick=false;
+            bool oldCenter=controls.Centered;
+            touch.Finger(17,new Vector2(40,164),TouchPhase.Began,true,controls,options);
+            if(oldCenter==controls.Centered)throw new InvalidOperationException("Touch camera centering");
+            controls.Centered=oldCenter;
             touch.Clear();
             touch.Begin(controls);
             Vector2 startPad=touch.StickPoint(true,Vector2.zero);
@@ -788,7 +800,7 @@ namespace Tide {
             touch.Begin(controls);
             touch.Apply(controls,options,true,false,.016f);
             if(controls.Shoot||controls.Move.sqrMagnitude!=0) throw new InvalidOperationException("Rotation released sticks");
-            if(NextSetting(1,19,true,1,0)!=3||NextSetting(0,19,true,-1,0)!=19||NextSetting(19,19,true,0,1)!=21)
+            if(NextSetting(1,19,true,1,0)!=3||NextSetting(0,19,true,-1,0)!=19||NextSetting(19,19,false,0,1)!=21||NextSetting(19,19,true,0,1)!=22||NextSetting(22,19,true,0,1)!=21)
                 throw new InvalidOperationException("Options navigation");
             Debug.Log("TIDE cursor, portrait, rotation and options grid OK");
             Debug.Log("TIDE separate potion targets and touch cast cancel OK");
@@ -1062,6 +1074,13 @@ namespace Tide {
                 if(oldOptions.Enabled(Options.Mundane)!=((guard&1)!=0)||oldOptions.Enabled(Options.Thirsty)!=((guard&2)!=0)||
                     oldOptions.Enabled(Options.TeleportGuard)!=(guard>3)) throw new InvalidOperationException("Independent guards");
             }
+            oldOptions.Defaults(false);
+            if(oldOptions.Reticle!=0) throw new InvalidOperationException("Controller cursor default");
+            oldOptions.MouseCursor=true;
+            if(oldOptions.Reticle!=1) throw new InvalidOperationException("Mouse cursor default");
+            oldOptions.Toggle(Options.CursorStyle);
+            oldOptions.MouseCursor=false;
+            if(oldOptions.Reticle!=0) throw new InvalidOperationException("Mouse changed controller cursor");
             oldOptions.Defaults(false);
             if(oldOptions.CameraAngle!=Controls.DefaultRotation||oldOptions.Display(Options.Angle)!="45 deg")
                 throw new InvalidOperationException("Initial camera angle");

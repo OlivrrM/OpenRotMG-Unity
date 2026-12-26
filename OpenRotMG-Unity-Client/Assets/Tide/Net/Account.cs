@@ -25,6 +25,14 @@ namespace Tide.Net {
         public readonly List<Character> Characters = new List<Character>();
         public string Host, Name;
         public int Capacity;
+        public int OwnedRows { get { return Math.Max(Characters.Count,Math.Min(14,Capacity)); } }
+        public int RosterRows { get { return OwnedRows+(SlotPrice>0&&OwnedRows<14?1:0); } }
+        public string NextSlotName {
+            get {
+                int slot=OwnedRows+1;
+                return "Buy "+slot+(slot==2?"nd":slot==3?"rd":"th")+" Character Slot";
+            }
+        }
         public int Fame,Credits,SlotPrice,Stars;
         public readonly Dictionary<int,int> BestFame=new Dictionary<int,int>();
         public readonly List<string> Tags=new List<string>(),Icons=new List<string>();

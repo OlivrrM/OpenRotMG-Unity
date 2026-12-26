@@ -782,10 +782,16 @@ class Checks {
         Check(game.Me!=null && game.Me.Life==100 && game.Me.Name=="Player" && game.Me.X==8.5f,"self");
         Check(game.Ticks==1 && game.Ground(8,196)==202,"map and tick");
         Check(sent.Count==4 && sent[0].Id==36 && sent[1].Id==11 && sent[2].Id==7 && sent[3].Id==16,"replies");
+        int replyBytes=0;
+        foreach(Packet reply in sent) replyBytes+=5+reply.Body.Length;
+        Check(game.Sent==sent.Count&&game.BytesOut==replyBytes,"outgoing diagnostic totals include packet headers");
         Check(game.Shoot(0) && !game.Shoot(0) && sent.Count==6,"shot cadence and spread");
         Check(sent[4].Body[4]==1 && sent[5].Body[4]==2,"first two native bullet IDs");
         var wrap=new Session(types,0,delegate(Packet p) {});
         foreach(Packet packet in observed) wrap.Accept(packet);
+        wrap.Clock=175;
+        wrap.Accept(new Writer().Int(2).Int(100).Short(0).End(62));
+        Check(wrap.LastPacketAt==175&&wrap.TickPeriod==100&&wrap.LongestGap==175&&wrap.TickJitter>0,"tick gap and jitter");
         for(int i=0;i<65;i++) { wrap.Clock+=1000; wrap.Shoot(0); }
         Check(wrap.Bolts[126].Number==127 && wrap.Bolts[127].Number==0 && wrap.Bolts[128].Number==1,"bullet wrap");
         game.Accept(new Writer().Int(1).Real(7).Real(8).End(52));
@@ -827,6 +833,13 @@ class Checks {
         Check(details.Characters[0].Fame==28 && details.Fame==120 && details.Credits==5,"character and account fame");
         Check(details.News.Count==1 && details.News[0]=="Test","character list news");
         Account roster=Account.Parse(xml.Replace("</Account>","<Stats><ClassStats objectType='782'><BestLevel>20</BestLevel><BestFame>400</BestFame></ClassStats></Stats><NextCharSlotPrice>600</NextCharSlotPrice></Account><News><Item><Title>Update</Title><TagLine>Tag</TagLine><Icon>fame</Icon><Date>1234</Date></Item></News>"));
+        Account offers=new Account();
+        offers.Capacity=2;offers.SlotPrice=800;
+        Check(offers.OwnedRows==2&&offers.RosterRows==3&&offers.NextSlotName=="Buy 3rd Character Slot","third slot while an owned slot is empty");
+        offers.Capacity=14;
+        Check(offers.RosterRows==14,"no extra slot at capacity");
+        offers.Capacity=2;offers.SlotPrice=0;
+        Check(offers.RosterRows==2,"no purchase without a quote");
         Check(roster.SlotPrice==600&&roster.Stars==3&&roster.BestFame[782]==400,"slot quote and class stars");
         Check(roster.Icons[0]=="fame"&&roster.Tags[0]=="Tag"&&roster.Dates[0]==1234,"news details");
         Check(Account.Parse(xml.Replace("</Account>","<Stats><ClassStats objectType='782'><BestLevel>5</BestLevel></ClassStats></Stats></Account>")).Best(782)==5,"class records");

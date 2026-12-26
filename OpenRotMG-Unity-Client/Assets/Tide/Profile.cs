@@ -76,7 +76,7 @@ namespace Tide {
             string[] f=System.Text.Encoding.UTF8.GetString(buffer).Split('|');
             if(!(f.Length==5&&f[0]=="LT1"||f.Length==6&&f[0]=="LT2"||f.Length==7&&f[0]=="LT3"||f.Length==8&&f[0]=="LT4"||f.Length==9&&f[0]=="LT5")||!ReadFlags(f[1],out Flags)||!int.TryParse(f[2],out Best)) { Fail(); return; }
             if(f.Length<8&&(Flags&8)!=0) Flags|=(1L<<Options.PlayersHP)|(1L<<Options.EnemiesHP);
-            if(f.Length>=8&&(!int.TryParse(f[7],out Choices)||Choices<0||Choices>32767)) Choices=0;
+            if(f.Length>=8&&(!int.TryParse(f[7],out Choices)||Choices<0||Choices>262143)) Choices=0;
             Buttons.Load(f.Length>=9?f[8]:null);
             if(f.Length<9) Flags&=~(1L<<20); // formerly the guide brightness bit
             if(f.Length>=7&&(!int.TryParse(f[6],out MenuParts)||MenuParts<1||MenuParts>15)) MenuParts=15;
@@ -124,7 +124,7 @@ namespace Tide {
                 Guest=PlayerPrefs.GetString("Tide.Guest","");
                 Character=PlayerPrefs.GetString("Tide.Character","");
                 Best=PlayerPrefs.GetInt("Tide.Best",0);
-                Choices=PlayerPrefs.GetInt("Tide.Choices",0)&32767;
+                Choices=PlayerPrefs.GetInt("Tide.Choices",0)&262143;
                 Buttons.Load(PlayerPrefs.GetString("Tide.Buttons",""));
                 MenuParts=PlayerPrefs.GetInt("Tide.MenuParts",15);
                 if(MenuParts<1||MenuParts>15) MenuParts=15;

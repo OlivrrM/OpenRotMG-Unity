@@ -25,9 +25,9 @@ namespace Tide {
         public bool Portrait { get { return portrait; } }
         public bool Selecting { set { selecting=value; } }
         // The game always has a 480 x 360 touch viewport. Only the controls move on rotation.
-        readonly Rect[] keys=new Rect[10];
-        const int HomeKey=0,Ability=1,LeftKey=2,RightKey=3,ChatKey=4,Health=5,OptionsKey=6,Reset=7,Map=8,Mana=9;
-        readonly string[] names={"NEXUS","ABILITY","<",">","CHAT","HP","OPTIONS","RESET","MAP","MP"};
+        readonly Rect[] keys=new Rect[11];
+        const int HomeKey=0,Ability=1,LeftKey=2,RightKey=3,ChatKey=4,Health=5,OptionsKey=6,Reset=7,Map=8,Mana=9,CameraKey=10;
+        readonly string[] names={"NEXUS","ABILITY","<",">","CHAT","HP","OPTIONS","RESET","MAP","MP","CAMERA"};
         static readonly string[] totals={"0","1","2","3","4","5","6","7","8"};
         Vector2 spellStart,spellTarget;
         bool release,dragged,reset,overStick,cancel;
@@ -41,6 +41,7 @@ namespace Tide {
             if(!vertical) {
                 deckHeight=360;offset=0;radius=32;travel=28;
                 left=new Vector2(43,239);right=new Vector2(597,239);
+                keys[CameraKey]=new Rect(7,148,66,37);
                 keys[HomeKey]=new Rect(7,296,66,49);keys[Ability]=new Rect(567,296,66,49);
                 keys[LeftKey]=new Rect(565,102,33,41);keys[RightKey]=new Rect(602,102,33,41);
                 keys[ChatKey]=new Rect(7,12,66,37);keys[Map]=new Rect(7,56,66,39);
@@ -56,7 +57,8 @@ namespace Tide {
                 keys[ChatKey]=new Rect(96,10,80,45);keys[Map]=new Rect(183,10,72,45);
                 keys[OptionsKey]=new Rect(263,10,114,45);
                 keys[Health]=new Rect(385,10,76,45);keys[Mana]=new Rect(468,10,76,45);
-                keys[Reset]=new Rect(204,bottom,96,48);
+                keys[CameraKey]=new Rect(205,bottom,83,48);
+                keys[Reset]=new Rect(280,mid-22,80,44);
                 keys[LeftKey]=new Rect(319,bottom,55,48);keys[RightKey]=new Rect(381,bottom,55,48);
             }
         }
@@ -100,6 +102,7 @@ namespace Tide {
                             case ChatKey: Chat=true;break;
                             case Health: pad.Quick=true;hpPressed=Time.unscaledTime+.14f;break;
                             case OptionsKey: pad.Pause=true;break;
+                            case CameraKey: pad.Centered=!pad.Centered;break;
                             case Reset: reset=true;break;
                             case Map: pad.MapPeople=true;break;
                             case Mana: pad.QuickMana=true;mpPressed=Time.unscaledTime+.14f;break;
@@ -159,7 +162,7 @@ namespace Tide {
         }
         public void Apply(Controls pad,Options opt,bool playing,bool confused,float dt) {
             if(!playing||pad.Pad) return;
-            pad.TouchAim=true;large=opt.Values[4];cursorStyle=opt.Reticle;
+            pad.TouchAim=true;centered=pad.Centered;large=opt.Values[4];cursorStyle=opt.Reticle;
             float turn=(owner[TurnRight]>=0?1:0)-(owner[TurnLeft]>=0?1:0);
             pad.Rotation=reset||opt.Values[8]?opt.CameraAngle:Controls.Turn(pad.Rotation,confused?-turn:turn,dt);
             pad.Move=Controls.Rotate(confused?Controls.Confuse(values[Walk]):values[Walk],-pad.Rotation);
@@ -167,7 +170,7 @@ namespace Tide {
             Vector2 center=new Vector2(260,pad.CenterY);
             if((pad.Precision||release)&&dragged&&!cancel) {
                 Vector2 v=values[Spell];
-                cursor=center+v*(Controls.AimLimit(v.normalized,opt.Scale,false,pad.CenterY)*opt.Scale);
+                cursor=center+v*(Controls.AimLimit(v.normalized,opt.Scale,false,pad.CenterY,true)*opt.Scale);
             }
             cursor=ClampCursor(cursor);
             if(!pointFrame&&owner[Point]<0) pad.Pointer=cursor;
@@ -217,7 +220,7 @@ namespace Tide {
                 Rect r=keys[j];
                 bool abort=j==Ability&&owner[Spell]>=0&&cancel;
                 int color=j==Health||abort?0xff9591:j==Mana?0x8ebdff:j==HomeKey?0xffb99c:j==Ability?0x72efe2:0xdce3ed;
-                bool pressed=j==Ability&&owner[Spell]>=0||j==LeftKey&&owner[TurnLeft]>=0||j==RightKey&&owner[TurnRight]>=0||
+                bool pressed=j==CameraKey&&centered||j==Ability&&owner[Spell]>=0||j==LeftKey&&owner[TurnLeft]>=0||j==RightKey&&owner[TurnRight]>=0||
                     j==Health&&hpPressed>Time.unscaledTime||j==Mana&&mpPressed>Time.unscaledTime;
                 if(selecting) color=0x606b78;
                 c.BoxAt(r.x,r.y,r.width,r.height,pressed?color:j<2?color:0x3a4251,pressed?218:151);
@@ -243,7 +246,7 @@ namespace Tide {
             c.Reticle(AimingAbility?spellTarget:cursor,cursorStyle,large,AimingAbility);
             c.Depth=oldDepth;
         }
-        bool large;
+        bool large,centered;
     }
     public sealed partial class Canvas2D {
         public void PositionDeck(int first,float dy) {
