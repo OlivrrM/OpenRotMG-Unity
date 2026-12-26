@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.17)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.18)
 
 ## Start playing
 
@@ -12,9 +12,25 @@ If there is no verified address yet and the console cannot resolve `game.openrot
 
 **Online play** — Choose play, then Play as guest or Sign in. Select account on the title screen to open the sign-in dialog directly. Choose a character, or choose New character and an unlocked class. A new account starts with Wizard. Move up from the Nexus spawn to find realm portals. Stand on a portal and use the enter control. Escape to the Nexus before losing all HP. Menus do not pause the online world. The client uses the official HTTPS roster endpoint and the game host returned by OpenRotMG over TCP port 2050. Guest access is device specific. Remembering credentials is opt-in on supported native devices.
 
-**Windows singleplayer** — Choose Play → Singleplayer or select Singleplayer under Servers and then Play. Choose **Off** (the default) to play alone, or set **Bots** to 1–20 with the arrows or D-pad. Select **Play** to remember your choice and start. This is the number of adventurers across the local world. They may be in different areas. The included 64-bit OpenRotMG server starts on this PC and listens only on loopback. Allow time for the world to initialize. Choose New Character → Wizard, then walk north from the Nexus through the center aisle to a Realm entrance. Press 0 or click Enter to travel. You can return to the Nexus with Insert or controller X. Death is permanent for the local character. The local world keeps running while you use menus. Back to home closes the connection and stops the server.
+### Windows singleplayer
 
-The local database and offline guest identity are in `%USERPROFILE%\AppData\LocalLow\OpenRotMG-Unity\OpenRotMG-Unity\Singleplayer`. Back up that whole folder with the game closed. Online and offline identities and progress remain separate. The local client implements the offline game loop from [OpenRotMG Single Player](https://openrotmg.org/single-player/). The desktop launcher’s world hosting, joining friends, and import of live accounts are unavailable here.
+Choose **Play → Singleplayer**. Leave Bots off or choose 1–20 with the arrows or D-pad. **Play** runs a private OpenRotMG server on this PC. Both Windows players bundle the same 64-bit server and Windows settings app. Singleplayer needs 64-bit Windows with .NET Framework 4.8. A character's death is permanent. Back to home saves and stops the world.
+
+Select **Settings, accounts and backups** to open the Windows app. **Apply & close** saves the server settings. Account changes and backups take effect when confirmed.
+
+- **Server** — Set the player limit (1–85, including bots), starting realms (1–8), seed, veteran bots and session lengths. Keep at least one slot for yourself. The bot count also appears on the Play screen.
+- **Accounts** — Use [Export live account](https://openrotmg.org/export/) to download your online progress. Import the file, review the character count and choose a separate local password. Reimporting the same identity asks before replacing it. You can also export a local account, edit its login and switch accounts. Windows protects the selected login for the current user. **Use original guest** forgets that login. Local changes stay on this PC.
+- **Backups** — Back up all accounts, restore a snapshot, or open the save and backup folders. The manager keeps ten automatic startup copies by default. It keeps manual and pre-change backups separately. Select your account again after restoring. For a move to another PC, close the game and copy the entire save directory, including `unity.guest`. Keep exports and backups private.
+- **Updates** — Check the Unity releases on GitHub. Download the matching client, launcher and server together, verify the archive against its published SHA-256 checksum and install in a fresh folder. Close the old player, then open `Play.cmd` from the new folder.
+- **Logs** — Search recent messages, copy the filtered report or open a separate live window. During play, **Options → Server logs** opens it again.
+
+#### Host or join a world
+
+Select **Host or join a world**. For two Windows players on a trusted network, select your Wi-Fi, Ethernet or private VPN address and choose **Host world**. The invitation goes to your clipboard. Send it privately to your friend, who pastes it into **Join world** in the same build. Wait for the host to reach character select before joining. Windows may ask about the selected TCP port (47833 by default). This feature leaves firewall settings unchanged.
+
+Guests use separate characters saved on the host. An invitation lasts for one session. In **Options → Server logs**, copy the invitation again or stop hosting and continue alone. Use only trusted networks or an encrypted private VPN. The invitation limits access but does not encrypt traffic. Keep the port off the public internet.
+
+The [original launcher](https://openrotmg.org/single-player/) serves a browser game. Its LAN addresses and HTTPS trycloudflare.com links open in your browser after confirmation. Unity hosts use the Windows invitation format.
 
 **Xbox 360 and Android singleplayer** — Choose Play → Singleplayer. Choose a class for a new character, or resume at the Nexus. Follow the path north to the Realm or go south to the Vault. Items stored in the Vault chest survive death. Quit through Options and let the save finish. Training uses a separate character.
 
@@ -23,7 +39,7 @@ The portable simulation reads the supplied Nexus, Vault, 2048×2048 Realm, Pirat
 **Android** — Install the signed APK on a device that can run 32-bit ARMv7 apps. This Unity 5.4.1f1 build declares API 9 as its minimum and targets API 26. ARM64-only systems are incompatible. Test a guest first. Compatibility with individual devices, old HTTPS stacks and recent Android releases still needs testing. Older GPUs use the lightweight classic renderer. Rotate the phone to switch between [landscape](Docs/Compact.png) and [portrait](Docs/Portrait.png). Android keeps your password only for the current session.
 
 - Hold the left stick to move. Hold the right stick to shoot and slide your thumb to move the cursor. Lift your thumb to stop shooting. The cursor stays put.
-- To select something with the cursor, tap the center of the right stick or tap **Click**. Shooting pauses over the sidebar. You can also tap the screen directly, double-tap gear to equip it, and tap the action shown below your inventory to interact.
+- Tap the right stick to click at the cursor. To drag an item, position the cursor over it, lift, then press the stick again and slide. Lift to drop it. Direct taps still work. Shooting pauses over the sidebar.
 - Tap **Ability** to cast at the cursor. To aim a spell separately, press **Ability**, drag onto the right stick and lift to cast. Slide back onto **Ability** before lifting to cancel.
 - Use **HP** and **MP** on the right for potions. The rotation arrows are on the right and **Reset** is on the left. Change the camera zoom in **Options → Graphics**.
 - Tap the minimap to open the [teleport list](Docs/TouchTargets.png). Players nearest the spot you tapped appear first. Select a name, then tap **Teleport**. Use the large **+** and **−** buttons to change the minimap scale.
@@ -66,7 +82,7 @@ Stand near a closed vault chest to see the server price. Select Buy and confirm 
 | Action | Controller | Keyboard and mouse |
 | --- | --- | --- |
 | Move | Left stick | WASD |
-| Aim and set spell distance | Right stick direction and tilt | Mouse position |
+| Aim and set spell distance | Right stick for direction, hold LT to adjust distance | Mouse position |
 | Fire | Hold RT | Hold left mouse |
 | Ability | Hold LT, adjust with the right stick and release LT. B cancels. | Space or right mouse |
 | Enter portal or interact with a vendor | A | 0 or click the sidebar action |
@@ -109,7 +125,9 @@ The controller keyboard uses A to type, Y to change case, RB for symbols, X to d
 
 In Options, the D-pad or left stick moves between rows and columns. Use **LB/RB** to switch tabs. Press **Y** to jump straight to Continue, then move left or right for Reset or Back to Home. Press **Y** again to return to your previous setting. Moving up from the first row also reaches Continue.
 
-The controller aim line is faint by default. Turn on Aim Guide for stronger contrast. When lining up a cast the guide turns gold. A quick LT tap casts at the last target.
+**Aim Guide** starts on for controllers. Turn it off in QoL to hide the line completely. Ordinary aiming stays at full range. Hold the ability trigger to bring the cursor closer. In **Options → Controller** or **Hot Keys**, select an action, press A, then press the new button, trigger or D-pad direction. Already assigned buttons swap places. Menu controls stay fixed. Wait seven seconds to cancel a change.
+
+In **Options → Graphics → Cursor**, choose Flash, Cross, Diamond, Dot or Open Ring for mouse, controller or touch.
 
 ## Workshop
 
@@ -153,13 +171,15 @@ Press Esc or Start to open Options. The six tabs are Controls, Hot Keys, Chat, G
 
 Scroll long tabs with the mouse wheel, drag the scrollbar or navigate with the controller. Damage Flash starts on. Existing guard and health bar choices carry over. Item Tiers adds T0 and higher or UT to equipment. Mana Bar shows MP at your feet. My Health Bar keeps your HP and MP bars together. Player Health Bars and Enemy Health Bars work independently. Bar Numbers keeps exact values visible on the sidebar. Bag Previews shows the known contents of every loot bag on screen. You still need to approach a bag to take items. Potion Counts shows the number of doses available to each shortcut on the HP and MP bars.
 
+Hover over any stat, HP or MP to see what it does. This works with either HUD, even with Maxed Stats off.
+
 * **Maxed Stats** highlights capped attributes in gold and adds an X/8 count next to your name. The count stays white until all eight are maxed, when it turns gold. HP and MP count too. Equipment bonuses are subtracted before comparing each stat with your class limit. Hover over a stat in either HUD to see **base stat / class cap**. A Paladin with 45 DEF including 20 from gear sees **Base DEF 25/25**. Hover over HP or MP to compare your base capacity with the class cap. Taking damage or casting a spell leaves that number unchanged. The highlighted row follows your pointer.
   * The number after **|** on each stat tells you how many standard potions you need at your current level. Life and Mana potions add five points each, so a gap of six takes two potions. Other stat potions add one point each. Moving away restores the usual display, including any HP and MP potion counts.
 * **Mundane Guard** blocks abilities. **Thirsty Guard** blocks potions from your inventory, including stat potions and hotkeys. You can still Shift-click a potion in a ground bag. **Teleport Guard** blocks player teleports through the UI and the `/teleport` command. These three QoL switches are independent and start off on a fresh profile.
-* **Mark Bots** replaces the star beside a bot's name with a teal diamond. The client checks the server's private `/who` roster when you enter a world and when new players appear, at most once every 30 seconds per session. Players keep their normal badge unless the server identifies them as bots. You can still type `/who` yourself.
+* **Mark Bots** gives confirmed bots a [diamond in their rank color](Docs/BotRanks.png). Human players keep their stars. The client checks the server’s private `/who` list on entry and when unknown players arrive, at most once every six seconds. You can still use `/who` yourself.
 * **Minimap Bags** filters loot icons from Brown+ through White, or hides them. **Damage Colours** changes ordinary enemy damage numbers from green to red as health falls. **Center On Player** saves the camera position preference.
 
-**Graphics** lets you zoom out up to 300%, reduce other players' opacity, hide ally shots, and switch sprite outlines, glow, hit particles, ability effects and enemy flashing independently. Area warnings remain visible. On Windows and Android you can set a frame rate target of 60, 120, 144 or 240 FPS. Hardware limits still apply.
+**Graphics** lets you zoom out up to 300%, reduce other players' opacity while keeping their health bars readable, hide ally shots, and switch sprite outlines, glow, hit particles, ability effects and enemy flashing independently. Area warnings remain visible. On Windows and Android you can set a frame rate target of 60, 120, 144 or 240 FPS. Hardware limits still apply.
 
 In **Controls**, Contextual Click enables item double-click actions. Bag Swap lets you exchange compatible gear from a bag when your backpack is full. Right-Click Ability controls mouse casting. Double Click for Gold opens the gold page from your currency totals. **Chat** includes gameplay tips and sidebar panels for trade requests and guild invitations. Turning off a panel keeps the chat message.
 
@@ -239,6 +259,8 @@ The source archive includes the server code, runtime data and license under `Ser
 
 ```powershell
 python Tools/BuildSolo.py
+.\Tools\BuildManager.ps1
+python Tests/SoloManager.py
 python Tools/PortableWorld.py
 .\Tools\ImportArt.ps1
 .\Tools\Build.ps1 Prepare

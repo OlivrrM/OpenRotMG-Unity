@@ -452,6 +452,10 @@ namespace Tide {
                 throw new InvalidOperationException("Server bot markers");
             remote.Accept(rosterPacket);
             if(remote.Messages.Count==chatBefore) throw new InvalidOperationException("Manual roster hidden");
+            remote.UpdateBotLabels(false);
+            if(world.Actors[11].IsBot)throw new InvalidOperationException("Bot labels stayed on");
+            remote.UpdateBotLabels(true);
+            if(!world.Actors[11].IsBot||sent.Count!=2)throw new InvalidOperationException("Bot labels did not resume");
             remote.UpdateBotLabels(false);remote.Ticks=ticksBefore;
             sent.RemoveAt(1);
             Debug.Log("TIDE bot roster, teleport guard and touch map OK");

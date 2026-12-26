@@ -18,7 +18,7 @@ packages.mkdir(exist_ok=True)
 apk=root/'Builds/Android/OpenRotMG-Unity.apk'
 if not apk.is_file(): raise ValueError('Missing Android APK')
 common = [root / 'README.md',root / 'GUIDE.md',root / 'Notices/OpenRotMG-Server-LICENSE.txt']
-common += [root/'Docs'/(shot+'.png') for shot in ('Teleport','Portrait','TouchTargets','LocalNexus','Shots','Compact','Loot','Quality','Legacy','TrainingSign','Maxed','MaxedLegacy','LegacyClasses','Carousel')]
+common += [root/'Docs'/(shot+'.png') for shot in ('BotRanks','Teleport','Portrait','TouchTargets','LocalNexus','Shots','Compact','Loot','Quality','Legacy','TrainingSign','Maxed','MaxedLegacy','LegacyClasses','Carousel')]
 common += [root/'Docs'/(shot+'.png') for shot in ('Online','Browser','Confused','EarlyDeath','EarlyRoster','EarlyRogue','LegacyTitle','LegacySettings','LegacyOptions','Unranked','LocalBattle','RosterAttack')]
 common += [root/'Docs'/(shot+'.gif') for shot in ('Spellfire','Legacy','Loot','Carousel','Workshop','ExaltClasses','Xbox360')]
 common.append(root/'Notices/BearSSL-LICENSE.txt')
@@ -46,9 +46,9 @@ def package(label, pairs):
 def entries(paths):
     return [(p,p.relative_to(root)) for p in paths]
 
-sources = common + [root / n for n in ['Web/index.html','Tools/XboxBridge.py','Tools/SaveImages.py','Tools/SaveImages.cmd','Tests/Utilities.py','Tools/Previews.js','Tools/Carousel.js','Tools/ClassicData.py','Tools/ClassicFont.java',
+sources = common + [root / n for n in ['Web/index.html','Tools/XboxBridge.py','Tools/SaveImages.py','Tools/SaveImages.cmd','Tests/Utilities.py','Tests/SoloManager.py','Tools/Previews.js','Tools/Carousel.js','Tools/ClassicData.py','Tools/ClassicFont.java',
     'Tools/PortableWorld.py','Tools/LegacyData.py','Tools/BuildConsoleTls.py','Tools/ConsoleTls.c','Tools/ConsoleRoots.h',
-    'Tools/ProtocolData.py','Tools/ImportArt.cs','Tools/ExaltArt.cs','Tools/ExaltPoses.cs','Tools/ImportArt.ps1','Tools/Package.py','Tools/BuildSolo.py','Tools/ImportSfx.ps1',
+    'Tools/ProtocolData.py','Tools/ImportArt.cs','Tools/ExaltArt.cs','Tools/ExaltPoses.cs','Tools/ImportArt.ps1','Tools/Package.py','Tools/BuildSolo.py','Tools/SoloManager.cs','Tools/WorldLink.cs','Tools/BuildManager.ps1','Tools/ImportSfx.ps1',
     'Tools/PrepareLogin.ps1','Tools/SignAndroid.ps1','Tools/Test.ps1','Tools/Review.ps1','Tools/Build.ps1','Tests/Checks.cs','Tests/PortableChecks.cs','Tests/packets.txt',
     'Play.cmd','.gitignore','.gitattributes']]
 web_files=['index.html','online.js','jsencrypt.min.js','jsencrypt.LICENSE.txt']
@@ -103,7 +103,7 @@ for target, executable in [('Xbox360','default.xex'),('Windows','OpenRotMG-Unity
         if player[pe:pe+4]!=b'PE\0\0' or unpack_from('<H',player,pe+4)[0]!=(0x8664 if target=='Windows64' else 0x14c):
             raise ValueError('Wrong Windows architecture for '+target)
         solo=root/'Builds/Windows/Singleplayer'
-        shared=[solo/'OpenRotMG-Local.exe',solo/'LICENSE']
+        shared=[solo/'OpenRotMG-Manager.exe',solo/'OpenRotMG-Local.exe',solo/'LICENSE']
         for p in game_data:
             runtime=solo/p.relative_to(server)
             if runtime.read_bytes()!=p.read_bytes(): raise ValueError('Stale data '+str(runtime))

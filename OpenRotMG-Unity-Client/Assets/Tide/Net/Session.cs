@@ -33,7 +33,9 @@ namespace Tide.Net {
 
         // Only the server's per-world roster identifies autonomous players.
         readonly HashSet<string> bots=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        bool markBots,rosterDirty;
+        readonly HashSet<string> rosterNames=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        public bool BotNamed(string name) { return markBots && name!=null && bots.Contains(name); }
+        bool markBots,rosterDirty,rosterRetry;
         public bool GuardTeleport,ShowTips;
         static readonly string[] tips={
             "Keep spare gear in your Vault before entering the Realm.",
@@ -45,14 +47,14 @@ namespace Tide.Net {
         public void UpdateBotLabels(bool enabled) {
             if(markBots!=enabled) {
                 markBots=enabled;
-                rosterDirty=enabled;
-                bots.Clear();
-                foreach(Actor a in Actors.Values) a.IsBot=false;
+                rosterDirty=enabled;rosterRetry=false;
+                // Re-enabling the option should immediately reuse this world's confirmed roster.
+                foreach(Actor a in Actors.Values) a.IsBot=enabled&&a.Id!=Self&&a.Kind.Player&&bots.Contains(a.Name);
             }
             if(!enabled||Me==null||Ended||Ticks<2||Clock<nextRoster) return;
             if(!rosterDirty&&waitingRoster==0) return;
             // /who is a private information command. Coalesce arrivals and never poll a quiet world.
-            waitingRoster=Clock+6000;nextRoster=Clock+30000;
+            waitingRoster=Clock+6000;nextRoster=Clock+6000;
             rosterDirty=false;
             Chat("/who");
         }
@@ -61,14 +63,23 @@ namespace Tide.Net {
             if(!line.StartsWith(prefix,StringComparison.Ordinal)) return false;
             bool automatic=waitingRoster>0&&Clock<waitingRoster;
             waitingRoster=0;
-            if(markBots) {
-                bots.Clear();
-                foreach(string part in line.Substring(prefix.Length).Split(',')) {
-                    string entry=part.Trim();
-                    if(entry.EndsWith(" [bot]",StringComparison.Ordinal)) bots.Add(entry.Substring(0,entry.Length-6));
+            bots.Clear();
+            rosterNames.Clear();
+            foreach(string part in line.Substring(prefix.Length).Split(',')) {
+                string entry=part.Trim();
+                if(entry.EndsWith("[bot]",StringComparison.OrdinalIgnoreCase)) {
+                    entry=entry.Substring(0,entry.Length-5).TrimEnd();
+                    if(entry.Length>0) bots.Add(entry);
                 }
-                foreach(Actor a in Actors.Values) a.IsBot=a.Id!=Self&&a.Kind.Player&&bots.Contains(a.Name);
-                rosterDirty=false;
+                if(entry.Length>0) rosterNames.Add(entry);
+            }
+            rosterDirty=false;
+            bool retry=!rosterRetry;rosterRetry=false;
+            foreach(Actor a in Actors.Values) {
+                if(a.Id==Self||!a.Kind.Player) continue;
+                a.IsBot=BotNamed(a.Name);
+                // A player can arrive between sending /who and receiving the reply.
+                if(retry&&markBots&&a.Name!=""&&!rosterNames.Contains(a.Name))rosterDirty=rosterRetry=true;
             }
             return automatic;
         }
@@ -90,8 +101,8 @@ namespace Tide.Net {
                     string s=r.Text();
                     if(a!=null && key==31) {
                         if(markBots&&a.Kind.Player&&id!=Self&&a.Name!=s) {
-                            rosterDirty=true;
-                            a.IsBot=bots.Contains(s);
+                            if(!rosterNames.Contains(s)){rosterDirty=true;rosterRetry=false;}
+                            a.IsBot=BotNamed(s);
                         }
                         a.Name=s;
                     }

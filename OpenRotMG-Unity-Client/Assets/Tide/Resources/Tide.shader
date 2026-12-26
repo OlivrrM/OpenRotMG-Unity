@@ -96,7 +96,7 @@ Shader "Tide/Coast" {
     float2 w=worldAt(i.screen.xy);
     half4 terrain=tex2Dlod(_Terrain,float4((floor(w)+.5)/128,0,0));
     bool mirror=i.screen.z< -6.5;
-    if(mirror) clip(terrain.a-.5);
+    if(mirror) clip(min(terrain.r,terrain.a)-.5);
     float height=i.screen.w;
     float2 grid=artPixel(w);
     half4 waves=ripplesAt(grid,wakeAt(grid));
@@ -363,7 +363,7 @@ Shader "Tide/Coast" {
      half warmth=smoothstep(.015,.5,lavaCoverage);
      c.rgb=lerp(c.rgb+half3(.095,.029,.006)*warmth,rim,warmth);
     }
-    c.rgb*=1-.25*smoothstep(.025,.74,bed.a);
+    c.rgb*=1-.25*smoothstep(.025,.74,bed.a-bed.r);
     #endif
     return c;
     #endif

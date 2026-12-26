@@ -22,15 +22,33 @@ namespace Tide {
                 -1-Options.PlayersHP,-1-Options.EnemiesHP,-1-Options.Numbers,-1-Options.DamageColours,-1-Options.Bags,-1-Options.Center}
         };
         static readonly int[] chatRows={-10,-15,-1-Options.Trades,-1-Options.Guilds,-1-Options.Tips};
-        static readonly string[] gamepad={"Left stick","Right stick","RT","","LB","RB","RS click","LT","X","A","Y","LS click",
-            "Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Y + X","Back","D-pad right","D-pad left","Keyboard","RB + RS","B","Settings",""};
+        // Controls rows reuse keyboard action indices. Submenus keep their
+        // fixed buttons, including X to use the selected inventory item.
+        static int PadAction(int key) {
+            switch(key) {
+                case 2:return 15; case 7:return 14; case 4:return 4; case 5:return 5;
+                case 6:return 9; case 8:return 2; case 9:return 0; case 10:return 3;
+                case 11:return 8; case 25:return 1; case 20:return 6; case 27:return 7;
+                case 21:return 11; case 22:return 10; case -97:return 12; case -96:return 13;
+                default:return -1;
+            }
+        }
+        string PadValue(int key,int action) {
+            PadLayout pad=controls.Layout;
+            if(action>=0) return pad.Label(action);
+            if(key<2) return (key==0)^options.Values[6]?"Left stick":"Right stick";
+            if(key==24) return pad.Label(5)+" + "+pad.Label(9);
+            return pad.Label(3)+" + X";
+        }
+        int padEditing=-1;
+        float padDeadline;
         static readonly int[][] padRows={
-            new int[]{0,1,2,7,4,5,6,-9,8,9,10,24,11,25},
+            new int[]{0,1,2,7,4,5,6,-9,8,9,10,24,11,25,20,27},
             new int[]{12,13,14,15,16,17,18,19,21,22,-97,-96},
-            new int[]{20,-10,-15,-1-Options.Trades,-1-Options.Guilds,-1-Options.Tips}
+            new int[]{-10,-15,-1-Options.Trades,-1-Options.Guilds,-1-Options.Tips}
         };
         static readonly string[][] touchHelp={
-            new string[]{"Move","Drag the left stick","Aim and fire","Hold the right stick. Slide to move the cursor.","Click","Tap the right stick or press Click","Quick cast","Tap Ability at your current target","Aim a spell","Slide Ability into Fire, then lift to cast","Cancel","Slide back to Ability before lifting","Rotate","Hold the arrows. Tap Reset to recenter.","Camera zoom","Change the view under Graphics"},
+            new string[]{"Move","Drag the left stick","Aim and fire","Hold the right stick. Slide to move the cursor.","Click or drag","Tap Fire to click. Hold and slide to drag.","Quick cast","Tap Ability at your current target","Aim a spell","Slide Ability into Fire, then lift to cast","Cancel","Slide back to Ability before lifting","Rotate","Hold the arrows. Tap Reset to recenter.","Camera zoom","Change the view under Graphics"},
             new string[]{"Wear or use","Double-tap an item","Swap","Drag to another slot","Take loot","Double-tap a bag item","Potions","Tap HP for health or MP for mana","Interact","Tap the action in the lower right","Return to Nexus","Tap Nexus","Teleport","Tap the minimap, select a player, then Teleport"}
         };
         int optionsTab,editing=-1;
@@ -86,6 +104,7 @@ namespace Tide {
             entries.Add(-95);
 #endif
             entries.Add(-1);
+            entries.Add(-1-Options.CursorStyle);
             if(Options.ExaltAvailable)entries.Add(-1-Options.Exalt);
             entries.AddRange(new int[]{-14,-16,-99,-1-Options.ZoomOut,-1-Options.Opacity,
                 -1-Options.Allies,-1-Options.Outlines,-1-Options.Glow,-1-Options.Hits,-1-Options.Effects,-1-Options.Flashing,
@@ -165,8 +184,15 @@ namespace Tide {
             }
             if(legacySettings) { LegacySettings();return; }
             c.Label("Options",400,18,36,0xffffff,true,true);
-            bool capture=editing>=0;
-            if(Ready&&capture) {
+            bool capture=editing>=0||padEditing>=0;
+            if(Ready&&padEditing>=0) {
+                int button=controls.PressedButton;
+                if(!controls.Pad||Time.unscaledTime>=padDeadline||Input.GetKeyDown(KeyCode.Escape)) padEditing=-1;
+                else if(button>=0) {
+                    controls.Layout.Assign(padEditing,button);
+                    profile.Save();padEditing=-1;sounds.Play(Sounds.Select);
+                }
+            } else if(Ready&&capture) {
                 if(controls.Cancel||controls.Click) editing=-1;
                 else if(Input.anyKeyDown) foreach(KeyCode key in System.Enum.GetValues(typeof(KeyCode))) {
                     if(key==KeyCode.None||(int)key>=(int)KeyCode.Mouse0||key==KeyCode.P||!Input.GetKeyDown(key)) continue;
@@ -237,12 +263,13 @@ namespace Tide {
                 }
                 bool help=key==-97||key==-96,display=key==-98,isKey=key>=0,on=selected==i;
                 string name=help?(key==-97?"Players":"Teleport"):display?"Fullscreen Mode":isKey?controls.KeyNames[key]:options.Names[index];
-                string val=help?(key==-97?"D-pad up":"D-pad down"):display?(Screen.fullScreen?"On":"Off"):isKey?(controls.Pad?gamepad[key]:KeyName(controls.Keys[key])):
-                    options.Display(index);
-                if(controls.Pad&&key>=0&&key<3) {
-                    name=key==0?"Move":key==1?"Aim":"Fire";
-                    if(key<2&&options.Values[6]) val=gamepad[1-key];
+                int action=controls.Pad?PadAction(key):-1;
+                string val=display?(Screen.fullScreen?"On":"Off"):isKey||help?(controls.Pad?PadValue(key,action):KeyName(controls.Keys[key])):options.Display(index);
+                if(controls.Pad&&isKey) {
+                    if(key<3) name=key==0?"Move":key==1?"Aim":"Fire";
+                    if(key==27) name="Options";
                 }
+                if(action>=0&&padEditing==action) val="Press...";
                 bool limited=c.Compact&&index==0||index==Options.Exalt&&!c.HasExalt;
                 if(limited) val=index==0?"Classic":"N/A";
                 if(key>=0&&editing==key) val="Press key";
@@ -250,16 +277,31 @@ namespace Tide {
                 c.Bevel(x+2,y+2,120,28,0x262626,3);
                 c.Label(val,x+62,y+5,20,on?Amber:0xffffff,true,true,110);
                 c.Label(name,x+134,y+6,18,on?0xffffff:Silver,true,false,222);
+                if(index==Options.MarkBots) {
+                    if(options.Enabled(index)) c.Diamond(x+316,y+8,Canvas2D.RankColor(0));
+                    else c.RankStar(0,x+316,y+8);
+                }
+                if(index==Options.CursorStyle) c.Reticle(new Vector2(80+(x+239)*.6f,(y+16)*.6f),options.Reticle,false);
                 if(on) tip=help?"Controller shortcuts":display?"Switch between a window and the full display":isKey?(capture?"Press a key, Delete to clear or Escape to cancel":
                     controls.Pad?"LB / RB to change tabs":"Select the binding to change it"):options.Help[index];
-                if(on&&controls.Pad&&(key==1||key==7)) tip="Hold LT and nudge the right stick for precise aim. Release LT to cast, B cancels.";
-                if(on&&controls.Pad&&key>=12&&key<20) tip="Open the inventory with Y, select a slot, then press X";
-                if(on&&controls.Pad&&key==25) tip="Tap B for mana. While aiming with LT, B cancels the cast instead.";
+                if(on&&controls.Pad) {
+                    if(action>=0) tip="A to rebind. A button already in use swaps assignments. Menus keep their controls.";
+                    if(key==0||key==1) tip="Press A to swap the move and aim sticks.";
+                    if(key==7) tip="A to rebind. Hold to aim freely, release to cast. Cancel with "+controls.Layout.Label(1)+".";
+                    if(key>=12&&key<20) tip="Open inventory with "+controls.Layout.Label(3)+", select a slot, then press X.";
+                    if(key==24) tip="Hold Rotate Right and press Reset Camera. Change those bindings to change this shortcut.";
+                    if(key==25) tip="A to rebind. During ability aiming this button cancels the cast.";
+                    if(padEditing>=0) tip="Press a button, trigger or D-pad direction. Wait "+Mathf.CeilToInt(padDeadline-Time.unscaledTime)+"s to cancel.";
+                }
                 if(limited) {
                     if(on) tip=index==Options.Exalt?"This build has no matching Exalt sprites.":"This graphics chip uses the lightweight classic renderer.";
                     continue;
                 }
                 if(pressed) {
+                    if(action>=0) {
+                        padEditing=action;padDeadline=Time.unscaledTime+7;return;
+                    }
+                    if(controls.Pad&&(key==0||key==1)) { options.Toggle(6);return; }
                     if(help) return;
                     if(display) { ToggleDisplay(); return; }
                     if(isKey) { if(!controls.Pad) editing=key; }
@@ -270,6 +312,13 @@ namespace Tide {
                     }
                 }
             }
+#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
+            if(localGame&&!controls.Pad) {
+                bool logs=Hover(637,562,143,34);
+                c.Label("Server logs",709,570,17,logs?Amber:Silver,true,true);
+                if(logs&&Ready&&controls.Click&&!capture) OpenManager("--logs");
+            }
+#endif
             c.Label(tip,400,479,16,Silver,false,true,735);
             if(capture) return;
             if(Link(count,"continue",400,36,520)||Back) { Go(back); return; }

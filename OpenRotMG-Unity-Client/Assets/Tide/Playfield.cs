@@ -215,6 +215,12 @@ namespace Tide {
                 }
                 c.Label(label.Text,(p.x-c.Origin)/.6f,y-14,24,label.Color,true,true,360);
             }
+            // At zero opacity those players bypass all sprite, label and shadow passes.
+            if(opt.OtherAlpha==0&&opt.Values[Options.PlayersHP]) foreach(Actor a in w.Actors.Values) {
+                if(a==player||!a.Kind.Player||a.Life<=0||a.Stat[0]<=0) continue;
+                Vector2 p=Project(a.X,a.Y);
+                if(p.x>=left-10&&p.x<right+10) HealthBar(a,p.x,p.y);
+            }
             Details(w,pad,opt);
             // Account counters travel with the player. Survival has its own wave HUD.
             Island coast=w as Island;
@@ -239,21 +245,14 @@ namespace Tide {
                 Vector2 p=new Vector2(FocusX,focusY)+new Vector2(pad.ScreenAim.x,pad.ScreenAim.y*PitchCos)*pad.Reach*size;
                 Vector2 origin=new Vector2(FocusX,focusY);
                 Vector2 dir=new Vector2(pad.ScreenAim.x,pad.ScreenAim.y*PitchCos).normalized;
-                bool guided=pad.Pad||pad.TouchAim;
-                int ink=pad.Precision?0xffdc71:guided?0x51fff4:0xffffff;
                 float len=(p-origin).magnitude;
                 float lead=Mathf.Max(size*.6f,16);
-                if(guided&&len>lead+14) {
-                    Vector2 a=origin+dir*lead,b=p-dir*12;
-                    c.Stroke(a,b,1.6f,0x072237,54);
-                    c.Stroke(a,b,.78f,ink,pad.Pad&&opt.Values[20]||pad.Precision?162:96);
+                if(pad.Pad&&opt.Enabled(20)&&len>lead+14) {
+                    Vector2 a=origin+dir*lead,b=p-dir*(opt.Values[4]?13:10);
+                    c.Stroke(a,b,1.9f,0,160);
+                    c.Stroke(a,b,.8f,0xffffff,205);
                 }
-                int arm=opt.Values[4]?6:guided?5:3;
-                if(!pad.TouchAim) for(int j=-1;j<=1;j+=2) {
-                    float x=p.x+j*(arm+2)-arm/2f, y=p.y+j*(arm+2)-arm/2f;
-                    c.BoxAt(x-1,p.y-2,arm+2,4,0x111111); c.BoxAt(p.x-2,y-1,4,arm+2,0x111111);
-                    c.BoxAt(x,p.y-1,arm,2,ink); c.BoxAt(p.x-1,y,2,arm,ink);
-                }
+                if(!pad.TouchAim) c.Reticle(p,opt.Reticle,opt.Values[4]);
             }
             if(left!=0) { c.BoxAt(0,0,left,360,0x080808); c.BoxAt(560,0,80,360,0x080808); }
             // Keep both personal bars in the HUD pass. Other actors retain their world ordering.
@@ -497,10 +496,10 @@ namespace Tide {
             c.Depth=0;
             int extras=c.QuadCount;
             if(a.Stat[29]!=0) Conditions(a,p.x,foot-sh);
+            if(a!=player&&a.Kind.Player) c.FadeFrom(extras,opt.OtherAlpha);
             if(a!=player&&a.Life>0&&a.Stat[0]>0&&
                 (a.Kind.Player&&opt.Values[Options.PlayersHP]||a.Kind.Enemy&&opt.Values[Options.EnemiesHP]))
                 HealthBar(a,p.x,foot);
-            if(a!=player&&a.Kind.Player) c.FadeFrom(extras,opt.OtherAlpha);
         }
         void HealthBar(Actor a,float x,float foot) {
             c.BoxAt(x-10,foot+2,20,4,0x131313);

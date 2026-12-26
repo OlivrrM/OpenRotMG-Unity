@@ -1,6 +1,29 @@
 using UnityEngine;
 
 namespace Tide {
+    // Gameplay uses a permutation of physical inputs. Menu navigation remains
+    // fixed so every layout can still enter settings and recover the defaults.
+    public sealed class PadLayout {
+        public const string Default="0123456789ABCDEF";
+        static readonly string[] names={"A","B","X","Y","LB","RB","Back","Start","LS click","RS click",
+            "D-pad left","D-pad right","D-pad up","D-pad down","LT","RT"};
+        public string Code { get; private set; }
+        public PadLayout() { Code=Default; }
+        public void Load(string code) {
+            Code=Default;
+            if(code==null||code.Length!=Default.Length) return;
+            for(int i=0;i<Default.Length;i++) if(code.IndexOf(Default[i])<0) return;
+            Code=code;
+        }
+        public void Assign(int action,int button) {
+            char[] keys=Code.ToCharArray();
+            int previous=Code.IndexOf(Default[button]);
+            keys[previous]=keys[action]; keys[action]=Default[button];
+            Code=new string(keys);
+        }
+        public int Physical(int action) { return Default.IndexOf(Code[action]); }
+        public string Label(int action) { return names[Physical(action)]; }
+    }
     public class Controls {
         public readonly string[] KeyNames={"Move Up","Move Left","Move Down","Move Right","Rotate Left","Rotate Right","Reset Camera","Use Ability",
             "Escape to Nexus","Interact","Inventory","Health Potion","Slot 1","Slot 2","Slot 3","Slot 4","Slot 5","Slot 6","Slot 7","Slot 8","Chat",
@@ -11,7 +34,10 @@ namespace Tide {
             KeyCode.Alpha5,KeyCode.Alpha6,KeyCode.Alpha7,KeyCode.Alpha8,KeyCode.Return,KeyCode.Equals,KeyCode.Minus,KeyCode.F11,
             KeyCode.None,KeyCode.None,KeyCode.I,KeyCode.None,KeyCode.Slash,KeyCode.Tab,KeyCode.G,KeyCode.PageUp,KeyCode.PageDown,KeyCode.F3,KeyCode.RightBracket,KeyCode.LeftBracket};
         public readonly KeyCode[] Keys=(KeyCode[])defaults.Clone();
-        public Controls() {
+        public readonly PadLayout Layout;
+        public Controls() : this(new PadLayout()) {}
+        public Controls(PadLayout layout) {
+            Layout=layout;
 #if !UNITY_XBOX360 || UNITY_EDITOR
             try {
                 int version=PlayerPrefs.GetInt("Tide.Key.Version",0);
@@ -68,8 +94,8 @@ namespace Tide {
         }
         Vector3 lastMouse;
         float next;
-        int old,oldSide,mapSide;
-        bool held,trigger,hadPad,peopleHeld,mapHeld;
+        int old,oldSide;
+        bool trigger,hadPad;
         public bool Lost,Precision,TouchAim,TouchPointer;
         bool stickActive,cancelCast;
         Vector2 filtered;
@@ -88,6 +114,7 @@ namespace Tide {
                 Reach=Mathf.Min(cursor.magnitude,AimLimit(ScreenAim,pixels,wide,CenterY));
                 return;
             }
+            Reach=limit;
             if(magnitude<.055f) { stickActive=false; return; }
             if(!stickActive) { filtered=input; peak=magnitude;peakTime=0; }
             // Hold the aim on spring return, but allow immediate flicks to new targets.
@@ -96,15 +123,34 @@ namespace Tide {
                 float response=1-Mathf.Exp(-dt*Mathf.Lerp(22,65,Mathf.Clamp01((filtered-input).magnitude*1.8f)));
                 filtered=Vector2.Lerp(filtered,input,response);
                 if(filtered.sqrMagnitude>.0009f) ScreenAim=filtered.normalized;
-                float m=filtered.magnitude;
-                Reach=Mathf.Lerp(.18f,AimLimit(ScreenAim,pixels,wide,CenterY),m*(.65f+.35f*m));
+                Reach=AimLimit(ScreenAim,pixels,wide,CenterY);
                 if(magnitude>=peak||peakTime>=.09f) { peak=magnitude; peakTime=0; }
             }
             peakTime+=dt;
             stickActive=true;
         }
         float poll;
-        static bool Down(int number) { return Input.GetKeyDown((KeyCode)((int)KeyCode.JoystickButton0+number)); }
+        int heldMask,pressedMask;
+        bool inGame;
+        public bool ChatButton;
+        public int PressedButton {
+            get {
+                for(int i=0;i<16;i++) if((pressedMask&(1<<i))!=0) return i;
+                return -1;
+            }
+        }
+        int ButtonBit(int action) { return 1<<(inGame?Layout.Physical(action):action); }
+        bool Down(int action) { return (pressedMask&ButtonBit(action))!=0; }
+        bool Held(int action) { return (heldMask&ButtonBit(action))!=0; }
+        internal void SampleButtons(int buttons,int x,int y,float lt,float rt,bool playing) {
+            if(x!=0) buttons|=1<<(x<0?10:11);
+            if(y!=0) buttons|=1<<(y<0?12:13);
+            if(lt>((heldMask&(1<<14))!=0?.22f:.43f)) buttons|=1<<14;
+            if(rt>((heldMask&(1<<15))!=0?.22f:.43f)) buttons|=1<<15;
+            pressedMask=buttons&~heldMask;
+            heldMask=buttons;
+            inGame=playing;
+        }
         static bool Key(KeyCode k) { return k!=KeyCode.None && Input.GetKeyDown(k); }
         public bool Press(int i) { return Key(Keys[i]); }
         public float CenterY { get { return Centered?195:270; } }
@@ -129,15 +175,15 @@ namespace Tide {
             float px=Axis("TideDX"), py=Axis("TideDY");
             // Resolve diagonal D-pad input once so it cannot zoom and open Players together.
             if(Mathf.Abs(px)>Mathf.Abs(py)) py=0; else px=0;
-            int horizontal=Dir(px);
-            Zoom=playing && horizontal!=mapSide?horizontal:0;
-            mapSide=horizontal;
+            int bits=0;
+            for(int j=0;j<10;j++) if(Input.GetKey((KeyCode)((int)KeyCode.JoystickButton0+j))) bits|=1<<j;
+            SampleButtons(bits,Dir(px),Dir(py),Axis("TideLT"),Axis("TideRT"),playing);
+            Zoom=!playing?0:Down(10)?-1:Down(11)?1:0;
             if(playing && (Key(Keys[21])||Key(KeyCode.KeypadPlus))) Zoom=1;
             if(playing && (Key(Keys[22])||Key(KeyCode.KeypadMinus))) Zoom=-1;
-            People=playing && py<-.55f && !peopleHeld;
-            peopleHeld=py<-.55f;
-            MapPeople=playing && py>.55f && !mapHeld;
-            mapHeld=py>.55f;
+            People=playing&&Down(12);
+            MapPeople=playing&&Down(13);
+            ChatButton=playing&&Down(6);
             bool dpad=Dir(px)!=0||Dir(py)!=0;
             int dir=dpad?Dir(py):Mathf.Abs(l.y)>=Mathf.Abs(l.x)?Dir(l.y):0;
             int horiz=dpad?Dir(px):dir==0?Dir(l.x):0;
@@ -151,9 +197,7 @@ namespace Tide {
             if(Key(KeyCode.DownArrow)||Key(KeyCode.S)) Step=1;
             if(Key(KeyCode.LeftArrow)||Key(KeyCode.A)) Side=-1;
             if(Key(KeyCode.RightArrow)||Key(KeyCode.D)) Side=1;
-            bool rt=Axis("TideRT")>(held?.22f:.43f);
-            bool lt=Axis("TideLT")>(trigger?.22f:.43f);
-            held=rt;
+            bool rt=Held(15),lt=Held(14);
             Click=Input.GetMouseButtonDown(0);
             if(Click||!Input.GetMouseButton(0)) callingPortal=false;
             Vector3 pos=Input.mousePosition;
@@ -162,8 +206,7 @@ namespace Tide {
             Vector3 view=cam.ScreenToWorldPoint(pos);
             Pointer=new Vector2(view.x,360-view.y);
             OverPanel=playing && (Pointer.x>=(wide?520:440)||Pointer.x<(wide?0:80)||Pointer.y<0||Pointer.y>=360);
-            if(r.sqrMagnitude>0||l.sqrMagnitude>0||rt||lt||Down(0)||Down(7)||px!=0||py!=0) Pad=true;
-            if(Down(1)||Down(2)||Down(3)||Down(4)||Down(5)||Down(6)||Down(8)||Down(9)) Pad=true;
+            if(r.sqrMagnitude>0||l.sqrMagnitude>0||heldMask!=0) Pad=true;
             if(Input.inputString.Length>0 || Key(KeyCode.Escape)||Key(KeyCode.UpArrow)||Key(KeyCode.DownArrow)) Pad=false;
 #if UNITY_XBOX360 && !UNITY_EDITOR
             Pad=true;
@@ -177,11 +220,11 @@ namespace Tide {
                 KeyboardMove=Confuse(KeyboardMove);
             }
             if(playing) {
-                bool centerChord=Input.GetKey(KeyCode.JoystickButton5)&&Down(9);
+                bool centerChord=Held(5)&&Down(9);
                 if(Press(24)||centerChord) Centered=!Centered;
                 if(Press(26)) AutoFire=!AutoFire;
-                float turn=(Input.GetKey(Keys[5])||Input.GetKey(KeyCode.JoystickButton5)?1:0)
-                    -(Input.GetKey(Keys[4])||Input.GetKey(KeyCode.JoystickButton4)?1:0);
+                float turn=(Input.GetKey(Keys[5])||Held(5)?1:0)
+                    -(Input.GetKey(Keys[4])||Held(4)?1:0);
                 Rotation=fixedCamera?ResetAngle:Turn(Rotation,confused?-turn:turn,Time.unscaledDeltaTime);
                 if(Key(Keys[6])||Down(9)&&!centerChord) Rotation=ResetAngle;
                 Move=Rotate(Move,-Rotation);
@@ -234,7 +277,7 @@ namespace Tide {
             "Teleport Guard","Default Camera Angle","Ally Projectiles","Outlines","Glow","Hit Particles","Effects","Flashing",
             "Damage Colours","Player Health Bars","Enemy Health Bars","Bar Numbers","Center On Player","Show Tips","Show Trade Request Panel",
             "Show Guild Invite Panel","Contextual Click","Double Click for Gold","Right-Click Ability","Bag Swap",
-            "Zoom Out","Other Players","Frame Rate","Minimap Bags"};
+            "Zoom Out","Other Players","Frame Rate","Minimap Bags","Cursor"};
         public readonly string[] Help={
             "Lighting, reflections, shadows and color grading",
             "See more of the surrounding terrain",
@@ -261,7 +304,7 @@ namespace Tide {
             "Use Exalt artwork where available. Unmatched sprites keep their original art.",
             "Block abilities to keep the Mundane fame bonus.","Block inventory potions to keep the Thirsty fame bonus.",
             "Show fame and gold gains above your character, like XP.",
-            "Replace a bot's star with a teal diamond using the server's /who list.",
+            "Show a diamond in the usual rank color for bots confirmed by the server.",
             "Block player teleports to keep Boots on the Ground.",
             "Set the camera angle for new games and camera resets.",
             "Show shots from other players.",
@@ -284,17 +327,20 @@ namespace Tide {
             "Increase the visible area around your character.",
             "Set the opacity of other players and their names.",
             "Choose a frame rate limit. Device and display limits still apply.",
-            "Choose the lowest bag rarity shown on the minimap."
+            "Choose the lowest bag rarity shown on the minimap.",
+            "Choose an aiming cursor for mouse, controller and touch."
         };
         // Keep the retired graphics bits reserved for existing profiles.
         public const int Legacy=25,ProjectileGlow=26,Maxed=27,ClassicChat=28,FameRanks=29,LegacySounds=30,LegacyMenus=31,Exalt=32,
             Mundane=33,Thirsty=34,FameGain=35,MarkBots=36,
             TeleportGuard=37,Angle=38,Allies=39,Outlines=40,Glow=41,Hits=42,Effects=43,Flashing=44,
             DamageColours=45,PlayersHP=46,EnemiesHP=47,Numbers=48,Center=49,Tips=50,Trades=51,Guilds=52,
-            Context=53,DoubleGold=54,RightClick=55,BagSwap=56,ZoomOut=57,Opacity=58,Fps=59,Bags=60,Count=61;
+            Context=53,DoubleGold=54,RightClick=55,BagSwap=56,ZoomOut=57,Opacity=58,Fps=59,Bags=60,CursorStyle=61,Count=62;
         static readonly int[] opacity={100,75,50,25,10,0}, rates={60,120,144,240};
         static readonly string[] bagNames={"Brown+","Purple+","Blue+","Cyan+","White","Off"};
-        static readonly int[] sizes={5,6,4,6};
+        static readonly string[] cursorNames={"Flash","Cross","Diamond","Dot","Open Ring"};
+        static readonly int[] sizes={5,6,4,6,cursorNames.Length};
+        public int Reticle { get { return Choice(CursorStyle); } }
         int Choice(int i) { return ((profile.Choices>>(3*(i-ZoomOut)))&7)%sizes[i-ZoomOut]; }
         public int OtherAlpha { get { return opacity[Choice(Opacity)]*255/100; } }
         public int FrameRate { get { return rates[Choice(Fps)]; } }
@@ -307,13 +353,14 @@ namespace Tide {
                 case Opacity:return opacity[Choice(i)]+"%";
                 case Fps:return FrameRate.ToString();
                 case Bags:return bagNames[BagLevel];
+                case CursorStyle:return cursorNames[Reticle];
                 default:return Enabled(i)?"On":"Off";
             }
         }
         public void Defaults(bool pad) {
             System.Array.Clear(Values,0,Count);
             Values[8]=!pad&&!TouchDeck.Mobile;
-            profile.MenuParts=15;profile.Choices=0;
+            profile.MenuParts=15;profile.Choices=0;profile.Buttons.Load(PadLayout.Default);
             SetTouchZoom(0);SaveOptions();
         }
         // Keep bit 32 reserved so v0.6.3 profiles still load on every platform.
@@ -329,7 +376,7 @@ namespace Tide {
             SaveOptions();
         }
         // Default-on options store the opt-out bit, including on pre-existing profiles.
-        public bool Enabled(int i) { return Values[i]^(i>=7&&i<=15||i==19||i==ProjectileGlow||i>=Allies&&i<=Flashing||i==Center||i>=Trades&&i<=Context||i==RightClick||i==BagSwap); }
+        public bool Enabled(int i) { return Values[i]^(i>=7&&i<=15||i==19||i==20||i==ProjectileGlow||i>=Allies&&i<=Flashing||i==Center||i>=Trades&&i<=Context||i==RightClick||i==BagSwap); }
         public readonly bool[] Values=new bool[Count];
         public int ZoomSteps;
         public float Scale { get { return Mathf.Clamp((Values[1]?20:30)+5*ZoomSteps,20,50)/(1+.5f*Choice(ZoomOut)); } }

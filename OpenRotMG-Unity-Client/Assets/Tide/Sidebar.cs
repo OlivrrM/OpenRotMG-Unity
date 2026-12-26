@@ -35,27 +35,43 @@ namespace Tide {
             if(row<0||row>=3) return -1;
             return 2+2*(int)row+(x>=100?1:0);
         }
-        void StatTooltip(float py) {
-            int i=statFocus;
+        static readonly string[] statNames={"Hit Points","Magic Points","Attack","Defense","Speed","Dexterity","Vitality","Wisdom"};
+        static readonly string[] statHelp={
+            "Your health. If it reaches zero,\nyour character dies.",
+            "Using your class ability costs\nmagic points.",
+            "This stat increases the amount\nof damage done.",
+            "This stat decreases the amount\nof damage taken.",
+            "This stat increases the speed at\nwhich the character moves.",
+            "This stat increases the speed at\nwhich the character attacks.",
+            "This stat increases the speed at\nwhich hit points are recovered.",
+            "This stat increases the speed at\nwhich magic points are recovered."
+        };
+        static readonly string[][] statLines=System.Array.ConvertAll(statHelp,delegate(string s){return s.Split('\n');});
+        void StatTooltip(float py,int i) {
             if(i<0) return;
             int bonus=player.Stat[WorldPack.Boosts[i]];
-            int h=bonus==0?72:92,y=(int)py-h/2;
-            int value=WorldPack.BaseStat(player.Stat,i),cap=classStats.Limit[i];
-            c.PanelShadow(-164,y,160,h);
-            c.Bevel(-164,y,160,h,0x9b9b9b,4);
-            c.Bevel(-163,y+1,158,h-2,Dark,4);
+            int h=84+(classStats==null?0:bonus==0?54:74),y=(int)py-h/2;
+            const int x=-216;
+            c.PanelShadow(x,y,212,h);
+            c.Bevel(x,y,212,h,0x9b9b9b,4);
+            c.Bevel(x+1,y+1,210,h-2,Dark,4);
             bool legacy=c.Legacy;
             c.Legacy=false;
-            c.Label(c.Catalog.Label(player.Type),-84,y+6,16,0xffffff,true,true,144);
-            c.Label("Base "+statLabels[i],-153,y+27,14,Gray,false,false,65);
-            c.Label(value+"/"+cap,-50,y+25,16,value>=cap?MaxGold:0xffffff,true,true,72);
-            if(bonus!=0) {
-                c.Label("Equipment",-153,y+47,14,Gray,false,false,95);
-                c.Label((bonus>0?"+":"")+bonus,-32,y+46,14,bonus>0?0x81dc52:0xff7777,true,true,42);
-                y+=20;
+            c.Label(statNames[i],x+10,y+9,18,0xffffff,true,false,192);
+            for(int j=0;j<2;j++) c.Label(statLines[i][j],x+10,y+43+17*j,14,Gray,false,false,193);
+            if(classStats!=null) {
+                int value=WorldPack.BaseStat(player.Stat,i),cap=classStats.Limit[i];
+                c.RectAt(x+10,y+83,192,2,0x191919);
+                c.Label("Base "+statLabels[i],x+10,y+90,14,Gray,false,false,105);
+                c.Label(value+"/"+cap,-57,y+89,16,value>=cap?MaxGold:0xffffff,true,true,90);
+                if(bonus!=0) {
+                    c.Label("Equipment",x+10,y+110,14,Gray,false,false,105);
+                    c.Label((bonus>0?"+":"")+bonus,-57,y+110,14,bonus>0?0x81dc52:0xff7777,true,true,62);
+                    y+=20;
+                }
+                c.Label(i==0?"Life pots to max":i==1?"Mana pots to max":"Potions to max",x+10,y+110,14,Gray,false,false,132);
+                c.Label(classStats.PotionsToMax(player.Stat,i).ToString(),-57,y+110,14,0xffffff,true,true,44);
             }
-            c.Label(i==0?"Life pots to max":i==1?"Mana pots to max":"Potions to max",-153,y+47,14,Gray,false,false,105);
-            c.Label(classStats.PotionsToMax(player.Stat,i).ToString(),-32,y+46,14,0xffffff,true,true,32);
             c.Legacy=legacy;
         }
         // Keep the divider and count aligned across both columns, even in the bitmap font.
@@ -196,7 +212,7 @@ namespace Tide {
             bool hover=!pad.Pad&&PortalButton(px,py);
             c.Label(title,14,508,14,hover?GoldText:0xffffff,true,false,169-width);
             c.Bevel(186-width,504,width,24,hover?GoldText:0xffffff,3);
-            c.Label(pad.Pad?"Enter [A]":"Enter",186-width/2,508,14,0x292929,true,true,width-4,false);
+            c.Label(pad.Pad?"Enter ["+pad.Layout.Label(0)+"]":"Enter",186-width/2,508,14,0x292929,true,true,width-4,false);
         }
         // Lay out on item/slot changes only, even when the pointer is moving.
         readonly string[] tipText=new string[32];
@@ -257,8 +273,8 @@ namespace Tide {
             int gear=w.EquipmentSlot(k);
             bool unusable=!k.InventoryUse&&k.Slot!=0&&gear<0;
             bool equipped=hover>=0&&hover<4;
-            if(item!=tipItem||hover!=tipSlot||player.Type!=tipClass||pad.Pad!=tipPad||tipKey!=(int)pad.Keys[7]) {
-                tipItem=item;tipSlot=hover;tipClass=player.Type;tipPad=pad.Pad;tipKey=(int)pad.Keys[7];
+            if(item!=tipItem||hover!=tipSlot||player.Type!=tipClass||pad.Pad!=tipPad||tipKey!=(pad.Pad?pad.Layout.Physical(14):(int)pad.Keys[7])) {
+                tipItem=item;tipSlot=hover;tipClass=player.Type;tipPad=pad.Pad;tipKey=(pad.Pad?pad.Layout.Physical(14):(int)pad.Keys[7]);
                 tipCount=0;
                 if(d!=null&&!string.IsNullOrEmpty(d.Description)) TipLine(d.Description);
                 int desc=tipCount;
@@ -302,7 +318,7 @@ namespace Tide {
                         hover>=0?"Double-Click or Shift-Click on item to use":
                         k.PetType!=0?"Double-Click to take":"Double-Click to take & Shift-Click to use",0xffffff);
                 } else if(offer==null&&hover<0) TipLine(pad.Pad?"Press X to take":"Double-Click to take",0xffffff);
-                else if(hover==1) TipLine("Press ["+(pad.Pad?"LT":Harbour.KeyName(pad.Keys[7]))+"] in world to use",0xffffff);
+                else if(hover==1) TipLine("Press ["+(pad.Pad?pad.Layout.Label(14):Harbour.KeyName(pad.Keys[7]))+"] in world to use",0xffffff);
                 if(tipCount==end+1&&tipText[end]==null) tipCount=end;
             }
             float h=62;
@@ -407,8 +423,8 @@ namespace Tide {
             float px=(pad.Pointer.x-right)/.6f,py=pad.Pointer.y/.6f;
             MapBox(w,pad);
             UpdateCaps();
-            statFocus=classStats!=null&&!pad.Pad&&InventoryIndex<0&&HeldIndex<0
-                ?HoverStat(px,py,c.Legacy):-1;
+            int hoveredStat=MapHover&&!pad.Pad&&InventoryIndex<0&&HeldIndex<0?HoverStat(px,py,c.Legacy):-1;
+            statFocus=classStats==null?-1:hoveredStat;
             if(c.Legacy) VintagePanel(pad,px,py);
             else {
                 c.Portrait(player.Type,10,204,20,previewClothing,previewTrim);
@@ -458,7 +474,7 @@ namespace Tide {
                 c.Label(portal.Name==""?c.Catalog.Label(portal.Type):portal.Name,100,521,18,0xffffff,true,true,178);
                 int width=pad.Pad?92:56;
                 c.Bevel(100-width/2,561,width,28,0xffffff,4);
-                c.Label(pad.Pad?"Enter [A]":"Enter",100,566,16,0x292929,true,true,width-5,false);
+                c.Label(pad.Pad?"Enter ["+pad.Layout.Label(0)+"]":"Enter",100,566,16,0x292929,true,true,width-5,false);
             } else if(service!=null) {
                 ServicePanel(service,pad);
                 if(MapHover&&!pad.Pad&&!pad.TouchAim&&InventoryIndex<0&&HeldIndex<0&&
@@ -477,7 +493,7 @@ namespace Tide {
             int item=hover>=0?player.Stat[8+hover]:loot>=0&&bag!=null?bag.Stat[8+loot]:-1;
             if(item>=0) ItemTooltip(w,pad,item,hover,InventoryIndex>=0?322+44*(InventoryIndex/4):py-50);
             else if(shop!=null) ItemTooltip(w,pad,shop.Stat[34],ShopPreview,py-50,shop);
-            else StatTooltip(py);
+            else StatTooltip(py,hoveredStat);
             c.Origin=80;
         }
     }

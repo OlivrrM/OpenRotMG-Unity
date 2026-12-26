@@ -74,13 +74,16 @@ namespace Tide {
         // A bilinear lookup gives both the local material coverage and the colour
         // of the adjacent shore. Empty and liquid cells contribute no land colour.
         public static bool LabLiquid(int id) { return id==0xa9||id==0xa7||id==0x82||id==0x83; }
+        internal static int TerrainIndex(int x,int y) {
+            return (x&(TerrainSpan-1))+TerrainSpan*(y&(TerrainSpan-1));
+        }
         public void SetTerrain(int x,int y,int tile,bool water,bool lava) {
-            int i=(x&(TerrainSpan-1))+TerrainSpan*(y&(TerrainSpan-1));
+            int i=TerrainIndex(x,y);
             // Blue encodes ordinary water depth in 45..221. The endpoints
             // mark the green and blue Lab vats, including the no-slow tiles.
             int depth=!water?0:tile==0xa9||tile==0x82?0:tile==0xa7||tile==0x83?255:
                 tile==0xb3||tile==0x73?45:tile==0xb2?118:221;
-            // Alpha is reflectivity. Vats still drive the liquid simulation and bank mask.
+            // Alpha is reflectivity on water, occlusion on land. Vats still drive the liquid simulation and bank mask.
             terrainMask[i]=new Color32((byte)(water?255:0),(byte)(lava?255:0),(byte)depth,
                 (byte)(water&&!LabLiquid(tile)?255:0));
             Definition bank=water||lava||tile<0||tile>=253?null:Catalog.Find(-1-tile);

@@ -4,17 +4,18 @@ using Tide.Net;
 namespace Tide {
     public sealed partial class Painter {
         void ServicePanel(Actor npc,Controls pad) {
+            string shortcut=pad.Pad?" ["+pad.Layout.Label(0)+"]":"";
             if(npc.Type==0x1cb) {
                 c.Label("Open RotMG Gold",100,521,18,0xffffff,true,true,184);
-                int goldWidth=pad.Pad?114:80;
+                int goldWidth=shortcut.Length>6?184:pad.Pad?114:80;
                 c.Bevel(100-goldWidth/2,561,goldWidth,28,0xffffff,4);
-                c.Label(pad.Pad?"Get Gold [A]":"Get Gold",100,566,16,0x292929,true,true,goldWidth-5,false);
+                c.Label("Get Gold"+shortcut,100,566,16,0x292929,true,true,goldWidth-5,false);
                 return;
             }
             if(GuildRoll.IsService(npc.Type)) {
                 c.Label(c.Catalog.Label(npc.Type),100,518,18,0xffffff,true,true,182);
-                c.Bevel(36,554,128,32,0xffffff,5);
-                c.Label((npc.Type>=0x736?"Upgrade":"Guild")+(pad.Pad?" [A]":""),100,561,16,0x292929,true,true,120,false);
+                c.Bevel(shortcut.Length>6?8:36,554,shortcut.Length>6?184:128,32,0xffffff,5);
+                c.Label((npc.Type>=0x736?"Upgrade":"Guild")+shortcut,100,561,16,0x292929,true,true,shortcut.Length>6?176:120,false);
                 return;
             }
             bool vault=npc.Type==0x505,merchant=npc.Type==0x1ca||vault,rename=npc.Type==0x1dc;
@@ -34,7 +35,7 @@ namespace Tide {
                 c.RankStar(npc.Stat[45],165,558,16,false);
                 return;
             }
-            if(pad.Pad) action+=" [A]";
+            action+=shortcut;
             if(price>0) action+=" for "+price;
             // Measure the caption and currency as a group, with room for the
             // controller hint and the wider lettering in the legacy HUD.

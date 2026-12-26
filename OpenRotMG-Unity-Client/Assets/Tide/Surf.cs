@@ -7,7 +7,8 @@ namespace Tide {
         Texture2D wakes;
         readonly Color32[] slopes=new Color32[WaveField.N*WaveField.N];
         public void Occluder(int x,int y) {
-            terrainMask[(x&63)+64*(y&63)].a=255;
+            int i=TerrainIndex(x,y);
+            if(terrainMask[i].r==0&&terrainMask[i].g==0) terrainMask[i].a=255;
         }
         static byte Channel(float x) { return (byte)Mathf.Clamp(128+195*x,0,255); }
         public void Waves(WaveField field) {

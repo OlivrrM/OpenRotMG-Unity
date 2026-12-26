@@ -3,6 +3,44 @@ using Tide.Net;
 
 namespace Tide {
     public sealed partial class Canvas2D {
+        // The white stroke and its black keyline share a centre on every device.
+        // Make a continuous annulus so joins stay clean even at low resolutions.
+        void CursorRing(Vector2 center,float radius,float width,int sides,int ink) {
+            Vector2 prev=Vector2.right;
+            for(int j=1;j<=sides;j++) {
+                Vector2 dir=Controls.Rotate(Vector2.right,2*Mathf.PI*j/sides);
+                int q=count;
+                BoxAt(80,0,1,1,ink);
+                if(count==q) return;
+                for(int k=0;k<4;k++) {
+                    Vector2 v=center+(k==0||k==3?prev:dir)*(radius+(k<2?.5f:-.5f)*width);
+                    vertices[q+k]=new Vector3(v.x,360-v.y,Depth);
+                }
+                prev=dir;
+            }
+        }
+        public void Reticle(Vector2 p,int style,bool large) {
+            float s=large?1.4f:1;
+            for(int layer=0;layer<2;layer++) {
+                float edge=layer==0?.6f:0;
+                float width=(1.2f+2*edge)*s;
+                int ink=layer==0?0:0xffffff;
+                if(style==0||style==4) CursorRing(p,5.15f*s,width,32,ink);
+                if(style==2) CursorRing(p,6.3f*s,width,4,ink);
+                if(style==0||style==1) {
+                    float end=(7.35f+edge)*s,gap=(style==0?0:2.6f-edge)*s;
+                    for(int i=-1;i<=1;i+=2) {
+                        float start=i<0?-end:gap;
+                        BoxAt(p.x+start,p.y-width*.5f,end-gap,width,ink);
+                        BoxAt(p.x-width*.5f,p.y+start,width,end-gap,ink);
+                    }
+                }
+                if(style==2||style==3) {
+                    float half=((style==3?1.65f:.85f)+edge)*s;
+                    BoxAt(p.x-half,p.y-half,2*half,2*half,ink);
+                }
+            }
+        }
         public void Soft(float cx,float cy,float w,float h,int alpha,int color=0,float angle=0) {
             int i=count;
             BoxAt(cx-w*.5f,cy-h*.5f,w,h,color,alpha,5);
@@ -80,12 +118,9 @@ namespace Tide {
         public bool BotMarks;
         public void PlayerRank(Actor who,float x,float y) {
             if(BotMarks&&who!=null&&who.IsBot) {
-                for(int j=-7;j<=7;j++) {
-                    int half=7-Mathf.Abs(j);
-                    RectAt(x+7-half,y+7+j,half*2+3,1.2f,0x10222b);
-                    if(half>0) RectAt(x+8-half,y+7+j,half*2+1,1.2f,j<0?0x8effef:0x29cfbf);
-                }
-                return;
+                int rank=who.Badge;
+                int color=FameRanks?(rank==0?0xbfc3ce:metalColors[(rank-1)/9]):RankColor(who.Stat[30]);
+                Diamond(x,y,color);return;
             }
             if(!FameRanks) { RankStar(who.Stat[30],x,y);return; }
             Soft(Origin+(x+8)*Unit,(y+8)*Unit,16,16,225);
@@ -105,8 +140,19 @@ namespace Tide {
             Insignia(rank,x+3,8,20);
             Label(title,x+26,9,16,rank==0?0xbfc3ce:metalColors[(rank-1)/9]);
         }
+        public void Diamond(float x,float y,int color) {
+            Soft(Origin+(x+8)*Unit,(y+8)*Unit,16,16,235);
+            Bevel(x,y,16,16,0x121212,4,140);
+            // One rotated solid quad gives all four corners a single tip at any HUD scale.
+            const float side=11f*.70710678f;
+            Region(2,18,1,1,Origin+(x+8-side*.5f)*Unit,(y+8-side*.5f)*Unit,
+                side*Unit,side*Unit,color,255,0,false,false,Mathf.PI*.25f);
+        }
+        public static int RankColor(int stars) {
+            return stars==-2?0x373737:stars<0?0xaaaaaa:stars<13?0x8a98de:stars<26?0x314ddb:stars<39?0xc1272d:stars<52?0xf7931e:stars<65?0xffff00:0xffffff;
+        }
         public void RankStar(int stars,float x,float y,float diameter=16,bool backing=true) {
-            int color=stars==-2?0x373737:stars<0?0xaaaaaa:stars<13?0x8a98de:stars<26?0x314ddb:stars<39?0xc1272d:stars<52?0xf7931e:stars<65?0xffff00:0xffffff;
+            int color=RankColor(stars);
             if(backing) {
                 Soft(Origin+(x+diameter*.5f)*Unit,(y+diameter*.5f)*Unit,diameter,diameter,235);
                 Bevel(x,y,diameter,diameter,0x121212,4,140);
@@ -390,6 +436,7 @@ namespace Tide {
                 float y=baseY-row*lineHeight;
                 if(x>start) {
                     if(c.FameRanks||c.BotMarks&&m.Speaker!=null&&m.Speaker.IsBot) c.PlayerRank(m.Speaker,start,y);
+                    else if(c.BotMarks&&w is Session&&((Session)w).BotNamed(m.Name)) c.Diamond(start,y,Canvas2D.RankColor(m.Stars));
                     else c.RankStar(m.Stars,start,y);
                 }
                 if(!sys) {

@@ -100,7 +100,7 @@ namespace Tide {
             cam.clearFlags=CameraClearFlags.SolidColor; cam.backgroundColor=Color.black;
             cam.orthographic=true; cam.orthographicSize=180; cam.farClipPlane=1800;
             gameObject.AddComponent<AudioListener>();
-            profile.Begin(); controls=new Controls(); options=new Options(profile);
+            profile.Begin(); controls=new Controls(profile.Buttons); options=new Options(profile);
             controls.Centered=options.Enabled(Options.Center);controls.Rotation=options.CameraAngle;
             types=new Types(Resources.Load<TextAsset>("Types").bytes);
             c=new C(new GameObject("Coast"));
@@ -132,7 +132,7 @@ namespace Tide {
             fromChat=false;
             if(destination==Page.Online) remember=false;
             if(destination==Page.Pause&&!controls.Pad) { back=Page.Playing; destination=Page.Options; }
-            editing=-1; tapOwner=null;
+            editing=padEditing=-1; tapOwner=null;
             drag=-1; dragOwner=null; holder=null; page=destination; selected=destination==Page.Classes?2:0; blocked=true; slot=-1; changed=Time.frameCount;
             legacySettings=menuDetails=false;
             if(page==Page.Title) moreTitle=false;
@@ -220,7 +220,7 @@ namespace Tide {
             status=action==""?"Requesting character list":"Updating character list";
             string endpoint=action==""?Account.Api:"https://game.openrotmg.org/legacy-api/"+action;
             if(localGame) {
-                if(localKey==null || password!="" || action!=""&&action!="native-char/delete") { Fail("Unsupported singleplayer request."); return; }
+                if(localKey==null || action!=""&&action!="native-char/delete") { Fail("Unsupported singleplayer request."); return; }
                 endpoint="http://127.0.0.1:"+localHttp+"/legacy-api/"+(action==""?"native-char/list":action);
             }
             bool buy=action=="account/purchaseCharSlot";
@@ -399,7 +399,7 @@ namespace Tide {
             if(page==Page.Playing && remote!=null && accepting && (Input.GetKeyDown(KeyCode.P)||controls.People))
                 OpenPlayers();
             if(page==Page.Playing && remote!=null && accepting && controls.MapPeople) ShowTargets(Vector2.zero,true);
-            if(accepting && page==Page.Playing && remote!=null && (touch.Chat||controls.Press(20)||controls.Press(28)||controls.Press(29)||controls.Press(30)||Input.GetKeyDown(KeyCode.JoystickButton6))) {
+            if(accepting && page==Page.Playing && remote!=null && (touch.Chat||controls.Press(20)||controls.Press(28)||controls.Press(29)||controls.Press(30)||controls.ChatButton)) {
                 line=controls.Press(28)?"/":controls.Press(29)?"/tell ":controls.Press(30)?"/guild ":""; Go(Page.Chat);
             }
             if(page==Page.Playing && accepting && world!=null && world.Me!=null) {
@@ -724,22 +724,39 @@ namespace Tide {
             controls.Quick=false;
             touch.Clear();
             touch.Begin(controls);
-            touch.Finger(3,touch.StickPoint(true,Vector2.right),TouchPhase.Began,true,controls,options);
-            for(int j=0;j<25;j++) touch.Apply(controls,options,true,false,.05f);
-            if(controls.Shoot||!controls.OverPanel||controls.Pointer.x<440) throw new InvalidOperationException("Cursor HUD");
-            Vector2 stopped=touch.Cursor;
-            touch.Finger(3,touch.StickPoint(true,Vector2.right),TouchPhase.Ended,true,controls,options);
+            Vector2 startPad=touch.StickPoint(true,Vector2.zero);
+            Vector2 beforeTouch=touch.Cursor;
+            touch.FingerAt(3,startPad,TouchPhase.Began,true,controls,0);
+            if(!controls.Click||!controls.TouchPointer) throw new InvalidOperationException("Right pad mouse down");
             touch.Begin(controls);
-            touch.Finger(5,touch.StickPoint(true,Vector2.zero),TouchPhase.Began,true,controls,options);
-            touch.Finger(5,touch.StickPoint(true,Vector2.zero),TouchPhase.Ended,true,controls,options);
+            touch.FingerAt(3,startPad+Vector2.right*10,TouchPhase.Moved,true,controls,.1f);
+            if(touch.Cursor!=beforeTouch) throw new InvalidOperationException("Touch moved during tap");
+            touch.FingerAt(3,startPad+Vector2.right*30,TouchPhase.Moved,true,controls,.2f);
+            if(touch.Cursor!=beforeTouch+Vector2.right*30) throw new InvalidOperationException("Relative aim ratio");
+            Vector2 stopped=touch.Cursor;
+            for(int j=0;j<25;j++) touch.Apply(controls,options,true,false,.05f);
+            if(touch.Cursor!=stopped||!controls.TouchPointer||controls.Click) throw new InvalidOperationException("Held thumb drift");
+            touch.FingerAt(3,startPad+Vector2.right*300,TouchPhase.Moved,true,controls,.3f);
+            touch.Apply(controls,options,true,false,.01f);
+            if(controls.Shoot||!controls.OverPanel||controls.Pointer.x<440) throw new InvalidOperationException("Cursor HUD");
+            stopped=touch.Cursor;
+            touch.Finger(3,startPad,TouchPhase.Ended,true,controls,options);
+            if(controls.TouchPointer) throw new InvalidOperationException("Stick release");
+            touch.Begin(controls);
+            touch.Finger(5,startPad,TouchPhase.Began,true,controls,options);
+            touch.Finger(5,startPad,TouchPhase.Ended,true,controls,options);
             touch.Apply(controls,options,true,false,.02f);
             if(!controls.Click||touch.Cursor!=stopped||controls.Pointer!=stopped) throw new InvalidOperationException("Cursor HUD click");
             touch.Layout(true,853);
             touch.Begin(controls);
-            touch.Finger(3,touch.StickPoint(true,Vector2.left),TouchPhase.Began,true,controls,options);
+            startPad=touch.StickPoint(true,Vector2.zero);
+            touch.FingerAt(3,startPad,TouchPhase.Began,true,controls,0);
+            touch.FingerAt(3,startPad+Vector2.left*100,TouchPhase.Moved,true,controls,.2f);
             touch.Finger(7,touch.StickPoint(false,Vector2.up),TouchPhase.Began,true,controls,options);
-            for(int j=0;j<10;j++) touch.Apply(controls,options,true,false,.05f);
+            touch.Apply(controls,options,true,false,.05f);
             if(!controls.Shoot||controls.Move.magnitude<.5f||controls.Pointer.x>=440) throw new InvalidOperationException("Portrait sticks");
+            touch.FingerAt(3,startPad,TouchPhase.Canceled,true,controls,.4f);
+            if(!touch.Aborted||controls.TouchPointer||controls.Click) throw new InvalidOperationException("Canceled cursor drag");
             touch.Layout(false,360);
             touch.Begin(controls);
             touch.Apply(controls,options,true,false,.016f);
@@ -1039,6 +1056,14 @@ namespace Tide {
             if(oldOptions.Values[Options.Legacy]||oldOptions.Values[0]||oldOptions.Values[Options.Maxed]||
                 oldOptions.Values[Options.ClassicChat]||oldOptions.Values[Options.FameRanks])
                 throw new InvalidOperationException("Retired graphics preferences");
+            var layoutTest=new PadLayout();
+            layoutTest.Assign(2,15);
+            if(layoutTest.Physical(2)!=15||layoutTest.Physical(15)!=2||!oldOptions.Enabled(20)) throw new InvalidOperationException("Controller defaults");
+            oldOptions.Toggle(20);
+            if(oldOptions.Enabled(20)) throw new InvalidOperationException("Aim guide off");
+            oldOptions.Toggle(20);
+            for(int j=0;j<128;j++) if(Canvas2D.TerrainIndex(44,j)!=44+128*j)
+                throw new InvalidOperationException("Terrain occlusion address");
             if(!oldOptions.Enabled(Options.ProjectileGlow)||GraphicsCount()!=rows[3].Length-1)
                 throw new InvalidOperationException("Glow preference migration or visibility");
             oldOptions.Toggle(Options.ProjectileGlow);

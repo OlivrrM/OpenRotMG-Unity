@@ -24,70 +24,102 @@ namespace Tide {
             soloBots=Mathf.Clamp(PlayerPrefs.GetInt(BotKey,0),0,BotLimit);
             Go(Page.SoloSettings);selected=1;
         }
+        Process preferences;
+        string SoloFolder { get { return soloReview?testState:Path.Combine(Application.persistentDataPath,"Singleplayer"); } }
+        string AssistantPath {
+            get {
+#if UNITY_EDITOR
+                string root=Path.GetFullPath(Application.dataPath+"/../../Builds/Windows");
+#else
+                string root=Path.GetDirectoryName(Application.dataPath);
+#endif
+                return Path.Combine(root,"Singleplayer/OpenRotMG-Manager.exe");
+            }
+        }
+        void OpenManager(string section) {
+            try {
+                if(preferences!=null&&!preferences.HasExited) return;
+                var app=new Process();
+                app.StartInfo.FileName=AssistantPath;
+                app.StartInfo.WorkingDirectory=Path.GetDirectoryName(AssistantPath);
+                app.StartInfo.UseShellExecute=false;
+                app.StartInfo.Arguments=section+" \""+SoloFolder+"\" "+soloBots;
+                if(!app.Start()) throw new IOException();
+                if(section=="--logs") app.Dispose();
+                else preferences=app;
+            } catch(Exception) { Fail("Cannot open the singleplayer manager. Extract the complete Windows build."); }
+        }
+        void PlayLocal(string session) {
+            if(!review) { PlayerPrefs.SetInt(BotKey,soloBots);PlayerPrefs.Save(); }
+            StartLocal(session);
+        }
         void SoloSettings() {
-            Panel("Singleplayer","Play on your own or add adventurers to your local world.");
-            Move(3);
-            bool less=Hover(386,218,56,50),more=Hover(574,218,56,50);
-            bool hit=Select(0,Hover(168,218,462,50));
+            Panel("Singleplayer","Play on your own or invite friends on your local network.");
+            if(preferences!=null) {
+                if(!preferences.HasExited) {
+                    c.Label("Singleplayer settings are open in another window.",400,284,20,Amber,true,true);
+                    Hint("Close that window to return to the game.");return;
+                }
+                int result=preferences.ExitCode;
+                string session=preferences.Id.ToString();
+                preferences.Dispose();preferences=null;
+                if(result>=100&&result<=120||result>=200&&result<=220) {
+                    soloBots=result%100;
+                    if(result>=200) { PlayLocal(session);return; }
+                    PlayerPrefs.SetInt(BotKey,soloBots);PlayerPrefs.Save();
+                }
+                selected=1;return;
+            }
+            Move(5);
+            bool less=Hover(386,179,56,46),more=Hover(574,179,56,46);
+            bool hit=Select(0,Hover(168,179,462,46));
             int delta=Ready&&selected==0?controls.Side:0;
             if(hit) delta=less?-1:more?1:soloBots==0?1:-soloBots;
-            if(Ready&&Hover(168,218,462,50)&&Input.mouseScrollDelta.y!=0)
+            if(Ready&&Hover(168,179,462,46)&&Input.mouseScrollDelta.y!=0)
                 delta=Input.mouseScrollDelta.y>0?1:-1;
             soloBots=Mathf.Clamp(soloBots+delta,0,BotLimit);
             int ink=selected==0?Amber:0xffffff;
-            c.Label("Bots",172,231,24,ink);
-            c.Bevel(386,218,56,50,less?0x646464:0x464646,5);
-            c.Bevel(574,218,56,50,more?0x646464:0x464646,5);
-            c.Label("-",414,229,26,soloBots>0?ink:Silver,true,true);
-            c.Label("+",602,229,26,soloBots<BotLimit?ink:Silver,true,true);
-            c.Label(soloBots==0?"Off":soloBots.ToString(),508,231,24,ink,true,true);
-            c.Label(soloBots==0?"No bots will join.":"Bots explore and fight across the Realms.",400,291,18,Silver,false,true,548);
-            if(Row(1,"Play",219,181,278,32)) {
-                PlayerPrefs.SetInt(BotKey,soloBots);PlayerPrefs.Save();
-                StartLocal();return;
-            }
-            if(Row(2,"Back",257,181,278,32)||Back) { Go(soloBack);return; }
+            c.Label("Bots",172,190,24,ink);
+            c.Bevel(386,179,56,46,less?0x646464:0x464646,5);
+            c.Bevel(574,179,56,46,more?0x646464:0x464646,5);
+            c.Label("-",414,188,26,soloBots>0?ink:Silver,true,true);
+            c.Label("+",602,188,26,soloBots<BotLimit?ink:Silver,true,true);
+            c.Label(soloBots==0?"Off":soloBots.ToString(),508,190,24,ink,true,true);
+            c.Label(soloBots==0?"No bots will join.":"Bots explore and fight across the Realms.",400,239,17,Silver,false,true,548);
+            if(Row(1,"Play",171,181,278,28)) { PlayLocal("");return; }
+            if(Row(2,"Host or join a world",204,181,278,28)) { OpenManager("--worlds");return; }
+            if(Row(3,"Settings, accounts and backups",237,181,278,28)) { OpenManager("--manage");return; }
+            if(Row(4,"Back",270,181,278,28)||Back) { Go(soloBack);return; }
             Hint(controls.Pad?"D-pad left or right to change the count":"Use the arrows or scroll to choose up to 20 bots.");
         }
         // Only this child can publish a local endpoint. Never take a host from a command line or roster.
         sealed class LocalServer {
             public Process child;
             public volatile string ready;
+            public string failure="";
             public void Read() {
                 try {
                     string line;
                     while((line=child.StandardOutput.ReadLine())!=null)
                         if(line.StartsWith("UNITY_SOLO ",StringComparison.Ordinal)) ready=line;
+                        else if(line.StartsWith("FAILED ",StringComparison.Ordinal)) failure=line.Substring(7);
                 } catch(Exception) { }
                 if(ready==null) ready="";
             }
         }
         LocalServer server;
         string testState;
-        void StartLocal() {
+        void StartLocal(string session="") {
             Disconnect(); StopLocal(); account=null; password=user=""; localGame=true;
             controls.Rotation=options.CameraAngle; loadingMap="";
             try {
-#if UNITY_EDITOR
-                string basePath=Path.GetFullPath(Application.dataPath+"/../../Builds/Windows");
-#else
-                string basePath=Path.GetDirectoryName(Application.dataPath);
-#endif
-                string exe=Path.Combine(basePath,"Singleplayer/OpenRotMG-Local.exe");
+                string exe=AssistantPath,state=SoloFolder;
                 if(!File.Exists(exe)) { Fail("Missing Singleplayer folder. Extract the complete Windows build."); return; }
-                string state=soloReview?testState:Path.Combine(Application.persistentDataPath,"Singleplayer");
                 Directory.CreateDirectory(state);
-                string guestFile=Path.Combine(state,"unity.guest");
-                if(!File.Exists(guestFile)) {
-                    using(FileStream output=new FileStream(guestFile,FileMode.CreateNew,FileAccess.Write))
-                    using(StreamWriter writer=new StreamWriter(output)) writer.Write(Guid.NewGuid().ToString("N"));
-                }
-                user=File.ReadAllText(guestFile).Trim();
-                if(user.Length!=32||new Guid(user).ToString("N")!=user) throw new IOException();
                 Process child=new Process();
                 child.StartInfo.FileName=exe;
                 child.StartInfo.WorkingDirectory=Path.GetDirectoryName(exe);
-                child.StartInfo.Arguments="--unity-solo \""+state+"\" "+soloBots;
+                child.StartInfo.Arguments="--run \""+state+"\" "+soloBots+" "+session;
                 child.StartInfo.UseShellExecute=false;
                 child.StartInfo.CreateNoWindow=true;
                 child.StartInfo.RedirectStandardOutput=true;
@@ -108,10 +140,15 @@ namespace Tide {
             string info=server.ready;
             if(info==null) return;
             string[] fields=info.Split(' ');
-            if(fields.Length!=4 || !int.TryParse(fields[1],out localHttp)||localHttp<1||localHttp>65535 ||
+            if(fields.Length!=6 || !int.TryParse(fields[1],out localHttp)||localHttp<1||localHttp>65535 ||
                 !int.TryParse(fields[2],out localPort)||localPort<1||localPort>65535||fields[3].Length!=392) {
-                Fail("Local server could not start. Check for an open game or missing data."); return;
+                Fail(server.failure!=""?server.failure:"Cannot start singleplayer. Close any other game and check the logs."); return;
             }
+            try {
+                user=System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(fields[4]));
+                password=fields[5]=="-"?"":System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(fields[5]));
+                server.ready="";
+            } catch(Exception) { Fail("Select a valid local account in singleplayer settings.");return; }
             localKey=fields[3]; SignIn(false);
         }
         void StopLocal() {

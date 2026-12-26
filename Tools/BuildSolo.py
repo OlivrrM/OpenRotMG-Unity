@@ -33,6 +33,15 @@ patch('config.rs','impl Config {','''impl Config {
             "data":dir.join("data"),"client":dir,"state":args[1],
             "max_players":85,"behind_proxy":false,"shore_bots":bots>0,"bot_population":bots,"bot_llm":false
         }))?;
+        if let Some(options)=std::env::var_os("UNITY_WORLD_RULES") {
+            let v=options.to_str().context("invalid rules")?.split(',').map(str::parse::<u64>).collect::<Result<Vec<_>,_>>()?;
+            ensure!(v.len()==6 && v[0]<=85 && v[1]<=8 && v[3]<=20,"invalid world rules");
+            c.max_players=v[0] as usize;
+            c.realm_count=v[1] as usize;
+            c.realm_seed=v[2];
+            c.bot_veterans=(v[3] as usize).min(bots);
+            c.bot_session_seconds=[v[4],v[5]];
+        }
         c.desktop=true;
         c.validate(false)?;
         Ok(c)
@@ -61,6 +70,48 @@ patch('server.rs','    let app = routes(&a, client);','''    let _ = client;
     let port=native.as_ref().context("missing native listener")?.local_addr()?.port();
     println!("UNITY_SOLO {} {} {}",listener.local_addr()?.port(),port,a.keys.desktop_public_key()?);
     std::io::Write::flush(&mut std::io::stdout())?;''')
+# Use the upstream state lock and identity validation for local account management.
+patch('store.rs','mod accounts;', 'pub(crate) mod accounts;')
+patch('store/accounts.rs','pub(super) fn hash(', 'pub(crate) fn hash(')
+patch('store/accounts.rs','pub(super) fn password(', 'pub(crate) fn password(')
+patch('account_save.rs','        [_, "verify-account", file, data] => {',"""        [_, "accounts", state] => {
+            phase.stage("Cannot read local accounts. Close the game first.");
+            let state=Path::new(state);
+            let _lock=StateLock::acquire(state)?;
+            let db=readonly(&state.join("game.db"))?;
+            let mut stmt=db.prepare("SELECT a.id,a.name,coalesce(c.email,''),(SELECT count(*) FROM characters x WHERE x.account=a.id)
+                FROM accounts a LEFT JOIN credentials c ON c.account=a.id
+                WHERE NOT EXISTS(SELECT 1 FROM shore_bots b WHERE b.account=a.id) ORDER BY a.id")?;
+            let accounts=stmt.query_map([],|r| Ok(serde_json::json!({
+                "id":r.get::<_,i32>(0)?,"name":r.get::<_,String>(1)?,"login":r.get::<_,String>(2)?,"heroes":r.get::<_,i32>(3)?
+            })))?.collect::<rusqlite::Result<Vec<_>>>()?;
+            phase.emit(&serde_json::json!({"accounts":accounts}))?;
+        }
+        [_, "account-edit", state, data, account, backup] => {
+            phase.stage("Could not change local login. Check the email and password and close the game.");
+            let state=Path::new(state);
+            let _lock=StateLock::acquire(state)?;
+            let (prior,email,password):(String,String,String)=serde_json::from_reader(std::io::stdin().take(4096))?;
+            let login=crate::store::accounts::email(&email)?;
+            crate::store::accounts::password(&password)?;
+            let hash=crate::store::accounts::hash(&password)?;
+            let content=Content::load(Path::new(data))?;
+            snapshot(&state.join("game.db"), Path::new(backup), &content)?;
+            let mut db=Connection::open(state.join("game.db"))?;
+            let tx=db.transaction()?;
+            ensure!(tx.execute("UPDATE credentials SET email=?1,password_hash=?2 WHERE account=?3 AND email=?4",
+                rusqlite::params![login,hash,account.parse::<i32>()?,prior])?==1,"refresh accounts");
+            phase.mutating("Check local accounts before retrying.");
+            tx.commit()?;
+            phase.emit(&serde_json::json!({"login":login}))?;
+        }
+        [_, "verify-account", file, data] => {""")
+patch('account_save.rs','let save = crate::store::account_save::export(', 'let mut save = crate::store::account_save::export(')
+patch('account_save.rs','            let mut file = private_create(Path::new(output))?;',"""            // Portable guests need a login on import. Never change the existing guest.
+            if save.email.is_none() {
+                save.email=Some(format!("player-{}@offline.invalid",account));
+            }
+            let mut file = private_create(Path::new(output))?;""")
 if '--prepare' in sys.argv: sys.exit(0)
 env=dict(os.environ,CARGO_PROFILE_RELEASE_LTO='false',CARGO_PROFILE_RELEASE_CODEGEN_UNITS='16',
          CARGO_PROFILE_RELEASE_OPT_LEVEL='2',CARGO_BUILD_JOBS='4')

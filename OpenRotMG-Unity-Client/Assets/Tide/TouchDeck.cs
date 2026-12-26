@@ -14,18 +14,20 @@ namespace Tide {
         const int Walk=0,Fire=1,Spell=2,TurnLeft=3,TurnRight=4,Point=5;
         readonly int[] owner={-1,-1,-1,-1,-1,-1};
         readonly Vector2[] values=new Vector2[6];
-        Vector2 left,right,cursor=new Vector2(357,195);
+        Vector2 left,right,cursor=new Vector2(260,195);
         float radius,travel,offset,deckHeight;
-        bool portrait,pointFrame,stickTap,selecting;
+        bool portrait,pointFrame,steering,selecting;
         float fireTime;
-        Vector2 fireStart;
+        Vector2 fireStart,lastFire;
+        float dragThreshold=8;
+        int cursorStyle;
         public Vector2 Cursor { get { return cursor; } }
         public bool Portrait { get { return portrait; } }
         public bool Selecting { set { selecting=value; } }
         // The game always has a 480 x 360 touch viewport. Only the controls move on rotation.
-        readonly Rect[] keys=new Rect[11];
-        const int HomeKey=0,Ability=1,LeftKey=2,RightKey=3,ChatKey=4,Health=5,OptionsKey=6,Reset=7,Map=8,Mana=9,ClickKey=10;
-        readonly string[] names={"NEXUS","ABILITY","<",">","CHAT","HP","OPTIONS","RESET","MAP","MP","CLICK"};
+        readonly Rect[] keys=new Rect[10];
+        const int HomeKey=0,Ability=1,LeftKey=2,RightKey=3,ChatKey=4,Health=5,OptionsKey=6,Reset=7,Map=8,Mana=9;
+        readonly string[] names={"NEXUS","ABILITY","<",">","CHAT","HP","OPTIONS","RESET","MAP","MP"};
         static readonly string[] totals={"0","1","2","3","4","5","6","7","8"};
         Vector2 spellStart;
         bool release,dragged,reset,overStick,cancel;
@@ -43,7 +45,6 @@ namespace Tide {
                 keys[ChatKey]=new Rect(7,12,66,37);keys[Map]=new Rect(7,56,66,39);
                 keys[Health]=new Rect(565,55,33,41);keys[Mana]=new Rect(602,55,33,41);
                 keys[OptionsKey]=new Rect(567,12,66,37);keys[Reset]=new Rect(7,102,66,41);
-                keys[ClickKey]=new Rect(7,150,66,35);
             } else {
                 deckHeight=Mathf.Clamp(height-380,235,336);
                 offset=360+Mathf.Min(26,(height-deckHeight-360)*.3f);
@@ -54,7 +55,7 @@ namespace Tide {
                 keys[ChatKey]=new Rect(96,10,80,45);keys[Map]=new Rect(183,10,72,45);
                 keys[OptionsKey]=new Rect(263,10,114,45);
                 keys[Health]=new Rect(385,10,76,45);keys[Mana]=new Rect(468,10,76,45);
-                keys[Reset]=new Rect(204,bottom,96,48);keys[ClickKey]=new Rect(267,mid-24,106,48);
+                keys[Reset]=new Rect(204,bottom,96,48);
                 keys[LeftKey]=new Rect(319,bottom,55,48);keys[RightKey]=new Rect(381,bottom,55,48);
             }
         }
@@ -65,15 +66,21 @@ namespace Tide {
 #endif
         public void Clear() {
             for(int j=0;j<owner.Length;j++) {owner[j]=-1;values[j]=Vector2.zero;}
-            release=dragged=cancel=overStick=stickTap=pointFrame=selecting=false;
+            release=dragged=cancel=overStick=steering=pointFrame=selecting=false;
         }
         public void Begin(Controls pad) {
             Aborted=Chat=reset=release=pointFrame=false;
-            pad.TouchPointer=owner[Point]>=0;
+            pad.TouchPointer=owner[Point]>=0||owner[Fire]>=0;
             pad.TouchAim=false;
             pad.Click=false;
         }
         public void Finger(int id,Vector2 pos,TouchPhase phase,bool playing,Controls pad,Options options) {
+            FingerAt(id,pos,phase,playing,pad,Time.realtimeSinceStartup);
+        }
+        // OpenRotMG mobile.js treats the right pad as a held mouse button.
+        // Positions have already gone through the game camera, so their delta
+        // is in the same units as the cursor even below the portrait stage.
+        internal void FingerAt(int id,Vector2 pos,TouchPhase phase,bool playing,Controls pad,float now) {
             int slot=System.Array.IndexOf(owner,id);
             Vector2 local=pos-new Vector2(0,offset);
             if(phase==TouchPhase.Began) {
@@ -83,7 +90,7 @@ namespace Tide {
                     if((local-left).sqrMagnitude<reach*reach) slot=Walk;
                     else if((local-right).sqrMagnitude<reach*reach) slot=Fire;
                     else for(int k=0;k<keys.Length;k++) if(keys[k].Contains(local)) {
-                        if(selecting&&k!=ClickKey) return;
+                        if(selecting) return;
                         switch(k) {
                             case HomeKey: pad.Home=true;break;
                             case Ability: slot=Spell;break;
@@ -92,7 +99,6 @@ namespace Tide {
                             case ChatKey: Chat=true;break;
                             case Health: pad.Quick=true;hpPressed=Time.unscaledTime+.14f;break;
                             case OptionsKey: pad.Pause=true;break;
-                            case ClickKey: if(owner[Point]<0) {pad.Click=true;pad.Pointer=cursor;} break;
                             case Reset: reset=true;break;
                             case Map: pad.MapPeople=true;break;
                             case Mana: pad.QuickMana=true;mpPressed=Time.unscaledTime+.14f;break;
@@ -101,9 +107,13 @@ namespace Tide {
                     }
                 } else slot=Point;
                 if(slot<0||owner[slot]>=0) return;
+                if(slot==Point&&owner[Fire]>=0||slot==Fire&&owner[Point]>=0) return;
                 owner[slot]=id;
                 if(slot==Point) pad.Click=true;
-                if(slot==Fire) {fireTime=Time.unscaledTime;fireStart=local;stickTap=true;}
+                if(slot==Fire) {
+                    fireTime=now;fireStart=lastFire=local;steering=false;
+                    pad.Click=true;pad.Pointer=cursor;
+                }
                 if(slot==Spell) {spellStart=local;cancel=dragged=overStick=false;values[Spell]=Vector2.zero;}
             }
             if(slot<0) return;
@@ -111,14 +121,22 @@ namespace Tide {
             if(slot==Point) {
                 pointFrame=true;
                 pad.Pointer=pos;pad.TouchPointer=!end;
+                if(playing&&!end) cursor=ClampCursor(pos);
                 if(phase==TouchPhase.Canceled) {Aborted=true;pad.Click=false;}
             } else if(slot==Walk||slot==Fire) {
                 Vector2 d=(local-(slot==Walk?left:right))/travel;
                 values[slot]=end?Vector2.zero:Controls.Stick(d,.105f);
                 if(slot==Fire) {
-                    if((local-fireStart).sqrMagnitude>25||d.sqrMagnitude>.08f) stickTap=false;
-                    if(stickTap&&phase==TouchPhase.Ended&&Time.unscaledTime-fireTime<.32f&&owner[Point]<0)
-                        pad.Click=true;
+                    pad.TouchPointer=!end;
+                    if(phase==TouchPhase.Canceled) { Aborted=true;pad.Click=false; }
+                    if(phase==TouchPhase.Moved) {
+                        if(now-fireTime>=.15f&&(steering||(local-fireStart).sqrMagnitude>dragThreshold*dragThreshold)) {
+                            steering=true;
+                            cursor=ClampCursor(cursor+(local-lastFire)*1.5f);
+                        }
+                        lastFire=local;
+                    }
+                    pad.Pointer=cursor;
                 }
             } else if(slot==Spell) {
                 if((local-right).sqrMagnitude<=radius*radius) overStick=true;
@@ -131,23 +149,26 @@ namespace Tide {
             }
             if(end) owner[slot]=-1;
         }
+        static Vector2 ClampCursor(Vector2 v) {
+            return new Vector2(Mathf.Clamp(v.x,80,559.4f),Mathf.Clamp(v.y,0,359.4f));
+        }
+        public void SetPixelScale(float stagePerPixel,float dpi) {
+            // Eight CSS pixels on the site correspond to eight density-independent pixels.
+            dragThreshold=8*stagePerPixel*(dpi>0?dpi/160f:1);
+        }
         public void Apply(Controls pad,Options opt,bool playing,bool confused,float dt) {
             if(!playing||pad.Pad) return;
-            pad.TouchAim=true;large=opt.Values[4];
+            pad.TouchAim=true;large=opt.Values[4];cursorStyle=opt.Reticle;
             float turn=(owner[TurnRight]>=0?1:0)-(owner[TurnLeft]>=0?1:0);
             pad.Rotation=reset||opt.Values[8]?opt.CameraAngle:Controls.Turn(pad.Rotation,confused?-turn:turn,dt);
             pad.Move=Controls.Rotate(confused?Controls.Confuse(values[Walk]):values[Walk],-pad.Rotation);
             pad.Precision=owner[Spell]>=0;
             Vector2 center=new Vector2(260,pad.CenterY);
-            // Stick deflection controls speed. Releasing the stick leaves the pointer exactly where it was.
             if((pad.Precision||release)&&dragged&&!cancel) {
                 Vector2 v=values[Spell];
                 cursor=center+v*(Controls.AimLimit(v.normalized,opt.Scale,false,pad.CenterY)*opt.Scale);
-            } else if(!pad.Precision) {
-                Vector2 v=values[Fire];
-                cursor+=v*((95+260*v.sqrMagnitude)*Mathf.Min(.05f,dt));
             }
-            cursor.x=Mathf.Clamp(cursor.x,81,559);cursor.y=Mathf.Clamp(cursor.y,1,359);
+            cursor=ClampCursor(cursor);
             if(!pointFrame&&owner[Point]<0) pad.Pointer=cursor;
             pad.OverPanel=pad.Pointer.x>=440||selecting;
             if(cursor.x<440&&!selecting) {
@@ -157,7 +178,7 @@ namespace Tide {
                 pad.Reach=Mathf.Min(16,target.magnitude/opt.Scale);
             }
             pad.Aim=Controls.Rotate(pad.ScreenAim,-pad.Rotation);
-            pad.Shoot=owner[Fire]>=0&&!pad.Precision&&cursor.x<440&&!selecting&&!pad.Click;
+            pad.Shoot=owner[Fire]>=0&&!pad.Precision&&cursor.x<440&&!selecting;
             pad.Cast=release&&!selecting;
         }
         void Ring(Canvas2D c,Vector2 center,float r,int color,int alpha) {
@@ -194,7 +215,7 @@ namespace Tide {
                 int color=j==Health||abort?0xff9591:j==Mana?0x8ebdff:j==HomeKey?0xffb99c:j==Ability?0x72efe2:0xdce3ed;
                 bool pressed=j==Ability&&owner[Spell]>=0||j==LeftKey&&owner[TurnLeft]>=0||j==RightKey&&owner[TurnRight]>=0||
                     j==Health&&hpPressed>Time.unscaledTime||j==Mana&&mpPressed>Time.unscaledTime;
-                if(selecting&&j!=ClickKey) color=0x606b78;
+                if(selecting) color=0x606b78;
                 c.BoxAt(r.x,r.y,r.width,r.height,pressed?color:j<2?color:0x3a4251,pressed?218:151);
                 c.BoxAt(r.x+1,r.y+1,r.width-2,r.height-2,j==HomeKey?0x452b2b:j==Ability?0x183637:0x171e29,pressed?100:235);
                 if(j==Health||j==Mana) {
@@ -215,18 +236,7 @@ namespace Tide {
             if(portrait) c.PositionDeck(from,offset);
             // Last pass, even above the minimap, loot previews, tooltips and teleport menu.
             float oldDepth=c.Depth;c.Depth=-2;
-            int ink=owner[Spell]>=0?0xffcf55:0x66fff6;
-            int arm=large?7:5;
-            for(int j=-1;j<=1;j+=2) {
-                float x=cursor.x+j*(arm*.5f+3.6f)-arm*.5f;
-                float y=cursor.y+j*(arm*.5f+3.6f)-arm*.5f;
-                c.BoxAt(x-1.6f,cursor.y-3,arm+3.2f,6,0x07101c);
-                c.BoxAt(cursor.x-3,y-1.6f,6,arm+3.2f,0x07101c);
-                c.BoxAt(x,cursor.y-1.35f,arm,2.7f,ink);
-                c.BoxAt(cursor.x-1.35f,y,2.7f,arm,ink);
-            }
-            c.BoxAt(cursor.x-1.7f,cursor.y-1.7f,3.4f,3.4f,0x040813);
-            c.BoxAt(cursor.x-.85f,cursor.y-.85f,1.7f,1.7f,0xffffff);
+            c.Reticle(cursor,cursorStyle,large);
             c.Depth=oldDepth;
         }
         bool large;
@@ -263,6 +273,7 @@ namespace Tide {
         void ReadMobile() {
             bool playing=TouchPlay&&focused;
             touch.Selecting=page==Page.MapPlayers;
+            touch.SetPixelScale(cam.orthographicSize*2/Mathf.Max(1,Screen.height),Screen.dpi);
             touch.Begin(controls);
             for(int j=0;j<Input.touchCount;j++) {
                 Touch finger=Input.GetTouch(j);
