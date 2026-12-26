@@ -16,7 +16,7 @@ namespace Tide {
         readonly Vector2[] values=new Vector2[6];
         Vector2 left,right,cursor=new Vector2(260,195);
         float radius,travel,offset,deckHeight;
-        bool portrait,pointFrame,steering,selecting;
+        bool portrait,pointFrame,steering,selecting,mapGesture;
         float fireTime;
         Vector2 fireStart,lastFire;
         float dragThreshold=8;
@@ -41,7 +41,7 @@ namespace Tide {
             if(!vertical) {
                 deckHeight=360;offset=0;radius=32;travel=28;
                 left=new Vector2(43,239);right=new Vector2(597,239);
-                keys[CameraKey]=new Rect(7,148,66,37);
+                keys[CameraKey]=new Rect(565,148,70,37);
                 keys[HomeKey]=new Rect(7,296,66,49);keys[Ability]=new Rect(567,296,66,49);
                 keys[LeftKey]=new Rect(565,102,33,41);keys[RightKey]=new Rect(602,102,33,41);
                 keys[ChatKey]=new Rect(7,12,66,37);keys[Map]=new Rect(7,56,66,39);
@@ -57,8 +57,8 @@ namespace Tide {
                 keys[ChatKey]=new Rect(96,10,80,45);keys[Map]=new Rect(183,10,72,45);
                 keys[OptionsKey]=new Rect(263,10,114,45);
                 keys[Health]=new Rect(385,10,76,45);keys[Mana]=new Rect(468,10,76,45);
-                keys[CameraKey]=new Rect(205,bottom,83,48);
-                keys[Reset]=new Rect(280,mid-22,80,44);
+                keys[Reset]=new Rect(205,bottom,83,48);
+                keys[CameraKey]=new Rect(280,mid-22,80,44);
                 keys[LeftKey]=new Rect(319,bottom,55,48);keys[RightKey]=new Rect(381,bottom,55,48);
             }
         }
@@ -69,7 +69,7 @@ namespace Tide {
 #endif
         public void Clear() {
             for(int j=0;j<owner.Length;j++) {owner[j]=-1;values[j]=Vector2.zero;}
-            release=dragged=cancel=overStick=steering=pointFrame=selecting=false;
+            release=dragged=cancel=overStick=steering=pointFrame=selecting=mapGesture=false;
         }
         public void Begin(Controls pad) {
             Aborted=Chat=reset=release=pointFrame=false;
@@ -116,7 +116,10 @@ namespace Tide {
                 if(slot==Point) pad.Click=true;
                 if(slot==Fire) {
                     fireTime=now;fireStart=lastFire=local;steering=false;
-                    pad.Click=true;pad.Pointer=cursor;
+                    // Opening a map menu clears touch owners. Wait for release here
+                    // so the same thumb can also steer off the map or across the list.
+                    mapGesture=selecting||(cursor.x>=440&&cursor.y<120);
+                    pad.Click=!mapGesture;pad.Pointer=cursor;
                 }
                 if(slot==Spell) {spellStart=local;cancel=dragged=overStick=false;values[Spell]=Vector2.zero;}
             }
@@ -133,12 +136,17 @@ namespace Tide {
                 if(slot==Fire) {
                     pad.TouchPointer=!end;
                     if(phase==TouchPhase.Canceled) { Aborted=true;pad.Click=false; }
-                    if(phase==TouchPhase.Moved) {
-                        if(now-fireTime>=.15f&&(steering||(local-fireStart).sqrMagnitude>dragThreshold*dragThreshold)) {
+                    if(phase==TouchPhase.Moved||mapGesture&&phase==TouchPhase.Ended) {
+                        if((mapGesture||now-fireTime>=.15f)&&(steering||(local-fireStart).sqrMagnitude>dragThreshold*dragThreshold)) {
                             steering=true;
                             cursor=ClampCursor(cursor+(local-lastFire)*1.5f);
                         }
-                        lastFire=local;
+                        // For a map swipe, include motion accumulated inside the tap threshold.
+                        if(!mapGesture||steering) lastFire=local;
+                    }
+                    if(end&&mapGesture) {
+                        pad.Click=phase==TouchPhase.Ended&&!steering;
+                        mapGesture=false;
                     }
                     pad.Pointer=cursor;
                 }

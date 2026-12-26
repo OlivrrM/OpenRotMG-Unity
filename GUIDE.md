@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.20)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.21)
 
 ## Start playing
 
@@ -41,8 +41,8 @@ The portable simulation reads the supplied Nexus, Vault, 2048×2048 Realm, Pirat
 - Hold the left stick to move. Hold the right stick to shoot and slide your thumb to move the cursor. Lift your thumb to stop shooting. The cursor stays put.
 - Tap the right stick to click at the cursor. To drag an item, position the cursor over it, lift, then press the stick again and slide. Lift to drop it. Direct taps still work. Shooting pauses over the sidebar.
 - Tap **Ability** to cast at the cursor. To aim a spell separately, press **Ability**, drag onto the right stick and lift to cast. Gold corners frame the target while you aim. Slide back onto **Ability** before lifting to cancel.
-- Use **HP** and **MP** on the right for potions. The rotation arrows are on the right. **Reset** restores the camera angle and **Camera** toggles centering on the left. Change the camera zoom in **Options → Graphics**.
-- Tap the minimap to open the [teleport list](Docs/TouchTargets.png). Players nearest the spot you tapped appear first. Select a name, then tap **Teleport**. Use the large **+** and **−** buttons to change the minimap scale.
+- Use **HP** and **MP** on the right for potions. **Camera** toggles centering. In landscape it sits below the rotation arrows on the right. In portrait it sits between the sticks. **Reset** restores the camera angle from the left in landscape or the bottom row in portrait. Change the camera zoom in **Options → Graphics**.
+- Tap the minimap directly or tap the right stick with the cursor over the map to open the [teleport list](Docs/TouchTargets.png). Slide the stick to move the cursor off the map without opening the list. Players nearest the spot you tapped appear first. Select a name, then tap **Teleport**. Use the large **+** and **−** buttons to change the minimap scale.
 
 The online character list shows empty slots alongside the next slot offer when available. The server supplies the price. Confirm the purchase to spend gold.
 
@@ -129,7 +129,7 @@ In Options, the D-pad or left stick moves between rows and columns. Use **LB/RB*
 
 **Aim Guide** starts on for controllers. Turn it off in QoL to hide the line completely. Ordinary aiming stays at full range. Hold the ability trigger to bring the cursor closer. Black-outlined gold corners frame your chosen crosshair until you cast or cancel, even with Aim Guide off. In **Options → Controller** or **Hot Keys**, select an action, press A, then press the new button, trigger or D-pad direction. Already assigned buttons swap places. Menu controls stay fixed. Wait seven seconds to cancel a change.
 
-In **Options → Graphics → Cursor**, choose Flash, Cross, Diamond, Dot or Open Ring. The mouse starts with Cross. Controller and touch start with Flash. Hold the controller ability trigger to aim out to the edge of the playfield. On touch, tap Camera on the left to switch between centered and offset views.
+In **Options → Graphics → Cursor**, choose Flash, Cross, Diamond, Dot or Open Ring. The mouse starts with Cross. Controller and touch start with Flash. Hold the controller ability trigger to aim out to the edge of the playfield. On touch, tap Camera to switch between centered and offset views.
 
 ## Workshop
 

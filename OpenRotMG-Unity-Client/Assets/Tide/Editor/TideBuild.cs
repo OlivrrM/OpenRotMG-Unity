@@ -154,7 +154,7 @@ namespace Tide {
         [MenuItem("OpenRotMG-Unity/Build Android")]
         public static void Android() {
             PlayerSettings.bundleIdentifier="org.openrotmg.unityclient";
-            PlayerSettings.Android.bundleVersionCode=620;
+            PlayerSettings.Android.bundleVersionCode=621;
             PlayerSettings.Android.minSdkVersion=AndroidSdkVersions.AndroidApiLevel9;
             PlayerSettings.Android.targetDevice=AndroidTargetDevice.ARMv7;
             PlayerSettings.Android.forceInternetPermission=true;
@@ -172,7 +172,7 @@ namespace Tide {
 
         static void Build(BuildTarget target, string output) {
             // All players report the same release regardless of the previous build target.
-            PlayerSettings.bundleVersion="0.6.20";
+            PlayerSettings.bundleVersion="0.6.21";
             if (target==BuildTarget.XBOX360 && String.IsNullOrEmpty(PlayerSettings.xboxTitleId))
                 PlayerSettings.xboxTitleId=LocalTitle;
             if (!File.Exists(StartScene)) throw new InvalidOperationException("Run OpenRotMG-Unity / Prepare project first.");

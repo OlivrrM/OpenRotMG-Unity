@@ -507,6 +507,58 @@ namespace Tide {
 #if UNITY_STANDALONE_WIN
         bool reviewPad,reviewAim,reviewAbility,reviewContrast;
         Vector2 reviewPointer;
+        void ReviewMapGestures() {
+            foreach(bool vertical in new bool[]{false,true}) {
+                var deck=new TouchDeck();
+                var pad=new Controls();
+                deck.Layout(vertical,vertical?853:360);
+                Vector2 stick=deck.StickPoint(true,Vector2.zero);
+                bool centered=pad.Centered;
+                deck.Begin(pad);
+                deck.FingerAt(2,vertical?new Vector2(320,564):new Vector2(600,166),TouchPhase.Began,true,pad,0);
+                if(centered==pad.Centered) throw new InvalidOperationException("Camera control placement");
+                pad.Rotation=1.7f;
+                deck.FingerAt(3,vertical?new Vector2(246,687):new Vector2(40,122),TouchPhase.Began,true,pad,0);
+                deck.Apply(pad,options,true,false,.016f);
+                if(centered==pad.Centered||pad.Rotation!=options.CameraAngle) throw new InvalidOperationException("Reset control placement");
+                // Reach the minimap, lift, then steer back into the world with a fresh thumb.
+                deck.Begin(pad);
+                deck.FingerAt(4,stick,TouchPhase.Began,true,pad,0);
+                deck.Begin(pad);
+                Vector2 map=stick+new Vector2(160,-90);
+                deck.FingerAt(4,map,TouchPhase.Moved,true,pad,.3f);
+                deck.FingerAt(4,map,TouchPhase.Ended,true,pad,.31f);
+                deck.Apply(pad,options,true,false,.016f);
+                if(pad.Click||pad.Pointer!=new Vector2(500,60)||pad.Shoot)throw new InvalidOperationException("Map arrival");
+                deck.Begin(pad);
+                deck.FingerAt(5,stick,TouchPhase.Began,true,pad,1);
+                if(pad.Click)throw new InvalidOperationException("Map opened on thumb down");
+                Vector2 away=stick+Vector2.left*60;
+                deck.FingerAt(5,away,TouchPhase.Moved,true,pad,1.08f);
+                deck.Apply(pad,options,true,false,.016f);
+                if(pad.Click||pad.OverPanel||!pad.Shoot||pad.Pointer.x!=410)throw new InvalidOperationException("Map cursor trapped");
+                deck.FingerAt(5,away,TouchPhase.Ended,true,pad,1.11f);
+                if(pad.Click||pad.TouchPointer) throw new InvalidOperationException("Map swipe clicked");
+                foreach(Vector2 target in new Vector2[]{new Vector2(500,60),new Vector2(543,22),new Vector2(320,310)}) {
+                    deck.Selecting=target.x<440;
+                    deck.Begin(pad);
+                    deck.FingerAt(6,target,TouchPhase.Began,true,pad,2);
+                    if(!pad.Click) throw new InvalidOperationException("Direct map tap delayed");
+                    deck.FingerAt(6,target,TouchPhase.Ended,true,pad,2.1f);
+                    deck.Begin(pad);
+                    deck.FingerAt(7,stick,TouchPhase.Began,true,pad,3);
+                    if(pad.Click)throw new InvalidOperationException("Premature map click");
+                    deck.FingerAt(7,stick,TouchPhase.Ended,true,pad,3.1f);
+                    deck.Apply(pad,options,true,false,.016f);
+                    if(!pad.Click||pad.Pointer!=target||pad.Shoot)throw new InvalidOperationException("Map tap missed");
+                    deck.Begin(pad);
+                    deck.FingerAt(8,stick,TouchPhase.Began,true,pad,4);
+                    deck.FingerAt(8,stick,TouchPhase.Canceled,true,pad,4.1f);
+                    if(pad.Click||!deck.Aborted)throw new InvalidOperationException("Canceled map tap");
+                }
+            }
+            Debug.Log("TIDE minimap stick escape, tap, zoom, cancel and both camera layouts OK");
+        }
         IEnumerator Review() {
             yield return new WaitForSeconds(.6f);
             if(Controls.Stick(new Vector2(.1f,.1f),.19f)!=Vector2.zero ||
@@ -758,7 +810,7 @@ namespace Tide {
             if(!controls.Quick||controls.QuickMana) throw new InvalidOperationException("Touch HP");
             controls.Quick=false;
             bool oldCenter=controls.Centered;
-            touch.Finger(17,new Vector2(40,164),TouchPhase.Began,true,controls,options);
+            touch.Finger(17,new Vector2(600,164),TouchPhase.Began,true,controls,options);
             if(oldCenter==controls.Centered)throw new InvalidOperationException("Touch camera centering");
             controls.Centered=oldCenter;
             touch.Clear();
@@ -802,6 +854,7 @@ namespace Tide {
             if(controls.Shoot||controls.Move.sqrMagnitude!=0) throw new InvalidOperationException("Rotation released sticks");
             if(NextSetting(1,19,true,1,0)!=3||NextSetting(0,19,true,-1,0)!=19||NextSetting(19,19,false,0,1)!=21||NextSetting(19,19,true,0,1)!=22||NextSetting(22,19,true,0,1)!=21)
                 throw new InvalidOperationException("Options navigation");
+            ReviewMapGestures();
             Debug.Log("TIDE cursor, portrait, rotation and options grid OK");
             Debug.Log("TIDE separate potion targets and touch cast cancel OK");
             Debug.Log("TIDE touch move, fire, release to cast and precision stick OK");
