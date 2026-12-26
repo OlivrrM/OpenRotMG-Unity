@@ -45,6 +45,7 @@ namespace Tide {
         }
         // The original stage is 800 x 600. At 60% scale, its 600-pixel square world is 360 wide.
         public Rect CurrencyBounds;
+        public Vector2 AimTarget { get; private set; }
         void Playfield(World w,Options opt,Controls pad) {
             c.SpriteStyle(opt.Enabled(Options.Outlines),opt.Enabled(Options.Glow));
             enhanced=opt.Values[0]&&!c.Compact; size=opt.Scale;
@@ -243,16 +244,18 @@ namespace Tide {
             if(w.Notice>0 && !opt.Values[9]) Messages(w,pad,opt.Enabled(Options.ClassicChat));
             if(MapHover && InventoryIndex<0 && !(pad.TouchAim&&pad.OverPanel) && (pad.Pad||pad.TouchAim||!pad.OverPanel&&ChatTarget(w as Session,pad.Pointer)==null)) {
                 Vector2 p=new Vector2(FocusX,focusY)+new Vector2(pad.ScreenAim.x,pad.ScreenAim.y*PitchCos)*pad.Reach*size;
+                AimTarget=p;
                 Vector2 origin=new Vector2(FocusX,focusY);
                 Vector2 dir=new Vector2(pad.ScreenAim.x,pad.ScreenAim.y*PitchCos).normalized;
                 float len=(p-origin).magnitude;
                 float lead=Mathf.Max(size*.6f,16);
-                if(pad.Pad&&opt.Enabled(20)&&len>lead+14) {
-                    Vector2 a=origin+dir*lead,b=p-dir*(opt.Values[4]?13:10);
+                float gap=pad.Precision?(opt.Values[4]?19:15):(opt.Values[4]?13:10);
+                if(pad.Pad&&opt.Enabled(20)&&len>lead+Mathf.Max(14,gap)) {
+                    Vector2 a=origin+dir*lead,b=p-dir*gap;
                     c.Stroke(a,b,1.9f,0,160);
                     c.Stroke(a,b,.8f,0xffffff,205);
                 }
-                if(!pad.TouchAim) c.Reticle(p,opt.Reticle,opt.Values[4]);
+                if(!pad.TouchAim&&!pad.Pad) c.Reticle(p,opt.Reticle,opt.Values[4]);
             }
             if(left!=0) { c.BoxAt(0,0,left,360,0x080808); c.BoxAt(560,0,80,360,0x080808); }
             // Keep both personal bars in the HUD pass. Other actors retain their world ordering.

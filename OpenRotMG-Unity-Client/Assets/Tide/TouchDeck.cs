@@ -29,10 +29,11 @@ namespace Tide {
         const int HomeKey=0,Ability=1,LeftKey=2,RightKey=3,ChatKey=4,Health=5,OptionsKey=6,Reset=7,Map=8,Mana=9;
         readonly string[] names={"NEXUS","ABILITY","<",">","CHAT","HP","OPTIONS","RESET","MAP","MP"};
         static readonly string[] totals={"0","1","2","3","4","5","6","7","8"};
-        Vector2 spellStart;
+        Vector2 spellStart,spellTarget;
         bool release,dragged,reset,overStick,cancel;
         float hpPressed,mpPressed;
         public bool Aborted,Chat;
+        public bool AimingAbility { get { return owner[Spell]>=0&&!cancel&&!selecting; } }
         public TouchDeck() { Layout(false,360); }
         public void Layout(bool vertical,float height) {
             if(vertical!=portrait) Clear();
@@ -177,6 +178,9 @@ namespace Tide {
                 if(target.sqrMagnitude>.001f) pad.ScreenAim=target.normalized;
                 pad.Reach=Mathf.Min(16,target.magnitude/opt.Scale);
             }
+            // A thumb can leave the UI pointer on the sidebar. Show the actual
+            // spell target while held without moving that pointer or changing range.
+            if(AimingAbility) spellTarget=center+new Vector2(pad.ScreenAim.x,pad.ScreenAim.y*Painter.PitchCos)*pad.Reach*opt.Scale;
             pad.Aim=Controls.Rotate(pad.ScreenAim,-pad.Rotation);
             pad.Shoot=owner[Fire]>=0&&!pad.Precision&&cursor.x<440&&!selecting;
             pad.Cast=release&&!selecting;
@@ -236,7 +240,7 @@ namespace Tide {
             if(portrait) c.PositionDeck(from,offset);
             // Last pass, even above the minimap, loot previews, tooltips and teleport menu.
             float oldDepth=c.Depth;c.Depth=-2;
-            c.Reticle(cursor,cursorStyle,large);
+            c.Reticle(AimingAbility?spellTarget:cursor,cursorStyle,large,AimingAbility);
             c.Depth=oldDepth;
         }
         bool large;

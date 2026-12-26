@@ -369,7 +369,7 @@ namespace Tide {
                 world!=null&&world.Me!=null&&world.Me.Condition(11));
 #if UNITY_STANDALONE_WIN
             if(review) {
-                controls.Pad=reviewPad;
+                controls.Pad=reviewPad;controls.Precision=reviewAbility;
                 if(reviewAim) { controls.ScreenAim=new Vector2(.85f,.53f).normalized; controls.Reach=5; }
                 if(previewDeck) touch.Apply(controls,options,true,false,.016f);
                 if(!previewDeck&&reviewPointer!=Vector2.zero) controls.Pointer=reviewPointer;
@@ -468,6 +468,21 @@ namespace Tide {
             if(OnTouch&&TouchPlay&&world!=null&&world.Me!=null) touch.Draw(c,types,world.Me,remote!=null||previewDeck);
             if(profile.Saving) c.Text("SAVING",5,5,1,C.Gold);
             if(page==Page.Title && profile.Temporary) c.Text("TEMPORARY SESSION  /  SAVES UNAVAILABLE",280,339,1,C.Gold);
+            // Draw over health bars, loot previews, chat and the performance panel.
+            if(page==Page.Playing&&painter.MapHover&&world!=null&&world.Me!=null&&controls.Pad&&!controls.TouchAim) {
+                float previousDepth=c.Depth;c.Depth=-2;
+                c.Reticle(painter.AimTarget,options.Reticle,options.Values[4],controls.Precision);
+                c.Depth=previousDepth;
+            }
+#if UNITY_STANDALONE_WIN
+            if(reviewContrast) {
+                for(int row=0;row<2;row++) {
+                    c.BoxAt(170,130+row*50,300,50,row==0?0xf5f6ff:0x1d2026);
+                    for(int style=0;style<5;style++)
+                        c.Reticle(new Vector2(200+style*60,155+row*50),style,false,true);
+                }
+            }
+#endif
             post.Select(cam,page==Page.Playing&&world!=null&&world.Me!=null&&options.Values[0],c.Wide);
             painter.Finish();
             oldPointer=controls.Pointer;
@@ -489,7 +504,7 @@ namespace Tide {
         }
 
 #if UNITY_STANDALONE_WIN
-        bool reviewPad,reviewAim;
+        bool reviewPad,reviewAim,reviewAbility,reviewContrast;
         Vector2 reviewPointer;
         IEnumerator Review() {
             yield return new WaitForSeconds(.6f);
@@ -695,7 +710,14 @@ namespace Tide {
             painter.LiquidProbe=false;
             controls.Rotation=.61f; reviewPad=reviewAim=true;
             yield return null;yield return new WaitForEndOfFrame();Capture("Rotated");
-            reviewPad=reviewAim=false;
+            reviewAbility=true;
+            yield return null;yield return new WaitForEndOfFrame();Capture("AbilityAim");
+            options.Values[4]=options.Values[20]=true;
+            yield return null;yield return new WaitForEndOfFrame();Capture("AbilityLarge");
+            options.Values[4]=options.Values[20]=false;
+            reviewContrast=true;
+            yield return null;yield return new WaitForEndOfFrame();Capture("AimContrast");
+            reviewContrast=reviewPad=reviewAim=reviewAbility=false;
             previewDeck=true;
             touch.Begin(controls);
             touch.Finger(7,new Vector2(55,234),TouchPhase.Began,true,controls,options);
@@ -706,12 +728,17 @@ namespace Tide {
             touch.Finger(3,new Vector2(618,235),TouchPhase.Ended,true,controls,options);
             touch.Finger(9,new Vector2(600,320),TouchPhase.Began,true,controls,options);
             touch.Finger(9,new Vector2(578,241),TouchPhase.Moved,true,controls,options);
+            touch.Apply(controls,options,true,false,.016f);
+            if(!touch.AimingAbility||!controls.Precision||controls.Cast) throw new InvalidOperationException("Touch ability preview");
+            yield return null;yield return new WaitForEndOfFrame();Capture("TouchAbility");
             touch.Finger(9,new Vector2(578,241),TouchPhase.Ended,true,controls,options);
             touch.Apply(controls,options,true,false,.016f);
-            if(!controls.Cast||controls.Shoot||controls.ScreenAim.x>=0) throw new InvalidOperationException("Touch cast target");
+            if(touch.AimingAbility||!controls.Cast||controls.Shoot||controls.ScreenAim.x>=0) throw new InvalidOperationException("Touch cast target");
             touch.Begin(controls);
             touch.Finger(9,new Vector2(603,319),TouchPhase.Began,true,controls,options);
             touch.Finger(9,new Vector2(618,250),TouchPhase.Moved,true,controls,options);
+            touch.Finger(9,new Vector2(601,326),TouchPhase.Moved,true,controls,options);
+            if(touch.AimingAbility) throw new InvalidOperationException("Touch cancel still showing ability aim");
             touch.Finger(9,new Vector2(601,326),TouchPhase.Ended,true,controls,options);
             touch.Apply(controls,options,true,false,.016f);
             if(controls.Cast||controls.Move.sqrMagnitude==0) throw new InvalidOperationException("Touch cancel while moving");

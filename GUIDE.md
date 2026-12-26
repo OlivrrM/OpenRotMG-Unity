@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.18)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.19)
 
 ## Start playing
 
@@ -16,12 +16,12 @@ If there is no verified address yet and the console cannot resolve `game.openrot
 
 Choose **Play → Singleplayer**. Leave Bots off or choose 1–20 with the arrows or D-pad. **Play** runs a private OpenRotMG server on this PC. Both Windows players bundle the same 64-bit server and Windows settings app. Singleplayer needs 64-bit Windows with .NET Framework 4.8. A character's death is permanent. Back to home saves and stops the world.
 
-Select **Settings, accounts and backups** to open the Windows app. **Apply & close** saves the server settings. Account changes and backups take effect when confirmed.
+Select **Settings, accounts and backups** to open the Windows app. Its taskbar icon is the orange Wine Cellar Incantation. **Apply & close** saves the server settings. Account changes and backups take effect when confirmed.
 
 - **Server** — Set the player limit (1–85, including bots), starting realms (1–8), seed, veteran bots and session lengths. Keep at least one slot for yourself. The bot count also appears on the Play screen.
 - **Accounts** — Use [Export live account](https://openrotmg.org/export/) to download your online progress. Import the file, review the character count and choose a separate local password. Reimporting the same identity asks before replacing it. You can also export a local account, edit its login and switch accounts. Windows protects the selected login for the current user. **Use original guest** forgets that login. Local changes stay on this PC.
 - **Backups** — Back up all accounts, restore a snapshot, or open the save and backup folders. The manager keeps ten automatic startup copies by default. It keeps manual and pre-change backups separately. Select your account again after restoring. For a move to another PC, close the game and copy the entire save directory, including `unity.guest`. Keep exports and backups private.
-- **Updates** — Check the Unity releases on GitHub. Download the matching client, launcher and server together, verify the archive against its published SHA-256 checksum and install in a fresh folder. Close the old player, then open `Play.cmd` from the new folder.
+- **Updates** — **Check for updates** looks for OpenRotMG-Unity releases on GitHub. The standalone OpenRotMG Singleplayer app has its own updater. Download the matching client, launcher and server together, verify the archive against its published SHA-256 checksum and install in a fresh folder. Close the old player, then open `Play.cmd` from the new folder.
 - **Logs** — Search recent messages, copy the filtered report or open a separate live window. During play, **Options → Server logs** opens it again.
 
 #### Host or join a world
@@ -40,7 +40,7 @@ The portable simulation reads the supplied Nexus, Vault, 2048×2048 Realm, Pirat
 
 - Hold the left stick to move. Hold the right stick to shoot and slide your thumb to move the cursor. Lift your thumb to stop shooting. The cursor stays put.
 - Tap the right stick to click at the cursor. To drag an item, position the cursor over it, lift, then press the stick again and slide. Lift to drop it. Direct taps still work. Shooting pauses over the sidebar.
-- Tap **Ability** to cast at the cursor. To aim a spell separately, press **Ability**, drag onto the right stick and lift to cast. Slide back onto **Ability** before lifting to cancel.
+- Tap **Ability** to cast at the cursor. To aim a spell separately, press **Ability**, drag onto the right stick and lift to cast. Gold corners frame the target while you aim. Slide back onto **Ability** before lifting to cancel.
 - Use **HP** and **MP** on the right for potions. The rotation arrows are on the right and **Reset** is on the left. Change the camera zoom in **Options → Graphics**.
 - Tap the minimap to open the [teleport list](Docs/TouchTargets.png). Players nearest the spot you tapped appear first. Select a name, then tap **Teleport**. Use the large **+** and **−** buttons to change the minimap scale.
 
@@ -125,7 +125,7 @@ The controller keyboard uses A to type, Y to change case, RB for symbols, X to d
 
 In Options, the D-pad or left stick moves between rows and columns. Use **LB/RB** to switch tabs. Press **Y** to jump straight to Continue, then move left or right for Reset or Back to Home. Press **Y** again to return to your previous setting. Moving up from the first row also reaches Continue.
 
-**Aim Guide** starts on for controllers. Turn it off in QoL to hide the line completely. Ordinary aiming stays at full range. Hold the ability trigger to bring the cursor closer. In **Options → Controller** or **Hot Keys**, select an action, press A, then press the new button, trigger or D-pad direction. Already assigned buttons swap places. Menu controls stay fixed. Wait seven seconds to cancel a change.
+**Aim Guide** starts on for controllers. Turn it off in QoL to hide the line completely. Ordinary aiming stays at full range. Hold the ability trigger to bring the cursor closer. Black-outlined gold corners frame your chosen crosshair until you cast or cancel, even with Aim Guide off. In **Options → Controller** or **Hot Keys**, select an action, press A, then press the new button, trigger or D-pad direction. Already assigned buttons swap places. Menu controls stay fixed. Wait seven seconds to cancel a change.
 
 In **Options → Graphics → Cursor**, choose Flash, Cross, Diamond, Dot or Open Ring for mouse, controller or touch.
 
@@ -255,7 +255,7 @@ The art importer builds the classic sprite atlas.
 
 From the workspace root, use PowerShell. For original sprites, place your own supplied game file at `Supplied\openrotmg.swf` before importing. Put the Build 100 movie at `Supplied\original-client.swf` beside it to include the selector and legacy effects. `Tools\ImportArt.ps1` runs `Tools\LegacyData.py` when both movies are present. Without the older movie, builds fall back to the class grid and standard effects. The import step needs FFDec in its default Windows installation folder, a JDK with javac and java on PATH, Python 3 and .NET Framework. The importer reads graphics, fonts, XML, sound references, map data and OBJ meshes without running Flash. It also copies the locally supplied file `Supplied\Realm of the Mad God Main Theme.mp3` into Unity Resources if present. The effects importer reads the game directories in `Supplied\Open-RotMG-Server-main\data\sfx` and optional overrides in `Supplied\sfx`. It skips the music folder. Audio event names refer to clips under `Assets/Tide/Resources/SuppliedSfx` in the Unity project. For example, the Energy Staff uses `magicShoot` for firing. The source ZIP excludes supplied graphics and audio. A build without the supplied assets uses fallback icons and lettering.
 
-The source archive includes the server code, runtime data and license under `ServerSource`. In the development workspace the builder also recognizes `Supplied\Open-RotMG-Server-main`. BuildSolo uses Python 3.10+, Rust stable via rustup, the MSVC x64 build tools and the Windows SDK. Cargo uses the supplied lockfile. Once dependencies are cached you can pass `--offline`. BuildSolo adapts a copy under `Logs\SoloServer` and puts the server executable and required data under `Builds\Windows\Singleplayer`. Preserve the server data files byte for byte, including line endings, for its content checks.
+The source archive includes the server code, runtime data and license under `ServerSource`. In the development workspace the builder also recognizes `Supplied\Open-RotMG-Server-main`. BuildManager reads the Wine Cellar Incantation sprite directly from `Supplied\openrotmg.swf` for the Windows icon. BuildSolo uses Python 3.10+, Rust stable via rustup, the MSVC x64 build tools and the Windows SDK. Cargo uses the supplied lockfile. Once dependencies are cached you can pass `--offline`. BuildSolo adapts a copy under `Logs\SoloServer` and puts the server executable and required data under `Builds\Windows\Singleplayer`. Preserve the server data files byte for byte, including line endings, for its content checks.
 
 ```powershell
 python Tools/BuildSolo.py

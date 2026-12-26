@@ -19,7 +19,23 @@ namespace Tide {
                 prev=dir;
             }
         }
-        public void Reticle(Vector2 p,int style,bool large) {
+        // Keep the player's chosen sight and its exact point of impact. Four
+        // outlined corners mark a held cast even when the guide line is off.
+        void AbilityCorners(Vector2 p,bool large) {
+            // Stay inside the 14-unit margin used by Controls.AimLimit.
+            float radius=large?11.7f:9.1f,arm=large?4.8f:4;
+            for(int layer=0;layer<2;layer++) {
+                float half=layer==0?1.65f:.8f;
+                int ink=layer==0?0x080603:0xffdc50;
+                for(int x=-1;x<=1;x+=2) for(int y=-1;y<=1;y+=2) {
+                    float cx=p.x+x*radius,cy=p.y+y*radius;
+                    BoxAt(cx-(x>0?arm:0)-half,cy-half,arm+2*half,2*half,ink);
+                    BoxAt(cx-half,cy-(y>0?arm:0)-half,2*half,arm+2*half,ink);
+                }
+            }
+        }
+        public void Reticle(Vector2 p,int style,bool large,bool ability=false) {
+            if(ability) AbilityCorners(p,large);
             float s=large?1.4f:1;
             for(int layer=0;layer<2;layer++) {
                 float edge=layer==0?.6f:0;

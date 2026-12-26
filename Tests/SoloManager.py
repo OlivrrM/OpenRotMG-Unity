@@ -50,6 +50,40 @@ def roster(parts):
     finally:c.close()
     with socket.create_connection(('127.0.0.1',int(parts[2])),timeout=4):pass
 
+def account_grid(state,rows,active=0):
+    # Use Windows PowerShell for the same .NET Framework serializer and ListView as the app.
+    script=r"""
+    $ErrorActionPreference='Stop'
+    Add-Type -AssemblyName System.Windows.Forms
+    [Windows.Forms.Application]::EnableVisualStyles()
+    $manager=[Reflection.Assembly]::LoadFrom($env:TEST_MANAGER).GetType('Manager')
+    $dir=$env:TEST_STATE
+    $values=@{
+        root=[IO.Path]::GetDirectoryName($env:TEST_MANAGER)
+        dir=$dir
+        db=Join-Path $dir 'game.db'
+        loginFile=Join-Path $dir 'local-login.bin'
+        logPath=Join-Path $dir 'singleplayer.log'
+        rules=[Activator]::CreateInstance($manager.GetNestedType('Rules'))
+    }
+    foreach($key in $values.Keys) {
+        $manager.GetField($key,'Static,NonPublic').SetValue($null,$values[$key])
+    }
+    $form=[Activator]::CreateInstance($manager,$true)
+    try {
+        $grid=$manager.GetField('accounts','Instance,NonPublic').GetValue($form)
+        foreach($pass in 1,2) {
+            $manager.GetMethod('RefreshAccounts',[Reflection.BindingFlags]'Instance,NonPublic').Invoke($form,$null)
+            if ($grid.Items.Count -ne [int]$env:TEST_ROWS) {throw 'Incorrect row count'}
+            $active=@($grid.Items | Where-Object {$_.SubItems[3].Text -eq 'Active'})
+            if ($active.Count -ne [int]$env:TEST_ACTIVE) {throw 'Incorrect active account'}
+        }
+    } finally {$form.Dispose()}
+    """
+    subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-STA','-Command',script],check=True,timeout=30,
+                   env=dict(os.environ,TEST_MANAGER=str(runner),TEST_STATE=str(state),TEST_ROWS=str(rows),TEST_ACTIVE=str(active)))
+    print('Windows Accounts tab loaded and refreshed',rows,'row(s)',flush=True)
+
 def run(folder):
     host=folder/'host';guest=folder/'guest';copy=folder/'copy'
     for path in (host,guest,copy):path.mkdir()
@@ -71,6 +105,8 @@ def run(folder):
     print('Host, join, invitation rejection, guest isolation and reconnect OK',flush=True)
     people=save('accounts',host)['accounts']
     assert len(people)==2
+    account_grid(host,2)
+    account_grid(copy,0)
     export=folder/'test.json'
     save('export',host,data,people[0]['id'],export)
     preview=save('preview',copy,data,export)
@@ -85,6 +121,7 @@ def run(folder):
     login='test@offline.invalid'
     save('account-edit',copy,data,user['id'],folder/'edit.sqlite',secret=json.dumps([user['login'],login,password]))
     seal(copy/'local-login.bin',login+'\n'+password)
+    account_grid(copy,1,1)
     with session(copy) as registered:
         assert base64.b64decode(registered[4]).decode()==login
         roster(registered)

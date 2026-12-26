@@ -403,8 +403,48 @@ partial class ImportArt {
         Console.WriteLine("{0} masked dye and textile icons",dyed.Count);
         foreach(string s in missing) Console.WriteLine("Unresolved sheet: "+s);
     }
+    // Use the same item XML and texture mapping as the game. Centre the visible
+    // pixels within each Windows icon size and keep the edges pixel sharp.
+    static void ManagerIcon(string path) {
+        const string item="Wine Cellar Incantation";
+        Tile t=Locate(objects[byName[item]]["Texture"]);
+        if(t==null||t.W!=8||t.H!=8) throw new InvalidDataException("Missing item sprite: "+item);
+        Sheet s=atlas[t.Source];
+        int ox=t.X-s.X,oy=s.H-(t.Y-s.Y)-t.H;
+        int l=t.W,r=-1,top=t.H,bottom=-1;
+        var pixels=new System.Drawing.Color[t.W,t.H];
+        for(int y=0;y<t.H;y++) for(int x=0;x<t.W;x++) {
+            int i=4*((oy+y)*s.W+ox+x),a=s.Data[i];
+            if(a==0) continue;
+            l=Math.Min(l,x);r=Math.Max(r,x);top=Math.Min(top,y);bottom=Math.Max(bottom,y);
+            pixels[x,y]=System.Drawing.Color.FromArgb(a,s.Data[i+1]*255/a,s.Data[i+2]*255/a,s.Data[i+3]*255/a);
+        }
+        if(r<l)throw new InvalidDataException("Empty item sprite: "+item);
+        int[] sizes={16,24,32,48,64,128,256};
+        using(var w=new BinaryWriter(File.Create(path))) {
+            w.Write((ushort)0);w.Write((ushort)1);w.Write((ushort)sizes.Length);
+            int offset=6+16*sizes.Length;
+            foreach(int size in sizes) {
+                int scale=size/8,mx=(size-(r-l+1)*scale)/2,my=(size-(bottom-top+1)*scale)/2;
+                using(var image=new System.Drawing.Bitmap(size,size))
+                using(var png=new MemoryStream()) {
+                    for(int y=0;y<(bottom-top+1)*scale;y++) for(int x=0;x<(r-l+1)*scale;x++)
+                        image.SetPixel(mx+x,my+y,pixels[l+x/scale,top+y/scale]);
+                    image.Save(png,System.Drawing.Imaging.ImageFormat.Png);
+                    w.Write((byte)(size%256));w.Write((byte)(size%256));w.Write((ushort)0);
+                    w.Write((ushort)1);w.Write((ushort)32);w.Write((int)png.Length);w.Write(offset);
+                    long next=w.BaseStream.Position;
+                    w.BaseStream.Position=offset;w.Write(png.ToArray());
+                    offset+=(int)png.Length;w.BaseStream.Position=next;
+                }
+            }
+        }
+        Console.WriteLine("Settings icon: {0}, {1} 0x{2:X}",item,t.Source,t.Index);
+    }
     static void Main(string[] args) {
-        Read(args[0]); Write(args[1]);
+        Read(args[0]);
+        if(args.Length==3&&args[2]=="--manager-icon") { ManagerIcon(args[1]);return; }
+        Write(args[1]);
         if(args.Length==5) WriteExalt(args[2],args[3],args[4]);
     }
 }

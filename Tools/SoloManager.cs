@@ -11,9 +11,9 @@ using System.Text;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Json=System.Collections.Generic.Dictionary<string,object>;
-[assembly:System.Reflection.AssemblyVersion("0.6.18.0")]
+[assembly:System.Reflection.AssemblyVersion("0.6.19.0")]
 internal sealed class Manager : Form {
-    const string version="0.6.18";
+    const string version="0.6.19";
     const string releases="https://github.com/OlivrrM/OpenRotMG-Unity/releases";
     static readonly string root=AppDomain.CurrentDomain.BaseDirectory, data=Path.Combine(root,"data");
     static string dir,backup,db,logPath,loginFile,settings;
@@ -274,6 +274,7 @@ internal sealed class Manager : Form {
     }
     static void Open(string file) { Process.Start(new ProcessStartInfo(file){UseShellExecute=true}); }
     Manager() {
+        Icon=System.Drawing.Icon.ExtractAssociatedIcon(typeof(Manager).Assembly.Location);
         Text="OpenRotMG  |  "+(mode=="--logs"?"Server logs":"Singleplayer");
         Font=new Font("Segoe UI",10);ForeColor=ink;BackColor=Color.FromArgb(242,245,249);
         AutoScaleMode=AutoScaleMode.Dpi;
@@ -378,7 +379,10 @@ internal sealed class Manager : Form {
         accounts.Items.Clear();
         if(!File.Exists(db)){status.Text="No saves yet. Import an account or press Play.";return;}
         string login=File.Exists(loginFile)?Unseal(loginFile).Split('\n')[0]:"";
-        foreach(Json a in (object[])Save("accounts",null,dir)["accounts"]) {
+        // JavaScriptSerializer can represent nested JSON arrays as ArrayList or object[].
+        var rows=Save("accounts",null,dir)["accounts"] as System.Collections.IList;
+        if(rows==null) throw new InvalidDataException("The local server returned an invalid account list.");
+        foreach(Json a in rows) {
             string email=(string)a["login"];
             var item=new ListViewItem(new[]{(string)a["name"],email==""?"Guest":email,a["heroes"].ToString(),email!=""&&email==login?"Active":""});
             item.Tag=a;accounts.Items.Add(item);
@@ -386,7 +390,7 @@ internal sealed class Manager : Form {
         status.Text=login==""?"Playing as the original guest":"Selected local account: "+login;
     }
     string Prompt(ref string login,bool edit,string heading) {
-        using(var f=new Form {Text=heading,Font=Font,ClientSize=new Size(478,266),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MinimizeBox=false,MaximizeBox=false}) {
+        using(var f=new Form {Text=heading,Icon=Icon,Font=Font,ClientSize=new Size(478,266),StartPosition=FormStartPosition.CenterParent,FormBorderStyle=FormBorderStyle.FixedDialog,MinimizeBox=false,MaximizeBox=false}) {
             Note(f,"Local login",14,18,136);Note(f,"Password",14,58,136);
             var name=At(f,new TextBox{Text=login,ReadOnly=!edit||heading.StartsWith("Choose")},157,18,304,29);
             var password=At(f,new TextBox{UseSystemPasswordChar=true},157,58,304,29);
@@ -503,9 +507,9 @@ internal sealed class Manager : Form {
     string latest;
     bool updating;
     void Updates(Control p) {
-        Title(p,"Windows client, launcher and server",17);
-        Note(p,"Installed version  "+version+"\nThe game and server ship as one release. Your saves stay in the same Windows profile.",20,57,708,57);
-        var label=Note(p,"Check GitHub for a newer release.",20,143,700,42);
+        Title(p,"OpenRotMG-Unity for Windows",17);
+        Note(p,"Installed version  "+version+"\nChecks GitHub for OpenRotMG-Unity, including its launcher and bundled singleplayer server.\nThe standalone OpenRotMG Singleplayer app updates separately.",20,55,708,78);
+        var label=Note(p,"Check for a newer Unity release.",20,143,700,42);
         Button download=null;
         Btn(p,"Check for updates",20,207,198,delegate{if(!updating)CheckRelease(label,download,false);},true);
         download=Btn(p,"Install in a new folder",232,207,221,delegate{if(!updating)CheckRelease(label,download,true);});
@@ -525,7 +529,7 @@ internal sealed class Manager : Form {
                     string tag=(string)new JavaScriptSerializer().Deserialize<Json>(json)["tag_name"];
                     if(!System.Text.RegularExpressions.Regex.IsMatch(tag,@"^v\d+\.\d+\.\d+$"))throw new InvalidDataException();
                     latest=new Version(tag.Substring(1))>new Version(version)?tag:null;
-                    label.Text=latest==null?"You're up to date.":"Available: "+latest;
+                    label.Text=latest==null?"OpenRotMG-Unity is up to date.":"Available: OpenRotMG-Unity "+latest;
                 } else using(var folder=new FolderBrowserDialog {Description="Choose where to create the new version folder."}) {
                     if(folder.ShowDialog(this)!=DialogResult.OK){label.Text="Installation cancelled.";return;}
                     string name=Environment.Is64BitOperatingSystem?"OpenRotMG-Unity-Windows64.zip":"OpenRotMG-Unity-Windows.zip";
