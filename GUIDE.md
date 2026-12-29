@@ -165,7 +165,7 @@ Use **Files → Export everything** or Ctrl + S to save a single **.realm** bund
 
 **Shift-click a dungeon entrance** in the world or its **Enter** panel to call it in chat. For example, Snake Pit sends `snake here` and Undead Lair sends `UDL here`. Each portal has its own 10-second cooldown. Three separate drops can be called immediately, even if they lead to the same dungeon. A blocked call shows a private countdown. Clicking **Enter** normally still enters the dungeon.
 
-Timed dungeon entrances pulse white during their last five seconds. **Flashing** controls this warning in both graphics modes. A server flash takes priority. Without one, online timing starts when the portal first comes into view, so you might miss the warning if you arrive late. Only the server closes online entrances. In lightweight singleplayer, dropped Pirate Cave and Undead Lair entrances last 30 seconds, even if you walk away. Permanent return portals stay open.
+Timed dungeon entrances pulse darker during their last five seconds. **Flashing** controls this warning in both graphics modes. Server timing takes priority. Without one, online timing starts when the portal first comes into view, so you might miss the warning if you arrive late. Only the server closes online entrances. In lightweight singleplayer, dropped Pirate Cave and Undead Lair entrances last 30 seconds, even if you walk away. Permanent return portals stay open.
 
 The realm entrances in the Nexus show the realm name and player count. Object names, including gravestones and Realm entrances, stay fixed to the object. Players walk in front of the lettering. For a dungeon such as Pirate Cave, stand by the entrance to see its name in the lower right above **Enter**.
 

@@ -168,8 +168,8 @@ namespace Tide.Net {
         }
         public float PortalWarning(int now) {
             int left=PortalExpiry-now;
-            // No lifetime stat is sent for Decay. Use the game's five-second
-            // white warning pattern with the same half-sine as Flash effect 15.
+            // No lifetime stat is sent for Decay. Use a five-second warning
+            // with the same half-sine as Flash effect 15.
             return PortalExpiry>0&&left>0&&left<=5000?Pulse(left,200):0;
         }
         static float Pulse(float remaining,float period) {
@@ -177,6 +177,9 @@ namespace Tide.Net {
         }
         // SHOW_EFFECT 15 is a timed colour pulse, independent of damage.
         public int PulseColor;
+        // Darken the original portal pixels, even when a general-purpose
+        // SHOW_EFFECT supplies a light tint. Keep enemy flashes in their own color.
+        public int PulseTint { get { return Kind.Portal?0x000000:PulseColor; } }
         public float PulsePeriod,PulseRemaining;
         public float PulseStrength {
             get {

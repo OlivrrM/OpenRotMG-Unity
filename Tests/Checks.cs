@@ -265,7 +265,7 @@ class Checks {
         doors.Accept(spawn);
         Actor portal=doors.Actors[71];
         Check(portal.PortalExpiry==31000&&portal.PortalWarning(25900)==0&&portal.PortalWarning(26000)==0,"no premature warning");
-        Check(Math.Abs(portal.PortalWarning(26100)-.5f)<.001f&&portal.PortalWarning(26200)==0,"white pulse peaks and resets");
+        Check(portal.PulseTint==0&&Math.Abs(portal.PortalWarning(26100)-.5f)<.001f&&portal.PortalWarning(26200)==0,"dark pulse peaks and resets");
         Check(portal.PortalWarning(30900)>.49f&&portal.PortalWarning(31000)==0&&doors.Actors.ContainsKey(71),"only server retires online portals");
         Check(doors.Actors[72].PortalExpiry==0&&Actor.PortalLifetime(0x721)==120000&&Actor.PortalLifetime(0x71d)==0,"permanent exits and Wine Cellar lifetime");
         doors.Clock=28000;
@@ -274,6 +274,7 @@ class Checks {
         Check(doors.Actors[71].PortalExpiry==31000,"re-entering view does not reset a portal");
         doors.Accept(Effect(15,71,.4f,3));doors.Fade(.2f);
         Check(doors.Actors[71].PortalExpiry==0&&doors.Actors[71].PulseColor==0xaacaee&&doors.Actors[71].PulseStrength>.49f,"server flash takes priority");
+        Check(doors.Actors[71].PulseTint==0&&foe.PulseTint==0xaacaee,"only portals darken during timed flashes");
         int[] colors={0x0000ff,0x00ff00,0x0000ff};
         foe.Palette=colors;foe.Stat[2]=125;
         var bolt=new Bolt { Owner=1, Number=3, Angle=0, Pattern=new Motion { Speed=18,Flags=32 } };
