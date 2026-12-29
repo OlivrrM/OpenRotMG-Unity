@@ -17,6 +17,7 @@ namespace Tide {
         Vector2 left,right,cursor=new Vector2(260,195);
         float radius,travel,offset,deckHeight;
         bool portrait,pointFrame,steering,selecting,mapGesture;
+        internal bool DraggableItem,WorldLink;
         float fireTime;
         Vector2 fireStart,lastFire;
         float dragThreshold=8;
@@ -116,9 +117,9 @@ namespace Tide {
                 if(slot==Point) pad.Click=true;
                 if(slot==Fire) {
                     fireTime=now;fireStart=lastFire=local;steering=false;
-                    // Opening a map menu clears touch owners. Wait for release here
-                    // so the same thumb can also steer off the map or across the list.
-                    mapGesture=selecting||(cursor.x>=440&&cursor.y<120);
+                    // A new thumb should be able to steer away from any HUD action.
+                    // Only actual item slots need a mouse-down to begin dragging.
+                    mapGesture=selecting||WorldLink||cursor.x>=440&&!DraggableItem;
                     pad.Click=!mapGesture;pad.Pointer=cursor;
                 }
                 if(slot==Spell) {spellStart=local;cancel=dragged=overStick=false;values[Spell]=Vector2.zero;}
@@ -141,7 +142,7 @@ namespace Tide {
                             steering=true;
                             cursor=ClampCursor(cursor+(local-lastFire)*1.5f);
                         }
-                        // For a map swipe, include motion accumulated inside the tap threshold.
+                        // Include motion accumulated inside the tap threshold for HUD swipes.
                         if(!mapGesture||steering) lastFire=local;
                     }
                     if(end&&mapGesture) {
@@ -193,7 +194,7 @@ namespace Tide {
             // spell target while held without moving that pointer or changing range.
             if(AimingAbility) spellTarget=center+new Vector2(pad.ScreenAim.x,pad.ScreenAim.y*Painter.PitchCos)*pad.Reach*opt.Scale;
             pad.Aim=Controls.Rotate(pad.ScreenAim,-pad.Rotation);
-            pad.Shoot=owner[Fire]>=0&&!pad.Precision&&cursor.x<440&&!selecting;
+            pad.Shoot=owner[Fire]>=0&&!pad.Precision&&cursor.x<440&&!selecting&&(!mapGesture||steering);
             pad.Cast=release&&!selecting;
         }
         void Ring(Canvas2D c,Vector2 center,float r,int color,int alpha) {
@@ -265,7 +266,22 @@ namespace Tide {
 
     public sealed partial class Harbour {
         readonly TouchDeck touch=new TouchDeck();
-        bool TouchPlay { get { return page==Page.Playing||page==Page.MapPlayers; } }
+        bool TouchPlay { get { return page==Page.Playing||page==Page.MapPlayers||page==Page.Player||page==Page.Players; } }
+        void TouchTargetsAtCursor() {
+            Vector2 p=touch.Cursor;
+            touch.WorldLink=page==Page.Playing&&remote!=null&&
+                ((!options.Values[9]&&painter.ChatTarget(remote,p)!=null)||
+                 (options.Enabled(Options.DoubleGold)&&painter.CurrencyBounds.Contains(p)));
+            touch.DraggableItem=false;
+            if(page!=Page.Playing||p.x<440||world==null||world.Me==null) return;
+            int slot=Painter.PointSlot(p,false,c.Legacy);
+            if(slot>=0) { touch.DraggableItem=world.Me.Stat[8+slot]>=0;return; }
+            if(p.y<302) return;
+            var bag=world.Near(false);
+            if(bag==null) return;
+            int loot=Painter.LootIndex((p.x-440)/.6f,p.y/.6f,world.Near(true)!=null);
+            touch.DraggableItem=loot>=0&&bag.Stat[8+loot]>=0;
+        }
         bool OnTouch { get { return TouchDeck.Mobile&&!controls.Pad||previewDeck; } }
         bool lastVertical;
         void FitStage(float aspect) {
@@ -281,17 +297,18 @@ namespace Tide {
 #if UNITY_ANDROID && !UNITY_EDITOR
         TouchScreenKeyboard input;
         void TextInput(string text) {
-            bool secret=page==Page.Login&&field==1;
+            bool secret=page==Page.Login&&field!=0;
             input=TouchScreenKeyboard.Open(text,page==Page.Login&&!secret?TouchScreenKeyboardType.EmailAddress:TouchScreenKeyboardType.Default,
-                false,page==Page.GuildInput&&GuildLimit>20,secret,false,page==Page.GuildInput?GuildPrompt:page==Page.Chat?"Chat":page==Page.Rename?"Character name":secret?"Password":"Email");
+                false,page==Page.GuildInput&&GuildLimit>20,secret,false,page==Page.GuildInput?GuildPrompt:page==Page.Chat?"Chat":page==Page.Rename?"Character name":secret?(field==2?"Confirm password":"Password"):"Email");
         }
         void ReadMobile() {
             bool playing=TouchPlay&&focused;
-            touch.Selecting=page==Page.MapPlayers;
+            touch.Selecting=page!=Page.Playing;
             touch.SetPixelScale(cam.orthographicSize*2/Mathf.Max(1,Screen.height),Screen.dpi);
             touch.Begin(controls);
             for(int j=0;j<Input.touchCount;j++) {
                 Touch finger=Input.GetTouch(j);
+                if(playing&&finger.phase==TouchPhase.Began) TouchTargetsAtCursor();
                 Vector3 p=cam.ScreenToWorldPoint(finger.position);
                 touch.Finger(finger.fingerId,new Vector2(p.x,360-p.y),finger.phase,playing,controls,options);
             }
@@ -300,8 +317,8 @@ namespace Tide {
             if(!controls.Pad) {
                 if(!playing)controls.OverPanel=true;
                 if((page==Page.Chat||page==Page.GuildInput)&&input==null&&Ready) TextInput(line);
-                if(page==Page.Login&&controls.Click) for(int i=0;i<2;i++) {
-                    if(Hover(238,228+i*80,324,41)) { field=i; TextInput(i==0?user:password); }
+                if(page==Page.Login&&!confirmRegistration&&controls.Click) for(int i=0;i<(registering?3:2);i++) {
+                    if(Hover(238,LoginY(i)+20,324,41)) { field=i; TextInput(LoginValue(i)); }
                 }
                 if(page==Page.Rename&&controls.Click&&Hover(232,272,336,39)) TextInput(line);
             }
@@ -310,7 +327,7 @@ namespace Tide {
                     string value=input.text;
                     int limit=page==Page.Login?field==0?245:128:page==Page.Rename?10:page==Page.GuildInput?GuildLimit:100;
                     if(value.Length>limit) value=value.Substring(0,limit);
-                    if(page==Page.Login) { if(field==0) user=value; else password=value; }
+                    if(page==Page.Login) LoginValue(field,value);
                     else { line=value; controls.Ok=page==Page.Chat||page==Page.GuildInput; }
                 } else if(page==Page.Chat||page==Page.GuildInput) controls.Cancel=true;
                 input=null;

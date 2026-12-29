@@ -57,10 +57,16 @@ namespace Tide.Net {
             float x=reader.Real(),y=reader.Real(),u=reader.Real(),v=reader.Real();
             int color=reader.Int()&0xffffff;
             reader.Done();
-            // Ground warnings use AreaImpact and are independent of cosmetic ability effects.
-            if(!ShowEffects) return;
             Actor a;
             Actors.TryGetValue(target,out a);
+            if(kind==15) {
+                if(a!=null&&x>0&&x<=3600&&y>=1&&y<=10000) {
+                    a.PulseColor=color;a.PulsePeriod=x;a.PulseRemaining=x*(int)y;
+                }
+                return;
+            }
+            // Ground warnings use AreaImpact and are independent of cosmetic ability effects.
+            if(!ShowEffects) return;
             if(a==null&&kind!=2&&kind!=4) return;
             float ox=a==null?u:a.X,oy=a==null?v:a.Y;
             const float tau=(float)(Math.PI*2);

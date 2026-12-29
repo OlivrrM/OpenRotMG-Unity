@@ -77,24 +77,25 @@ namespace Tide {
             if(opacity<1) c.FadeFrom(start,opacity);
         }
         void DesktopAccount() {
-            c.Bevel(209,128,382,344,0x999999,8);
-            c.Bevel(211,130,378,340,Slate,6);
-            c.Label("Play",400,150,30,0xffffff,true,true);
-            int modes=4;
+            c.Bevel(209,101,382,397,0x999999,8);
+            c.Bevel(211,103,378,393,Slate,6);
+            c.Label("Play",400,123,30,0xffffff,true,true);
+            int modes=5;
             Move(modes+1);
             for(int i=0;i<modes;i++) {
-                int y=203+53*i;
+                int y=176+53*i;
                 bool hit=Select(i,Hover(242,y,316,42));
                 c.Bevel(242,y,316,42,selected==i?0x696969:0x505050);
-                c.Label(i==0?"Play as guest":i==1?"Sign in":i==2?"Tutorial":SoloLabel,
+                c.Label(i==0?"Play as guest":i==1?"Sign in":i==2?"Register":i==3?"Tutorial":SoloLabel,
                     400,y+10,20,selected==i?Amber:0xffffff,true,true);
                 if(!hit) continue;
                 if(i==0) SignIn(true);
                 else if(i==1) { LoginChoice(); }
-                else if(i==2) BeginPortable(true); else Solo();
+                else if(i==2) StartRegistration();
+                else if(i==3) BeginPortable(true); else Solo();
                 return;
             }
-            c.Label(profile.Temporary?"Guest progress is temporary.":"Character death online is permanent.",400,427,14,Silver,false,true);
+            c.Label(profile.Temporary?"Guest progress is temporary.":"Character death online is permanent.",400,453,14,Silver,false,true);
             if(Link(modes,"back",400,36,520)||Back) Title();
         }
         void Notify(string text) { dialogText=text;Go(Page.Notice); }

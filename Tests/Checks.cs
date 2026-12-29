@@ -251,7 +251,13 @@ class Checks {
         game.Accept(new Writer().Int(22).Byte(0).Short(20).Byte(0).Byte(6).Int(22).End(47));
         game.Accept(new Writer().Int(1).Int(100).Short(1).Int(22).Real(12).Real(10).Short(1).Byte(1).Int(80).End(62));
         Check(foe.Life==80 && game.Labels.Count==1&&game.Labels[0].Text=="-20"&&events==2,"one damage number and hit cue");
+        Check(!foe.DamageTint(false,true)&&foe.DamageTint(true,true)&&!foe.DamageTint(true,false),"classic hits leave enemy colours alone");
+        game.Accept(Effect(15,22,.2f,2));
+        Check(foe.PulseColor==0xaacaee&&foe.PulseStrength<.001f,"separate server flash begins untinted");
+        game.Fade(.1f);
+        Check(Math.Abs(foe.PulseStrength-.5f)<.001f,"server flash peaks at half strength");
         game.Fade(.31f);
+        Check(foe.PulseStrength==0,"server flash ends after specified repeats");
         int[] colors={0x0000ff,0x00ff00,0x0000ff};
         foe.Palette=colors;foe.Stat[2]=125;
         var bolt=new Bolt { Owner=1, Number=3, Angle=0, Pattern=new Motion { Speed=18,Flags=32 } };
@@ -804,6 +810,12 @@ class Checks {
         string xml="<Chars maxNumChars='1'><Char id='1'><ObjectType>782</ObjectType><Level>1</Level></Char>"+
             "<Account><Name>Example</Name></Account><Servers><Server><DNS>game.openrotmg.org</DNS></Server></Servers></Chars>";
         Check(Account.Parse(xml).Characters[0].Type==782,"roster");
+        Check(Account.RegistrationError("test+guest@example.org","abcde","abcde")=="","registration accepts email aliases");
+        Check(Account.RegistrationError("no@email","12345","12345")!=""&&Account.RegistrationError("test@example.org","1234","1234")!="","reject bad address and short password");
+        Check(Account.RegistrationError("test@example.org","12345","123456")!=""&&Account.RegistrationError("test@example.org",new string('x',129),new string('x',129))!="","reject mismatched or long password");
+        var signup=Account.RegistrationForm("guestid","test+guest@example.org","test&+=123");
+        Check(signup["guid"]=="guestid"&&signup["newGUID"]=="test+guest@example.org"&&signup["newPassword"]=="test&+=123"&&!signup.ContainsKey("password"),"registration converts guest with new credentials");
+        Check(Account.RegistrationReply("<Success/>\n")==""&&Account.RegistrationReply("<Error>email already registered; sign in instead</Error>").Contains("Sign in")&&!Account.RegistrationReply("test&+=123").Contains("123"),"registration reply handling and redaction");
         string pair=xml.Replace("maxNumChars='1'","maxNumChars='2'").Replace("<Account>",
             "<Char id='37'><ObjectType>784</ObjectType><Level>6</Level></Char><Account>");
         Packet info=new Writer().Int(50).Int(50).Text("Nexus").End(60);

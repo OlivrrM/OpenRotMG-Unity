@@ -177,7 +177,7 @@ namespace Tide {
                 c.Label("register",664,6,18,register?Amber:0xffffff);
                 c.Label("-",737,6,18,Silver,false);
                 c.Label("log in",749,6,18,login?Amber:0xffffff,true,false,46);
-                if(Ready&&controls.Click&&register) { Notify("Register at openrotmg.org, then log in here."); return false; }
+                if(Ready&&controls.Click&&register) { StartRegistration();return false; }
                 if(Ready&&controls.Click&&login) { LoginChoice();return false; }
             } else {
                 string logged="logged in as "+user+" -";

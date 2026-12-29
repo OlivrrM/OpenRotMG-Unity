@@ -14,6 +14,9 @@ namespace Tide {
             return true;
         }
         public int MenuParts=15,Choices;
+        // Last audible levels. The original option bits still store mute state.
+        public readonly int[] Levels={30,100,75};
+        public void ResetLevels() { Levels[0]=30;Levels[1]=100;Levels[2]=75; }
         public readonly PadLayout Buttons=new PadLayout();
         public bool Loading,Temporary,Saving,UserChanged;
 #if UNITY_XBOX360 && !UNITY_EDITOR
@@ -36,7 +39,7 @@ namespace Tide {
         public void Tick() {
             if(stage==Stage.Failed&&!opened) return;
             if(!X360Core.IsUserSignedIn(0,false)||!owner.Equals(X360Core.GetUserLocalPlayerId(0))) {
-                Buttons.Load(null);Choices=0;MenuParts=15;UserChanged=true; Guest=Character=sealedLogin=""; opened=false; Flags=Best=0; Fail(); return;
+                Buttons.Load(null);ResetLevels();Choices=0;MenuParts=15;UserChanged=true; Guest=Character=sealedLogin=""; opened=false; Flags=Best=0; Fail(); return;
             }
             if(X360Storage.IsStorageUIVisible()) { deadline=Time.realtimeSinceStartup+5; return; }
             if(X360Storage.IsStorageOpActive()) return;
@@ -58,7 +61,7 @@ namespace Tide {
                 stage=Stage.Reading;
                 if(!X360Storage.ReadBuffer(Mount,Loaded)) Fail();
             } else if(stage==Stage.Ready && dirty) {
-                writing=System.Text.Encoding.UTF8.GetBytes("LT5|"+Flags+"|"+Best+"|"+Guest+"|"+Character+"|"+sealedLogin+"|"+MenuParts+"|"+Choices+"|"+Buttons.Code);
+                writing=System.Text.Encoding.UTF8.GetBytes("LT6|"+Flags+"|"+Best+"|"+Guest+"|"+Character+"|"+sealedLogin+"|"+MenuParts+"|"+Choices+"|"+Buttons.Code+"|"+Levels[0]+"|"+Levels[1]+"|"+Levels[2]);
                 dirty=false; Saving=true; stage=Stage.Writing;
                 if(!X360Storage.WriteBuffer(Mount,writing,Written)) Fail();
             }
@@ -74,7 +77,12 @@ namespace Tide {
         void Loaded(X360StorageOpResult result,uint error,byte[] buffer) {
             if(stage!=Stage.Reading||result!=X360StorageOpResult.Success||buffer==null||buffer.Length>4096) { Fail(); return; }
             string[] f=System.Text.Encoding.UTF8.GetString(buffer).Split('|');
-            if(!(f.Length==5&&f[0]=="LT1"||f.Length==6&&f[0]=="LT2"||f.Length==7&&f[0]=="LT3"||f.Length==8&&f[0]=="LT4"||f.Length==9&&f[0]=="LT5")||!ReadFlags(f[1],out Flags)||!int.TryParse(f[2],out Best)) { Fail(); return; }
+            if(!(f.Length==5&&f[0]=="LT1"||f.Length==6&&f[0]=="LT2"||f.Length==7&&f[0]=="LT3"||f.Length==8&&f[0]=="LT4"||f.Length==9&&f[0]=="LT5"||f.Length==12&&f[0]=="LT6")||!ReadFlags(f[1],out Flags)||!int.TryParse(f[2],out Best)) { Fail(); return; }
+            if(f.Length==12) for(int i=0;i<3;i++) {
+                int v;
+                if(int.TryParse(f[9+i],out v)&&v>0&&v<=100) Levels[i]=v;
+            }
+            else if((Flags&(1L<<7))!=0) Flags|=1L<<10;
             if(f.Length<8&&(Flags&8)!=0) Flags|=(1L<<Options.PlayersHP)|(1L<<Options.EnemiesHP);
             if(f.Length>=8&&(!int.TryParse(f[7],out Choices)||Choices<0||Choices>262143)) Choices=0;
             Buttons.Load(f.Length>=9?f[8]:null);
@@ -125,6 +133,7 @@ namespace Tide {
                 Character=PlayerPrefs.GetString("Tide.Character","");
                 Best=PlayerPrefs.GetInt("Tide.Best",0);
                 Choices=PlayerPrefs.GetInt("Tide.Choices",0)&262143;
+                for(int i=0;i<3;i++) Levels[i]=Mathf.Clamp(PlayerPrefs.GetInt("Tide.Volume."+i,Levels[i]),1,100);
                 Buttons.Load(PlayerPrefs.GetString("Tide.Buttons",""));
                 MenuParts=PlayerPrefs.GetInt("Tide.MenuParts",15);
                 if(MenuParts<1||MenuParts>15) MenuParts=15;
@@ -133,6 +142,7 @@ namespace Tide {
                 LoadPrevious();
 #endif
                 if(!PlayerPrefs.HasKey("Tide.Buttons")) Flags&=~(1L<<20);
+                if(!PlayerPrefs.HasKey("Tide.Volume.0")&&(Flags&(1L<<7))!=0) Flags|=1L<<10;
             } catch(Exception) { Temporary=true; }
         }
         public void Tick() {}
@@ -143,6 +153,7 @@ namespace Tide {
                 PlayerPrefs.SetString("Tide.Character",Character);
                 PlayerPrefs.SetInt("Tide.Best",Best);
                 PlayerPrefs.SetInt("Tide.Choices",Choices);
+                for(int i=0;i<3;i++) PlayerPrefs.SetInt("Tide.Volume."+i,Levels[i]);
                 PlayerPrefs.SetString("Tide.Buttons",Buttons.Code);
                 PlayerPrefs.SetInt("Tide.MenuParts",MenuParts);
                 for(int i=0;i<Options.Count;i++) PlayerPrefs.SetInt("Tide.Option."+i,(int)((Flags>>i)&1));

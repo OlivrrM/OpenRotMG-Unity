@@ -177,6 +177,54 @@ namespace Tide {
             c.RectAt(776,122,12,348,0x222222);
             c.Bevel(773,122+(348-thumb)*firstOption/max,18,thumb,scrollingOptions?Amber:Silver,3);
         }
+        int audioDrag=-1;
+        void FinishAudioDrag() {
+            if(audioDrag<0) return;
+            options.SetVolume(audioDrag,options.Volume(audioDrag),true);
+            audioDrag=-1;
+        }
+        void SoundSettings(bool logs,bool changedTab) {
+            const int start=275,width=390;
+            if(Ready&&audioDrag<0) {
+                if(!controls.Pad) Move(logs?8:7);
+                else if(Input.GetKeyDown(KeyCode.JoystickButton3)) {
+                    if(selected<4) {returnCell=selected;selected=4;}
+                    else selected=Mathf.Clamp(returnCell,0,3);
+                } else if(selected>=4) selected=controls.Step<0?3:NextSetting(selected,4,logs,controls.Step,controls.Side);
+                else if(controls.Step!=0) selected=selected==0&&controls.Step<0?4:selected+controls.Step;
+            }
+            for(int i=0;i<3;i++) {
+                int y=147+72*i,flag=Options.AudioFlags[i];
+                bool hover=Hover(68,y-10,664,58);
+                if(Ready&&hover&&audioDrag<0&&(oldPointer!=controls.Pointer||controls.Click)) selected=i;
+                if(Ready&&controls.Click&&Hover(start-16,y-10,width+32,58)&&audioDrag<0) audioDrag=selected=i;
+                if(audioDrag==i) {
+                    float f=((controls.Pointer.x-80)/.6f-start)/width;
+                    options.SetVolume(i,Mathf.RoundToInt(f*100),false);
+                    if(controls.Pad||!controls.TouchPointer&&!Input.GetMouseButton(0)) FinishAudioDrag();
+                } else if(Ready&&selected==i&&audioDrag<0) {
+                    if(controls.Ok||controls.Click&&Hover(68,y-10,180,58)) options.Toggle(flag);
+                    else if(!changedTab&&controls.Side!=0) options.SetVolume(i,options.Volume(i)+5*controls.Side,true);
+                }
+                int level=options.Volume(i);
+                float filled=width*level*.01f;
+                bool active=selected==i;
+                c.Label(options.Names[flag],68,y+6,21,active?0xffffff:Silver);
+                c.Bevel(start-3,y+10,width+6,14,0x222222,4);
+                if(level>0) c.RectAt(start,y+13,filled,8,active?Amber:0x92b6d8);
+                c.Bevel(start+filled-10,y,20,34,0x222222,4);
+                c.Bevel(start+filled-8,y+2,16,30,active?Amber:0xdddddd,3);
+                c.Label(level+"%",714,y+6,19,active?Amber:0xffffff,true,true,65);
+            }
+            bool legacy=options.Enabled(Options.LegacySounds);
+            if(audioDrag<0&&Select(3,Hover(68,370,300,41))) options.Toggle(Options.LegacySounds);
+            c.Bevel(68,371,108,34,selected==3?0x777777:0x454545,4);
+            c.Label(legacy?"On":"Off",122,377,20,selected==3?Amber:0xffffff,true,true);
+            c.Label("Legacy Sounds",195,378,20,selected==3?0xffffff:Silver);
+            string hint=controls.Pad?"Left / Right   Volume      A   Mute or restore":TouchDeck.Mobile?
+                "Drag a slider to adjust volume. Tap its name to mute or restore.":"Drag or use Left / Right to adjust volume. Click a name to mute or restore.";
+            c.Label(selected==3?options.Help[Options.LegacySounds]:hint,400,479,16,Silver,false,true,735);
+        }
         void Settings() {
             if(controls.Pad) editing=-1;
             if(world!=null) {
@@ -201,9 +249,10 @@ namespace Tide {
                     controls.Bind(editing,key==KeyCode.Delete?KeyCode.None:key); editing=-1; break;
                 }
             }
+            int initialTab=optionsTab;
             if(Ready&&!capture) {
                 int step=Input.GetKeyDown(KeyCode.JoystickButton4)?-1:Input.GetKeyDown(KeyCode.JoystickButton5)?1:
-                    Input.GetKeyDown(KeyCode.Tab)?1:controls.Pad?0:controls.Side;
+                    Input.GetKeyDown(KeyCode.Tab)?1:controls.Pad||optionsTab==4&&selected<4?0:controls.Side;
                 if(step!=0) { optionsTab=(optionsTab+step+tabs.Length)%tabs.Length; selected=0; keyboardFocus=true; }
             }
             for(int n=0;n<tabs.Length;n++) {
@@ -231,13 +280,14 @@ namespace Tide {
             logs=localGame&&world!=null;
 #endif
             if(selected>=count+(logs?4:3)) selected=0;
-            ScrollSettings(count,logs,capture);
+            if(optionsTab==4) SoundSettings(logs,initialTab!=optionsTab);
+            else {FinishAudioDrag();ScrollSettings(count,logs,capture);}
             if(controls.Pad) {
                 c.Label("LB / RB   Tabs",26,34,17,Silver);
                 c.Label(selected<count?"Y   Bottom buttons":"Y   Settings",674,34,17,Amber,true,true);
             }
             string tip="";
-            for(int i=firstOption*2;i<Mathf.Min(count,(firstOption+ViewRows)*2);i++) {
+            for(int i=firstOption*2;optionsTab!=4&&i<Mathf.Min(count,(firstOption+ViewRows)*2);i++) {
                 int x=i%2==0?20:406,y=122+(i/2-firstOption)*44,key=entries[i];
                 if(key==-21&&!controls.Pad) key=-1-Options.Angle;
                 int index=-key-1;

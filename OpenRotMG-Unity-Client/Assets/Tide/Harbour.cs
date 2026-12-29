@@ -120,6 +120,8 @@ namespace Tide {
             if(slot>=0) Quick(hero,slot);
         }
         void Go(Page destination) {
+            FinishAudioDrag();
+            if(destination!=Page.Login) { registering=confirmRegistration=false;repeatPassword=registerError=""; }
 #if UNITY_WEBGL && !UNITY_EDITOR
             if(destination==Page.Quit||destination==Page.Servers||offline&&(destination==Page.Online||destination==Page.LoginChoice||destination==Page.Login))
                 destination=Page.Title;
@@ -197,18 +199,21 @@ namespace Tide {
             Disconnect(); controls.Rotation=options.CameraAngle;
             island=new Island(types,review?"":profile.Character,review?3107:0); world=island;world.Sound=sounds.Cue; Go(Page.Playing);
         }
+        string GuestId() {
+            if(profile.Guest.Length==0) {
+#if UNITY_WEBGL && !UNITY_EDITOR
+                profile.Guest=WebTransport.NewId();
+#else
+                profile.Guest=Guid.NewGuid().ToString("N");
+#endif
+                profile.Save();
+            }
+            return profile.Guest;
+        }
         void SignIn(bool guest) {
             if(guest) {
                 remember=false;
-                user=profile.Guest;
-                if(user.Length==0) {
-#if UNITY_WEBGL && !UNITY_EDITOR
-                    user=WebTransport.NewId();
-#else
-                    user=Guid.NewGuid().ToString("N");
-#endif
-                    profile.Guest=user; profile.Save();
-                }
+                user=GuestId();
                 password="";
             }
             AccountRequest("");
@@ -217,27 +222,25 @@ namespace Tide {
         void AccountRequest(string action) {
             if(request!=null) return;
             accountAction=action;
-            status=action==""?"Requesting character list":"Updating character list";
+            bool registration=action==Account.RegisterPath;
+            status=registration?"Creating account":action==""?"Requesting character list":"Updating character list";
             string endpoint=action==""?Account.Api:"https://game.openrotmg.org/legacy-api/"+action;
             if(localGame) {
                 if(localKey==null || action!=""&&action!="native-char/delete") { Fail("Unsupported singleplayer request."); return; }
                 endpoint="http://127.0.0.1:"+localHttp+"/legacy-api/"+(action==""?"native-char/list":action);
             }
-            bool buy=action=="account/purchaseCharSlot";
-            string fieldName=buy?"ignore":"charId";
-            string value=buy?Guid.NewGuid().GetHashCode().ToString():action==""?"":deleting.Id.ToString();
+            var fields=registration?Account.RegistrationForm(GuestId(),user,password):
+                new Dictionary<string,string> {{"guid",user},{"password",password}};
+            if(action=="account/purchaseCharSlot") fields.Add("ignore",Guid.NewGuid().GetHashCode().ToString());
+            else if(action=="native-char/delete") fields.Add("charId",deleting.Id.ToString());
             Go(Page.Waiting);
             try {
 #if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
                 WWWForm form=new WWWForm();
-                form.AddField("guid",user); form.AddField("password",password);
-                if(action!="") form.AddField(fieldName,value);
+                foreach(var pair in fields) form.AddField(pair.Key,pair.Value);
                 request=new ConsoleRequest(endpoint,form.data);
 #else
-                var form=new Dictionary<string,string>();
-                form.Add("guid",user); form.Add("password",password);
-                if(action!="") form.Add(fieldName,value);
-                request=UnityWebRequest.Post(endpoint,form);
+                request=UnityWebRequest.Post(endpoint,fields);
                 request.redirectLimit=0;
                 request.Send();
 #endif
@@ -269,6 +272,7 @@ namespace Tide {
 #endif
                 if(link!=null) status=link.Phase;
                 if(Time.realtimeSinceStartup>deadline&&(request==null||!request.isDone)) {
+                    if(accountAction==Account.RegisterPath) { Fail("Registration unconfirmed. Try signing in.");return; }
 #if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
                     if(request!=null) { Fail(request.Timeout);return; }
 #endif
@@ -283,7 +287,7 @@ namespace Tide {
                 }
 #else
                 if(request.isError || request.responseCode!=200) {
-                    Fail(localGame?"Local character list unavailable.":"Character list unavailable. Check HTTPS access."); return;
+                    Fail(accountAction==Account.RegisterPath?"Registration unconfirmed. Try signing in.":localGame?"Local character list unavailable.":"Character list unavailable. Check HTTPS access."); return;
                 }
 #endif
                 try {
@@ -292,6 +296,17 @@ namespace Tide {
 #else
                     string body=request.downloadHandler.text;
 #endif
+                    if(accountAction==Account.RegisterPath) {
+                        request.Dispose(); request=null;accountAction="";
+                        string problem=Account.RegistrationReply(body);
+                        if(problem!="") {
+                            if(Account.GuestConverted(body)) {profile.Guest="";profile.Save();}
+                            StartRegistration(problem);return;
+                        }
+                        // The server has converted this identity. It can no longer authenticate as a guest.
+                        profile.Guest="";profile.Save();
+                        SignIn(false);return;
+                    }
                     if(accountAction!="") {
                         request.Dispose(); request=null;accountAction="";
                         if(body.Trim()=="<Success/>") SignIn(false);
@@ -493,6 +508,7 @@ namespace Tide {
         void OnApplicationFocus(bool focus) {
             focused=focus;
             if(focus) return;
+            FinishAudioDrag();
             touch.Clear();
             drag=-1; dragOwner=tapOwner=null; blocked=true;
             if(controls!=null) controls.AutoFire=false;
@@ -539,7 +555,7 @@ namespace Tide {
                 if(pad.Click||pad.OverPanel||!pad.Shoot||pad.Pointer.x!=410)throw new InvalidOperationException("Map cursor trapped");
                 deck.FingerAt(5,away,TouchPhase.Ended,true,pad,1.11f);
                 if(pad.Click||pad.TouchPointer) throw new InvalidOperationException("Map swipe clicked");
-                foreach(Vector2 target in new Vector2[]{new Vector2(500,60),new Vector2(543,22),new Vector2(320,310)}) {
+                foreach(Vector2 target in new Vector2[]{new Vector2(500,60),new Vector2(543,22),new Vector2(505,321),new Vector2(548,127),new Vector2(320,310)}) {
                     deck.Selecting=target.x<440;
                     deck.Begin(pad);
                     deck.FingerAt(6,target,TouchPhase.Began,true,pad,2);
@@ -555,9 +571,25 @@ namespace Tide {
                     deck.FingerAt(8,stick,TouchPhase.Began,true,pad,4);
                     deck.FingerAt(8,stick,TouchPhase.Canceled,true,pad,4.1f);
                     if(pad.Click||!deck.Aborted)throw new InvalidOperationException("Canceled map tap");
+                    deck.Begin(pad);
+                    deck.FingerAt(9,stick,TouchPhase.Began,true,pad,5);
+                    deck.FingerAt(9,away,TouchPhase.Moved,true,pad,5.06f);
+                    deck.FingerAt(9,away,TouchPhase.Ended,true,pad,5.09f);
+                    if(pad.Click||pad.Pointer!=target+Vector2.left*90) throw new InvalidOperationException("HUD swipe clicked or stuck");
                 }
+                deck.Selecting=false;
+                deck.Begin(pad);
+                deck.FingerAt(2,new Vector2(459,255),TouchPhase.Began,true,pad,6);
+                deck.FingerAt(2,new Vector2(459,255),TouchPhase.Ended,true,pad,6.02f);
+                deck.DraggableItem=true;
+                deck.Begin(pad);
+                deck.FingerAt(10,stick,TouchPhase.Began,true,pad,7);
+                if(!pad.Click||!pad.TouchPointer) throw new InvalidOperationException("Item drag suppressed");
+                deck.FingerAt(10,away,TouchPhase.Moved,true,pad,7.2f);
+                deck.FingerAt(10,away,TouchPhase.Ended,true,pad,7.3f);
+                if(pad.TouchPointer||pad.Pointer.x!=369) throw new InvalidOperationException("Item release stuck");
             }
-            Debug.Log("TIDE minimap stick escape, tap, zoom, cancel and both camera layouts OK");
+            Debug.Log("TIDE minimap, player list and HUD stick escape, tap, item drag, zoom, cancel and both camera layouts OK");
         }
         IEnumerator Review() {
             yield return new WaitForSeconds(.6f);
@@ -717,6 +749,21 @@ namespace Tide {
             Go(Page.Options);optionsTab=0;
             yield return null;yield return new WaitForEndOfFrame();Capture("Controller");
             reviewPad=false;
+            var audioProfile=new Profile();
+            var mixer=new Options(audioProfile);
+            if(mixer.Volume(0)!=30||mixer.Volume(1)!=100||mixer.Volume(2)!=75)
+                throw new InvalidOperationException("Unexpected channel defaults");
+            mixer.SetVolume(0,140,false);mixer.SetVolume(1,0,false);mixer.SetVolume(2,51,false);
+            if(mixer.Volume(0)!=100||mixer.Volume(1)!=0||mixer.Volume(2)!=51||audioProfile.Levels[1]!=100)
+                throw new InvalidOperationException("Independent volumes or mute restore level");
+            Debug.Log("TIDE independent volume controls OK");
+            optionsTab=4;selected=0;
+            yield return null;yield return new WaitForEndOfFrame();Capture("SoundSliders");
+            Go(Page.Online);
+            yield return null;yield return new WaitForEndOfFrame();Capture("RegisterChoice");
+            StartRegistration();
+            yield return null;yield return new WaitForEndOfFrame();Capture("RegisterForm");
+            Go(Page.Options);optionsTab=0;
             if(c.Catalog.Find(0x30e)!=null && (c.Catalog.Projectile(0xa97,0)==null||
                 c.Catalog.Find(0x30e).Tiles[0].Rows<3 || c.Catalog.Find(0x310).Prerequisites.Length<2))
                 throw new InvalidOperationException("Missing animation, projectile or class data");

@@ -273,7 +273,7 @@ namespace Tide {
     }
 
     public sealed class Options {
-        public readonly string[] Names={"Enhanced Graphics","Wide View","","My Health Bar","Large Reticle","Stick Fires","Swap Sticks","Play Sound Effects","Allow Camera Rotation","Show Chat","Play Weapon Sounds","Play Music","","Draw Shadows","Text Bubbles","Show Quest Portraits",
+        public readonly string[] Names={"Enhanced Graphics","Wide View","","My Health Bar","Large Reticle","Stick Fires","Swap Sticks","Sound Effects","Allow Camera Rotation","Show Chat","Weapon Sounds","Music","","Draw Shadows","Text Bubbles","Show Quest Portraits",
             "Item Tiers","Mana Bar","Bag Previews","Damage Flash","Aim Guide","Potion Counts","","","","Legacy UI","Projectile Glow","Maxed Stats","Classic Chat","Legacy Rankings","Legacy Sounds","Legacy Menus","Exalt Sprites","Mundane Guard","Thirsty Guard","Show fame gain","Mark Bots",
             "Teleport Guard","Default Camera Angle","Ally Projectiles","Outlines","Glow","Hit Particles","Effects","Flashing",
             "Damage Colours","Player Health Bars","Enemy Health Bars","Bar Numbers","Center On Player","Show Tips","Show Trade Request Panel",
@@ -313,7 +313,7 @@ namespace Tide {
             "Show soft halos around world sprites.",
             "Show pixel bursts from hits and deaths.",
             "Show ability and healing particles. Area warnings always stay visible.",
-            "Allow enemies to flash when hit.",
+            "Show timed enemy flashes. Enhanced Graphics also tints enemies on impact.",
             "Enemy damage numbers change from green to red as health falls.",
             "Show health bars under other players.","Show enemy health bars.",
             "Always show XP or fame, HP and MP values in the sidebar.",
@@ -370,6 +370,7 @@ namespace Tide {
         }
         public void Defaults(bool pad) {
             System.Array.Clear(Values,0,Count);
+            profile.ResetLevels();
             Values[8]=!pad&&!TouchDeck.Mobile;
             profile.MenuParts=15;profile.Choices=0;profile.Buttons.Load(PadLayout.Default);
             SetTouchZoom(0);SaveOptions();
@@ -395,6 +396,14 @@ namespace Tide {
             ZoomSteps=Mathf.Clamp(ZoomSteps+delta,Values[1]?0:-2,Values[1]?6:4);
         }
         readonly Profile profile;
+        public static readonly int[] AudioFlags={11,7,10};
+        public int Volume(int channel) { return Values[AudioFlags[channel]]?0:profile.Levels[channel]; }
+        public void SetVolume(int channel,int percent,bool save) {
+            percent=Mathf.Clamp(percent,0,100);
+            Values[AudioFlags[channel]]=percent==0;
+            if(percent>0) profile.Levels[channel]=percent;
+            if(save) SaveOptions();
+        }
         public Options(Profile p) { profile=p; Reload(); }
         public void Reload() {
             if(!ExaltAvailable) profile.Flags&=~(1L<<Exalt);

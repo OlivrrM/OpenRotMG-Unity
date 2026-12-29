@@ -13,9 +13,10 @@ namespace Tide {
         static readonly string[] original={"","death","enterWorld","levelUp","lootAppeared","spellFail","","inventory","potion","error","nextChar",
             "enemyHurt","enemyDeath","playerHurt","playerDeath","magicShoot","arrowShoot","bladeSwing","daggerSwing"};
         bool vintage;
-        readonly AudioSource effects,music;
+        readonly AudioSource effects,weapons,music;
         readonly Dictionary<string,AudioClip> library=new Dictionary<string,AudioClip>();
         bool quiet=true,weaponQuiet,playing;
+        int musicLevel=-1,effectsLevel=-1,weaponLevel=-1;
         public Sounds(GameObject root,RealmArt catalog,Net.Types data) {
             art=catalog;types=data;
             var mappings=Resources.Load<TextAsset>("SuppliedLegacySound");
@@ -27,17 +28,26 @@ namespace Tide {
                 Resources.UnloadAsset(mappings);
             }
             effects=root.AddComponent<AudioSource>();
+            weapons=root.AddComponent<AudioSource>();
             music=root.AddComponent<AudioSource>();
-            effects.playOnAwake=music.playOnAwake=false;
+            effects.playOnAwake=weapons.playOnAwake=music.playOnAwake=false;
             music.clip=Resources.Load<AudioClip>("SuppliedTheme");
             music.loop=true;
-            music.volume=.3f;
+            music.volume=0;
             if(music.clip!=null) Debug.Log("TIDE theme loaded, seconds "+music.clip.length);
         }
+        static void ApplyLevel(AudioSource source,int level,ref int applied) {
+            if(applied==level) return;
+            source.volume=level*.01f;
+            applied=level;
+        }
         public void Settings(Options opt,bool review) {
-            quiet=review||opt.Values[7];weaponQuiet=opt.Values[10];
+            ApplyLevel(music,review?0:opt.Volume(0),ref musicLevel);
+            ApplyLevel(effects,review?0:opt.Volume(1),ref effectsLevel);
+            ApplyLevel(weapons,review?0:opt.Volume(2),ref weaponLevel);
+            quiet=effectsLevel==0;weaponQuiet=weaponLevel==0;
             vintage=opt.Enabled(Options.LegacySounds);
-            bool enabled=!review&&!opt.Values[11]&&music.clip!=null;
+            bool enabled=musicLevel>0&&music.clip!=null;
             if(enabled==playing) return;
             if(enabled) music.Play(); else music.Stop();
             playing=enabled;
@@ -81,13 +91,13 @@ namespace Tide {
             return key=="monster/tress_death"?"monster/trees_death":key;
         }
         public void Cue(int source,int kind) {
-            if(quiet||kind==10&&weaponQuiet) return;
+            if(kind==10?weaponQuiet:quiet) return;
             string key=Key(source,kind);
             if(kind==11&&string.IsNullOrEmpty(key)) return;
             int id=vintage?OriginalEvent(source,kind):0;
             AudioClip clip=id==0?null:Lookup("legacy/"+original[id]);
             if(clip==null) clip=Lookup(key);
-            if(clip!=null) effects.PlayOneShot(clip,kind==10?.75f:1f);
+            if(clip!=null) (kind==10?weapons:effects).PlayOneShot(clip);
         }
 #if UNITY_STANDALONE_WIN
         public void VerifyEffects() {
@@ -119,6 +129,6 @@ namespace Tide {
             Debug.Log("TIDE verified effects "+found+" of "+keys.Count);
         }
 #endif
-        public void Dispose() { music.Stop();effects.Stop();library.Clear(); }
+        public void Dispose() { music.Stop();effects.Stop();weapons.Stop();library.Clear(); }
     }
 }

@@ -490,7 +490,11 @@ namespace Tide {
             int alpha=a.Condition(13)?94:255;
             if(a!=player&&a.Kind.Player) alpha=alpha*opt.OtherAlpha/255;
             int first=c.QuadCount;
-            c.Outline(f,sx,foot-sh,sw,sh,flip,a.Flash>0&&(!a.Kind.Enemy||opt.Enabled(Options.Flashing))?0xff5959:0xffffff,alpha,4,a.Kind.Player&&a.Stat[59]!=-1);
+            bool flashing=opt.Enabled(Options.Flashing);
+            // Ordinary Flash hits emit fragments and a number without tinting the enemy.
+            c.Outline(f,sx,foot-sh,sw,sh,flip,a.DamageTint(enhanced,flashing)?0xff5959:0xffffff,alpha,4,a.Kind.Player&&a.Stat[59]!=-1);
+            if(flashing&&a.PulseRemaining>0&&!projecting)
+                c.Draw(f,sx,foot-sh,sw,sh,-1,flip,a.PulseColor,Mathf.RoundToInt(alpha*a.PulseStrength));
             if(a.Kind.Player) {
                 if(!illusion&&art==a.Type) c.Costume(f,sx,foot-sh,scale,flip,a==player?previewClothing:a.Stat[32],a==player?previewTrim:a.Stat[33],alpha);
                 if(!projecting&&a.Critical) c.CriticalFrom(first);

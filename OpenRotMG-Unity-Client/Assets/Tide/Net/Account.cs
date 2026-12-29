@@ -14,6 +14,41 @@ namespace Tide.Net {
         public const string Api = "https://game.openrotmg.org/legacy-api/native-char/list";
         public const int Port = 2050;
         public const string Version = "123.5.1";
+        public const string RegisterPath="account/register";
+        public static string RegistrationError(string email,string password,string repeat) {
+            int at=email.IndexOf('@');
+            if(at<1||at>64||email.Length>245||email.LastIndexOf('@')!=at||
+               email.IndexOf('.',at)<at+2||email.EndsWith(".")||email.StartsWith(".")||
+               email.Contains("..")||email.Contains(".@")) return "Enter a valid email address.";
+            for(int i=0;i<email.Length;i++) {
+                char ch=email[i];
+                if(i!=at&&!(ch>='a'&&ch<='z'||ch>='A'&&ch<='Z'||ch>='0'&&ch<='9'||
+                    ch=='-'||ch=='.'||i<at&&(ch=='_'||ch=='+'))) return "Enter a valid email address.";
+            }
+            foreach(string label in email.Substring(at+1).Split('.'))
+                if(label.Length==0||label.Length>63||label[0]=='-'||label[label.Length-1]=='-')
+                    return "Enter a valid email address.";
+            int bytes=Encoding.UTF8.GetByteCount(password);
+            if(bytes<5||bytes>128) return "Use a password of 5 to 128 bytes.";
+            foreach(char ch in password) if(char.IsControl(ch)) return "Remove control characters from your password.";
+            return password==repeat?"":"The passwords do not match.";
+        }
+        public static Dictionary<string,string> RegistrationForm(string guest,string email,string password) {
+            return new Dictionary<string,string> {{"guid",guest},{"newGUID",email},{"newPassword",password},{"entrytag",""}};
+        }
+        // Never display a response body that might contain credentials.
+        public static bool GuestConverted(string body) {
+            return body!=null&&body.Contains("guest identity has been converted");
+        }
+        public static string RegistrationReply(string body) {
+            string reply=body==null?"":body.Trim();
+            if(reply=="<Success/>"||reply=="<Success />") return "";
+            if(reply.Contains("email already registered")) return "Email already registered. Choose Sign in.";
+            if(reply.Contains("invalid email")) return "Enter a valid email address.";
+            if(GuestConverted(reply)) return "Guest already registered. Choose Sign in.";
+            if(reply.Contains("busy")) return "Account service busy. Try again shortly.";
+            return "Registration declined. Check your details and retry.";
+        }
         // Public SubjectPublicKeyInfo from the official 123.5.1 native distribution.
         const string PublishedKey =
             "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtLKKp3QmwJ4vZ1OAMbJ1"+

@@ -4,7 +4,7 @@ This **Unity 5.4.1f1 port of the original [OpenRotMG](https://openrotmg.org/) Fl
 
 Available for **Windows (32-bit and 64-bit), Android (ARMv7) and Xbox 360**.
 
-**[Latest release](https://github.com/OlivrrM/OpenRotMG-Unity/releases/latest)** &nbsp; [Windows 64-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.21/OpenRotMG-Unity-Windows64.zip) · [Windows 32-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.21/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.21/OpenRotMG-Unity.apk) · [Xbox 360](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.21/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
+**[Latest release](https://github.com/OlivrrM/OpenRotMG-Unity/releases/latest)** &nbsp; [Windows 64-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.22/OpenRotMG-Unity-Windows64.zip) · [Windows 32-bit](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.22/OpenRotMG-Unity-Windows.zip) · [Android APK](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.22/OpenRotMG-Unity.apk) · [Xbox 360](https://github.com/OlivrrM/OpenRotMG-Unity/releases/download/v0.6.22/OpenRotMG-Unity-Xbox360.zip) · [Setup and controls](GUIDE.md)
 
 <table>
 <tr>
@@ -27,7 +27,8 @@ Available for **Windows (32-bit and 64-bit), Android (ARMv7) and Xbox 360**.
 
 ### Setup and help
 
-- **Getting Started** — Move with WASD, aim and fire with the mouse, and press Space to use your ability. Esc opens Options. Online death is permanent, so try the tutorial first.
+- **Getting Started** — Choose **Play → Register** to keep your online guest progress with an email login. Move with WASD, fire with the mouse and press Space for your ability. Esc opens Options. Online death is permanent, so try the tutorial first.
+- **Sound** — Open Options → Sound to adjust music, sound effects and weapon sounds separately.
 - **Graphics** — In Options → Graphics, turn on **Enhanced Graphics** for lighting and reflections. For the class carousel, open Legacy and enable both **Legacy UI** and **Legacy Menus**.
 - **[Guilds](GUIDE.md#guilds-and-vaults)** — Type `/guildmenu` in online chat to respond to invites or manage your guild.
 - **[Workshop](GUIDE.md#workshop)** — Press **F2** on the title screen to open the offline level and pixel editor. Export a room as `.wmap` or a whole project as `.realm`. The editor requires a mouse and keyboard and is unavailable on Xbox 360.

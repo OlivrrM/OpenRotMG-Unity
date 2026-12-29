@@ -154,6 +154,18 @@ namespace Tide.Net {
         public int Badge { get { return HasFame?FameRank.Of(Stat[57]):0; } }
         public bool Critical { get { return Kind.Player && Life>0 && Life*5L<Stat[0]; } }
         public float X,Y,TargetX,TargetY,Delay,Flash;
+        // SHOW_EFFECT 15 is a timed colour pulse, independent of damage.
+        public int PulseColor;
+        public float PulsePeriod,PulseRemaining;
+        public float PulseStrength {
+            get {
+                if(PulseRemaining<=0||PulsePeriod<=0) return 0;
+                return .5f*(float)Math.Sin(Math.PI*(PulseRemaining%PulsePeriod)/PulsePeriod);
+            }
+        }
+        public bool DamageTint(bool enhanced,bool flashing) {
+            return Flash>0&&(!Kind.Enemy||enhanced&&flashing);
+        }
         public int[] Palette;
         // An authoritative damage packet may be followed by a batched HP update.
         public int ReportedDamage;
@@ -369,10 +381,11 @@ namespace Tide.Net {
             for(int i=Impacts.Count-1;i>=0;i--) if((Impacts[i].Age+=dt)>=.3f) Impacts.RemoveAt(i);
             for(int i=Labels.Count-1;i>=0;i--) if((Labels[i].Time-=dt)<=0) Labels.RemoveAt(i);
             foreach(Actor a in Actors.Values) {
-                if(a.Slide<=0&&a.ReportWindow<=0&&a.LevelTime<=0&&a.Flash<=0&&a.Walk<=0&&a.Attack<=0&&
+                if(a.Slide<=0&&a.ReportWindow<=0&&a.LevelTime<=0&&a.Flash<=0&&a.PulseRemaining<=0&&a.Walk<=0&&a.Attack<=0&&
                    a.SpeechLeft<=0&&a.X==a.TargetX&&a.Y==a.TargetY) continue;
                 if(a.ReportWindow>0 && (a.ReportWindow-=dt)<=0) a.ReportedDamage=0;
                 if(a.LevelTime>0) a.LevelTime-=dt;
+                if(a.PulseRemaining>0) a.PulseRemaining=Math.Max(0,a.PulseRemaining-dt);
                 a.Flash-=dt; a.Walk-=dt; a.Attack-=dt; a.SpeechLeft-=dt;
                 if(a.Id==Self) continue;
                 float t=a.Slide>0?Math.Min(1,dt/a.Slide):Math.Min(1,dt*11);

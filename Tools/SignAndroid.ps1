@@ -3,6 +3,7 @@ param([string]$Root=(Split-Path $PSScriptRoot),
       [string]$BuildTools="$env:LOCALAPPDATA\Android\Sdk\build-tools\36.0.0",
       [string]$Java="C:\Program Files\Android\Android Studio\jbr\bin")
 $ErrorActionPreference="Stop"
+Add-Type -AssemblyName System.Security
 $Root=(Resolve-Path -LiteralPath $Root).Path
 $apk=Join-Path $Root "Builds\Android\OpenRotMG-Unity.apk"
 $align=Join-Path $Root "Builds\Android\aligned.apk"

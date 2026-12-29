@@ -31,6 +31,7 @@ const ROUTES: &[&str] = &[
     "/legacy-api/native-char/delete",
     "/legacy-api/native-char/fame",
     "/legacy-api/account/purchaseCharSlot",
+    "/legacy-api/account/register",
     "/legacy-api/guild/listMembers",
     "/legacy-api/guild/getBoard",
     "/legacy-api/guild/setBoard",
