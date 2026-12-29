@@ -58,6 +58,15 @@ async function check() {
     assert.equal(b.read(req,output),1);
     assert.deepEqual([...output],[1,65,66]);
     b.close(req);
+    for (const action of ["register","verify","sendVerifyEmail","changePassword","forgotPassword"]) {
+      const path="/legacy-api/account/"+action;
+      const handle=b.post("https://game.openrotmg.org"+path,new Uint8Array([9]));
+      assert(handle>0);
+      await new Promise(resolve=>setImmediate(resolve));
+      assert.equal(calls[calls.length-1].url,direct?"https://game.openrotmg.org"+path:path);
+      b.close(handle);
+    }
+    assert.equal(b.post("https://game.openrotmg.org/legacy-api/account/unknown",new Uint8Array([1])),0);
     const id=b.open(), socket=sockets[0];
     assert.equal(socket.url,direct?"wss://game.openrotmg.org/game":"ws://127.0.0.1:37851/game");
     const hello=new Uint8Array([0,0,0,5,17]);

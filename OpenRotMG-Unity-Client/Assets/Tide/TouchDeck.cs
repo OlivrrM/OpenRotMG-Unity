@@ -297,9 +297,9 @@ namespace Tide {
 #if UNITY_ANDROID && !UNITY_EDITOR
         TouchScreenKeyboard input;
         void TextInput(string text) {
-            bool secret=page==Page.Login&&field!=0;
+            bool secret=page==Page.Login&&AccountSecret(field);
             input=TouchScreenKeyboard.Open(text,page==Page.Login&&!secret?TouchScreenKeyboardType.EmailAddress:TouchScreenKeyboardType.Default,
-                false,page==Page.GuildInput&&GuildLimit>20,secret,false,page==Page.GuildInput?GuildPrompt:page==Page.Chat?"Chat":page==Page.Rename?"Character name":secret?(field==2?"Confirm password":"Password"):"Email");
+                false,page==Page.GuildInput&&GuildLimit>20,secret,false,page==Page.GuildInput?GuildPrompt:page==Page.Chat?"Chat":page==Page.Rename?"Character name":AccountFieldName(field));
         }
         void ReadMobile() {
             bool playing=TouchPlay&&focused;
@@ -317,17 +317,14 @@ namespace Tide {
             if(!controls.Pad) {
                 if(!playing)controls.OverPanel=true;
                 if((page==Page.Chat||page==Page.GuildInput)&&input==null&&Ready) TextInput(line);
-                if(page==Page.Login&&!confirmRegistration&&controls.Click) for(int i=0;i<(registering?3:2);i++) {
-                    if(Hover(238,LoginY(i)+20,324,41)) { field=i; TextInput(LoginValue(i)); }
-                }
                 if(page==Page.Rename&&controls.Click&&Hover(232,272,336,39)) TextInput(line);
             }
             if(input!=null&&input.done&&focused) {
                 if(!input.wasCanceled) {
                     string value=input.text;
-                    int limit=page==Page.Login?field==0?245:128:page==Page.Rename?10:page==Page.GuildInput?GuildLimit:100;
+                    int limit=page==Page.Login?AccountLimit(field):page==Page.Rename?10:page==Page.GuildInput?GuildLimit:100;
                     if(value.Length>limit) value=value.Substring(0,limit);
-                    if(page==Page.Login) LoginValue(field,value);
+                    if(page==Page.Login) EditAccountField(field,value);
                     else { line=value; controls.Ok=page==Page.Chat||page==Page.GuildInput; }
                 } else if(page==Page.Chat||page==Page.GuildInput) controls.Cancel=true;
                 input=null;

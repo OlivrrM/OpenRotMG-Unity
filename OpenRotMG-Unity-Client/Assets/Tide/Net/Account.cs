@@ -15,7 +15,10 @@ namespace Tide.Net {
         public const int Port = 2050;
         public const string Version = "123.5.1";
         public const string RegisterPath="account/register";
-        public static string RegistrationError(string email,string password,string repeat) {
+        public const string VerifyPath="account/verify",EmailPath="account/sendVerifyEmail";
+        public const string ChangePath="account/changePassword",ForgotPath="account/forgotPassword";
+        public const string TermsUrl="https://www.realmofthemadgod.com/TermsofUse.html";
+        public static string EmailError(string email) {
             int at=email.IndexOf('@');
             if(at<1||at>64||email.Length>245||email.LastIndexOf('@')!=at||
                email.IndexOf('.',at)<at+2||email.EndsWith(".")||email.StartsWith(".")||
@@ -28,13 +31,49 @@ namespace Tide.Net {
             foreach(string label in email.Substring(at+1).Split('.'))
                 if(label.Length==0||label.Length>63||label[0]=='-'||label[label.Length-1]=='-')
                     return "Enter a valid email address.";
-            int bytes=Encoding.UTF8.GetByteCount(password);
-            if(bytes<5||bytes>128) return "Use a password of 5 to 128 bytes.";
+            return "";
+        }
+        public static string PasswordError(string password) {
+            if(password.Length<5) return "Password too short";
+            if(Encoding.UTF8.GetByteCount(password)>128) return "Password too long";
             foreach(char ch in password) if(char.IsControl(ch)) return "Remove control characters from your password.";
-            return password==repeat?"":"The passwords do not match.";
+            return "";
+        }
+        public static string RegistrationError(string email,string password,string repeat,bool agreed) {
+            string error=EmailError(email);
+            if(error!="")return error;
+            error=PasswordError(password);
+            if(error!="")return error;
+            if(password!=repeat)return "Password does not match";
+            return agreed?"":"Must agree to register";
         }
         public static Dictionary<string,string> RegistrationForm(string guest,string email,string password) {
             return new Dictionary<string,string> {{"guid",guest},{"newGUID",email},{"newPassword",password},{"entrytag",""}};
+        }
+        public static Dictionary<string,string> AccountForm(string action,string email,string password,string replacement) {
+            var fields=new Dictionary<string,string> {{"guid",email}};
+            if(action==ForgotPath) return fields;
+            if(action!=VerifyPath&&action!=EmailPath&&action!=ChangePath) throw new ArgumentException("Unknown account operation");
+            fields.Add("password",password);
+            if(action==ChangePath) fields.Add("newPassword",replacement);
+            return fields;
+        }
+        // A successful credential check returns Account XML. VerifiedEmail is a
+        // direct child whose presence alone matters, even if its text is empty.
+        public static bool TryVerify(string reply,out bool verified) {
+            verified=false;
+            if(String.IsNullOrEmpty(reply)||reply.Length>1048576)return false;
+            try {
+                XmlElement root=ReadRoot(reply);
+                if(root==null||root.Name!="Account")return false;
+                verified=root["VerifiedEmail"]!=null;
+                return true;
+            } catch(XmlException) { return false; }
+        }
+        public static bool Succeeded(string reply) {
+            if(reply==null)return false;
+            string xml=reply.Trim();
+            return xml=="<Success/>"||xml=="<Success />";
         }
         // Never display a response body that might contain credentials.
         public static bool GuestConverted(string body) {
@@ -42,7 +81,7 @@ namespace Tide.Net {
         }
         public static string RegistrationReply(string body) {
             string reply=body==null?"":body.Trim();
-            if(reply=="<Success/>"||reply=="<Success />") return "";
+            if(Succeeded(reply)) return "";
             if(reply.Contains("email already registered")) return "Email already registered. Choose Sign in.";
             if(reply.Contains("invalid email")) return "Enter a valid email address.";
             if(GuestConverted(reply)) return "Guest already registered. Choose Sign in.";
@@ -88,15 +127,18 @@ namespace Tide.Net {
             return BestLevel.TryGetValue(type,out value)?value:0;
         }
 
-        public static Account Parse(string reply,bool local=false) {
-            if (String.IsNullOrEmpty(reply) || reply.Length>1048576) throw new IOException("Invalid roster");
+        static XmlElement ReadRoot(string reply) {
             XmlReaderSettings settings=new XmlReaderSettings();
             settings.ProhibitDtd=true;
             settings.XmlResolver=null;
             XmlDocument doc=new XmlDocument();
             doc.XmlResolver=null;
             using (XmlReader r=XmlReader.Create(new StringReader(reply),settings)) doc.Load(r);
-            XmlElement root=doc.DocumentElement;
+            return doc.DocumentElement;
+        }
+        public static Account Parse(string reply,bool local=false) {
+            if (String.IsNullOrEmpty(reply) || reply.Length>1048576) throw new IOException("Invalid roster");
+            XmlElement root=ReadRoot(reply);
             if(root.Name!="Chars") throw new IOException("Sign-in declined. Check account details.");
             var account=new Account();
             account.Capacity=Int32.Parse(root.GetAttribute("maxNumChars"));

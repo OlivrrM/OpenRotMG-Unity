@@ -121,7 +121,7 @@ namespace Tide {
         }
         void Go(Page destination) {
             FinishAudioDrag();
-            if(destination!=Page.Login) { registering=confirmRegistration=false;repeatPassword=registerError=""; }
+            if(page==Page.Login&&destination!=Page.Login) ClearAccountForm();
 #if UNITY_WEBGL && !UNITY_EDITOR
             if(destination==Page.Quit||destination==Page.Servers||offline&&(destination==Page.Online||destination==Page.LoginChoice||destination==Page.Login))
                 destination=Page.Title;
@@ -219,21 +219,21 @@ namespace Tide {
             AccountRequest("");
         }
         string accountAction="";
-        void AccountRequest(string action) {
+        void AccountRequest(string action,Dictionary<string,string> fields=null) {
             if(request!=null) return;
+            bool dialog=fields!=null;
+            if(dialog&&(localGame||review||page!=Page.Login)) return;
             accountAction=action;
-            bool registration=action==Account.RegisterPath;
-            status=registration?"Creating account":action==""?"Requesting character list":"Updating character list";
+            status=action==""?"Requesting character list":"Updating character list";
             string endpoint=action==""?Account.Api:"https://game.openrotmg.org/legacy-api/"+action;
             if(localGame) {
                 if(localKey==null || action!=""&&action!="native-char/delete") { Fail("Unsupported singleplayer request."); return; }
                 endpoint="http://127.0.0.1:"+localHttp+"/legacy-api/"+(action==""?"native-char/list":action);
             }
-            var fields=registration?Account.RegistrationForm(GuestId(),user,password):
-                new Dictionary<string,string> {{"guid",user},{"password",password}};
+            if(!dialog) fields=new Dictionary<string,string> {{"guid",user},{"password",password}};
             if(action=="account/purchaseCharSlot") fields.Add("ignore",Guid.NewGuid().GetHashCode().ToString());
             else if(action=="native-char/delete") fields.Add("charId",deleting.Id.ToString());
-            Go(Page.Waiting);
+            if(!dialog) Go(Page.Waiting);
             try {
 #if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
                 WWWForm form=new WWWForm();
@@ -249,7 +249,10 @@ namespace Tide {
 #else
                 deadline=Time.realtimeSinceStartup+18;
 #endif
-            } catch(Exception) { Fail(localGame?"Cannot contact the local server.":"HTTPS is unavailable on this device."); }
+            } catch(Exception) {
+                if(dialog) AccountTransportError();
+                else Fail(localGame?"Cannot contact the local server.":"HTTPS is unavailable on this device.");
+            }
         }
         void Connect(int id,int destination,int stamp,byte[] ticket) {
             if(remote==null) loadingClass=chosenClass;
@@ -266,13 +269,15 @@ namespace Tide {
         }
         void Network() {
             if(page==Page.Finish) { PollReport(); return; }
+            if(page==Page.Login&&request!=null&&!request.isDone&&Time.realtimeSinceStartup>deadline) {
+                AccountTransportError();return;
+            }
             if(page==Page.Waiting) {
 #if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
                 if(request!=null) status=request.Phase;
 #endif
                 if(link!=null) status=link.Phase;
                 if(Time.realtimeSinceStartup>deadline&&(request==null||!request.isDone)) {
-                    if(accountAction==Account.RegisterPath) { Fail("Registration unconfirmed. Try signing in.");return; }
 #if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
                     if(request!=null) { Fail(request.Timeout);return; }
 #endif
@@ -283,11 +288,13 @@ namespace Tide {
             if(request!=null && request.isDone) {
 #if (UNITY_XBOX360 || UNITY_WEBGL) && !UNITY_EDITOR
                 if(!string.IsNullOrEmpty(request.error)) {
+                    if(page==Page.Login) { AccountTransportError();return; }
                     Fail(request.error);return;
                 }
 #else
                 if(request.isError || request.responseCode!=200) {
-                    Fail(accountAction==Account.RegisterPath?"Registration unconfirmed. Try signing in.":localGame?"Local character list unavailable.":"Character list unavailable. Check HTTPS access."); return;
+                    if(page==Page.Login) { AccountTransportError();return; }
+                    Fail(localGame?"Local character list unavailable.":"Character list unavailable. Check HTTPS access."); return;
                 }
 #endif
                 try {
@@ -296,16 +303,10 @@ namespace Tide {
 #else
                     string body=request.downloadHandler.text;
 #endif
-                    if(accountAction==Account.RegisterPath) {
-                        request.Dispose(); request=null;accountAction="";
-                        string problem=Account.RegistrationReply(body);
-                        if(problem!="") {
-                            if(Account.GuestConverted(body)) {profile.Guest="";profile.Save();}
-                            StartRegistration(problem);return;
-                        }
-                        // The server has converted this identity. It can no longer authenticate as a guest.
-                        profile.Guest="";profile.Save();
-                        SignIn(false);return;
+                    if(page==Page.Login) {
+                        string operation=accountAction;
+                        request.Dispose();request=null;accountAction="";
+                        AccountResponse(operation,body);return;
                     }
                     if(accountAction!="") {
                         request.Dispose(); request=null;accountAction="";
@@ -315,7 +316,10 @@ namespace Tide {
                     }
                     account=Account.Parse(body,localGame); if(localGame) account.SlotPrice=0; newsOffset=lastHero=rosterTop=0;
                 }
-                catch(Exception) { Fail("Could not read roster. Check your sign-in."); return; }
+                catch(Exception) {
+                    if(page==Page.Login) { AccountTransportError();return; }
+                    Fail("Could not read roster. Check your sign-in."); return;
+                }
                 request.Dispose(); request=null; loadingFadeUntil=Time.unscaledTime+.5f; Go(Page.Roster);
                 if(remember&&!review&&!localGame&&password.Length>0&&!profile.Login(true,ref user,ref password))
                     {
@@ -737,11 +741,11 @@ namespace Tide {
                     Go(Page.Roster);
                 }
                 if(i==12) { Go(Page.Options);optionsTab=1; }
-                if(i==13) { Go(Page.Login); }
+                if(i==13) { OpenAccount(AccountView.SignIn); }
                 if(i==14) { Go(Page.Servers); }
                 if(i==15) { Go(Page.Credits); }
                 if(i==16) { Go(Page.Options);optionsTab=3; }
-                if(i==17) { Go(Page.Login);reviewPad=true; }
+                if(i==17) { OpenAccount(AccountView.SignIn);reviewPad=true; }
                 yield return null;
                 yield return new WaitForEndOfFrame();
                 Capture(i.ToString());
@@ -763,6 +767,34 @@ namespace Tide {
             yield return null;yield return new WaitForEndOfFrame();Capture("RegisterChoice");
             StartRegistration();
             yield return null;yield return new WaitForEndOfFrame();Capture("RegisterForm");
+            if(agreed) throw new InvalidOperationException("Consent must start unchecked");
+            agreed=true;loginFields[0]="mage@example.org";loginFields[1]=loginFields[2]="demo-only";
+            yield return null;yield return new WaitForEndOfFrame();Capture("RegisterReady");
+            AccountResponse(Account.RegisterPath,"<Success/>");
+            if(accountView!=AccountView.Current||agreed||loginFields[2]!="") throw new InvalidOperationException("Registration transition");
+            AccountResponse(Account.VerifyPath,"<Account/>");
+            yield return null;yield return new WaitForEndOfFrame();Capture("CurrentAccount");
+            AccountResponse(Account.EmailPath,"<Error>Unavailable</Error>");
+            if(mailSent||accountMessage=="")throw new InvalidOperationException("Mail rejection");
+            AccountResponse(Account.EmailPath,"<Success/>");
+            yield return null;yield return new WaitForEndOfFrame();Capture("VerifySent");
+            OpenAccount(AccountView.Change);
+            yield return null;yield return new WaitForEndOfFrame();Capture("ChangePassword");
+            loginFields[1]="new-demo";
+            AccountResponse(Account.ChangePath,"<Error>Incorrect password</Error>");
+            if(password!="demo-only"||accountView!=AccountView.Change)throw new InvalidOperationException("Rejected password change");
+            AccountResponse(Account.ChangePath,"<Success/>");
+            AccountResponse(Account.VerifyPath,"<Account><VerifiedEmail/></Account>");
+            if(!verified||password!="new-demo"||accountView!=AccountView.Current)throw new InvalidOperationException("Password change");
+            yield return null;yield return new WaitForEndOfFrame();Capture("AccountVerified");
+            SignedOut();
+            if(user!=""||password!=""||accountView!=AccountView.SignIn)throw new InvalidOperationException("Account switch");
+            yield return null;yield return new WaitForEndOfFrame();Capture("AccountSignIn");
+            OpenAccount(AccountView.Forgot);
+            yield return null;yield return new WaitForEndOfFrame();Capture("ForgotPassword");
+            AccountResponse(Account.ForgotPath,"<Success/>");
+            if(!resetSent)throw new InvalidOperationException("Reset acknowledgement");
+            Debug.Log("TIDE registration, current account, email, change, switch and recovery OK");
             Go(Page.Options);optionsTab=0;
             if(c.Catalog.Find(0x30e)!=null && (c.Catalog.Projectile(0xa97,0)==null||
                 c.Catalog.Find(0x30e).Tiles[0].Rows<3 || c.Catalog.Find(0x310).Prerequisites.Length<2))

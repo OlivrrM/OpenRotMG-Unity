@@ -36,7 +36,10 @@ namespace Tide {
                 if(move!=0) { selected=(selected+move+7)%7; keyboardFocus=true; }
             }
             if(Link(0,"play",400,36,520,true)) { if(offline) Solo(); else Go(Page.Online); return; }
-            if(Link(1,"account",496)) { LoginChoice();return; }
+            if(Link(1,"account",496)) {
+                if(!review&&profile.SavedLogin) LoginChoice();else StartRegistration();
+                return;
+            }
             if(Link(2,"legends",588)) { Go(Page.Legends);return; }
             if(Link(3,"quit",669)||Back) { Go(Page.Quit);return; }
             if(Link(4,"options",126)) { back=Page.Title;optionsTab=0;Go(Page.Options);return; }
@@ -167,6 +170,13 @@ namespace Tide {
         }
         bool AccountHeader(bool roster) {
             Speaker();
+            if(!localGame&&controls.Pad&&roster) {
+                c.Label("Y  Account",175,6,16,Amber);
+                if(Ready&&Input.GetKeyDown(KeyCode.JoystickButton3)) {
+                    if(password.Length==0) StartRegistration();else InspectAccount();
+                    return false;
+                }
+            }
             int current=lastHero>=0&&lastHero<account.Characters.Count?account.Characters[lastHero].Fame:0;
             c.RankPanel(36,account.Stars,current);
             if(localGame) {
@@ -181,10 +191,13 @@ namespace Tide {
                 if(Ready&&controls.Click&&login) { LoginChoice();return false; }
             } else {
                 string logged="logged in as "+user+" -";
-                c.Label(logged,728-Mathf.Min(570,c.Measure(logged,18,false)),6,18,Silver,false,false,570);
+                float width=Mathf.Min(controls.Pad?438:570,c.Measure(logged,18,false));
+                bool inspect=Hover(728-width,1,width,26);
+                c.Label(logged,728-width,6,18,inspect?Amber:Silver,false,false,width);
+                if(Ready&&controls.Click&&inspect) { InspectAccount();return false; }
                 bool logout=Hover(730,1,70,26);
                 c.Label("log out",765,6,18,logout?Amber:0xffffff,true,true,63);
-                if(Ready&&controls.Click&&logout) { if(!review&&!profile.Forget()) { Notify("Could not remove saved login.");return false; } Title();return false; }
+                if(Ready&&controls.Click&&logout) { if(!ForgetThisLogin()) { Notify("Could not remove saved login.");return false; } Title();return false; }
             }
             if(roster) c.Label(account.Name,400,30,22,Silver,true,true,300);
             string credits=account.Credits.ToString(),fame=account.Fame.ToString();

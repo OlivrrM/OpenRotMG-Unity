@@ -11,9 +11,9 @@ using System.Text;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Json=System.Collections.Generic.Dictionary<string,object>;
-[assembly:System.Reflection.AssemblyVersion("0.6.22.0")]
+[assembly:System.Reflection.AssemblyVersion("0.6.23.0")]
 internal sealed class Manager : Form {
-    const string version="0.6.22";
+    const string version="0.6.23";
     const string releases="https://github.com/OlivrrM/OpenRotMG-Unity/releases";
     static readonly string root=AppDomain.CurrentDomain.BaseDirectory, data=Path.Combine(root,"data");
     static string dir,backup,db,logPath,loginFile,settings;

@@ -41,7 +41,7 @@
   function post(url, body) {
     if (!available || !url.startsWith(service + "/legacy-api/") || body.length > 32768) return 0;
     const path = url.slice(service.length);
-    if (!/^\/legacy-api\/(native-char\/(list|delete|fame)|account\/(purchaseCharSlot|register)|guild\/(listMembers|getBoard|setBoard))$/.test(path)) return 0;
+    if (!/^\/legacy-api\/(native-char\/(list|delete|fame)|account\/(purchaseCharSlot|register|verify|sendVerifyEmail|changePassword|forgotPassword)|guild\/(listMembers|getBoard|setBoard))$/.test(path)) return 0;
     const c = allocate();
     c.controller = new AbortController();
     fetch(local ? path : url, {

@@ -810,9 +810,22 @@ class Checks {
         string xml="<Chars maxNumChars='1'><Char id='1'><ObjectType>782</ObjectType><Level>1</Level></Char>"+
             "<Account><Name>Example</Name></Account><Servers><Server><DNS>game.openrotmg.org</DNS></Server></Servers></Chars>";
         Check(Account.Parse(xml).Characters[0].Type==782,"roster");
-        Check(Account.RegistrationError("test+guest@example.org","abcde","abcde")=="","registration accepts email aliases");
-        Check(Account.RegistrationError("no@email","12345","12345")!=""&&Account.RegistrationError("test@example.org","1234","1234")!="","reject bad address and short password");
-        Check(Account.RegistrationError("test@example.org","12345","123456")!=""&&Account.RegistrationError("test@example.org",new string('x',129),new string('x',129))!="","reject mismatched or long password");
+        Check(Account.RegistrationError("test+guest@example.org","abcde","abcde",true)=="","registration accepts email aliases");
+        Check(Account.RegistrationError("test@example.org","abcde","abcde",false)=="Must agree to register","requires explicit terms acceptance");
+        Check(Account.RegistrationError("no@email","12345","12345",true)!=""&&Account.RegistrationError("test@example.org","1234","1234",true)!="","reject bad address and short password");
+        Check(Account.RegistrationError("test@example.org","12345","123456",true)!=""&&Account.RegistrationError("test@example.org",new string('x',129),new string('x',129),true)!="","reject mismatched or long password");
+        bool verified;
+        Check(Account.TryVerify("<Account/>",out verified)&&!verified,"unverified account");
+        Check(Account.TryVerify("<Account><VerifiedEmail/></Account>",out verified)&&verified,"verified account marker");
+        Check(Account.TryVerify("<Account><Other><VerifiedEmail/></Other></Account>",out verified)&&!verified,"verified marker must be a direct child");
+        Check(!Account.TryVerify("<Error>invalid</Error>",out verified)&&!Account.TryVerify("<Account>",out verified)&&!Account.TryVerify("<!DOCTYPE Account><Account/>",out verified),"reject bad account responses");
+        var reset=Account.AccountForm(Account.ForgotPath,"test@example.org","hidden","hidden");
+        Check(reset.Count==1&&reset["guid"]=="test@example.org","reset never sends a password");
+        var change=Account.AccountForm(Account.ChangePath,"test@example.org","old-pass","new-pass");
+        Check(change.Count==3&&change["password"]=="old-pass"&&change["newPassword"]=="new-pass","change authenticates with entered password");
+        var emailRequest=Account.AccountForm(Account.EmailPath,"test@example.org","example","unused");
+        Check(emailRequest.Count==2&&emailRequest["password"]=="example","mail verification requires credentials");
+        Check(!Account.Succeeded("<Error><Success/></Error>")&&Account.Succeeded("<Success />"),"only accept successful change response");
         var signup=Account.RegistrationForm("guestid","test+guest@example.org","test&+=123");
         Check(signup["guid"]=="guestid"&&signup["newGUID"]=="test+guest@example.org"&&signup["newPassword"]=="test&+=123"&&!signup.ContainsKey("password"),"registration converts guest with new credentials");
         Check(Account.RegistrationReply("<Success/>\n")==""&&Account.RegistrationReply("<Error>email already registered; sign in instead</Error>").Contains("Sign in")&&!Account.RegistrationReply("test&+=123").Contains("123"),"registration reply handling and redaction");

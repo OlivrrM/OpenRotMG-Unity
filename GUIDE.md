@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.22)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.23)
 
 ## Start playing
 
@@ -10,7 +10,16 @@
 
 If there is no verified address yet and the console cannot resolve `game.openrotmg.org` in 2.5 seconds, it tries the last authenticated IPv4 address or a bundled address for that service. Login still checks the original hostname and certificate. The game connection can reuse that address only for the same server. A change of server IP can make the fallback stale. Login and world entry have separate error messages. **Login TCP 443** means the game could not reach the HTTPS service. **TLS handshake** means it connected but could not complete secure login. Check the console clock and the two plugin files. **Roster response** means it is waiting for the character list. **Realm TCP 2050** means the list loaded but the game socket could not connect. Check outbound access on the indicated port. Port forwarding is unnecessary. A console that restricts title traffic to trusted services may still prevent direct play.
 
-**Online play** — Open **Play** and choose **Play as guest**, **Sign in** or **Register**. To register, enter an email address and repeat your new password in the confirmation field. Registration keeps this device’s online guest characters and progress. After the server accepts the registration, the client signs in automatically. Use the email and password for future sign-ins. If the connection drops while registering, try signing in first. Select account on the title screen to open the sign-in dialog directly. Choose a character, or choose New character and an unlocked class. A new account starts with Wizard. Move up from the Nexus spawn to find realm portals. Stand on a portal and use the enter control. Escape to the Nexus before losing all HP. Menus do not pause the online world. The client uses the official HTTPS roster endpoint and the game host returned by OpenRotMG over TCP port 2050. Guest access is device specific. Remembering credentials is opt-in on supported native devices.
+**Online play** — Open **Play** and choose **Play as guest**, **Sign in** or **Register**. Choose a character, or choose New character and an unlocked class. A new account starts with Wizard. Move up from the Nexus spawn to find realm portals. Stand on a portal and use the enter control. Escape to the Nexus before losing all HP. Menus do not pause the online world. The client uses the official HTTPS roster endpoint and the game host returned by OpenRotMG over TCP port 2050. Guest access is device specific. Remembering credentials is opt-in on supported native devices.
+
+### Online accounts
+
+- **Register** from Play on the device where you played as a guest. Enter your email, type your password twice and check the agreement box. Registration keeps your online guest characters and progress. If the connection drops during registration, try signing in before you register again.
+- **Terms of Use** opens the [original Flash link](https://www.realmofthemadgod.com/TermsofUse.html) separately from the checkbox. That page returned HTTP 404 when checked for this release. Xbox 360 displays the address.
+- **Current account** opens after registration or sign-in. Choose **Continue** to select a character. To reopen the dialog, select your email on the character screen or press **Y** on a controller.
+- **Verify email** sends a link to your inbox. Check spam too. Follow the link to confirm, then reopen the account dialog to refresh the status.
+- **Change password** asks for your current password and the new one twice. **Not you?** switches back to sign-in and removes a matching saved login.
+- **Forgot your password?** on the sign-in screen requests a reset link. Wait at least a minute between verification and reset requests. The server limits both together.
 
 ### Windows singleplayer
 
@@ -297,7 +306,7 @@ Update the download links. Rebuild affected players and bump the Android version
 
 An instrumented Xbox 360 Master player running in Xenia Canary loaded the guest roster, opened the official game socket on port 2050, entered the Nexus and received five world ticks. The diagnostic guest launcher is excluded from the release. Reaching the Nexus in Xenia does not establish whether a physical console permits these connections. A Windows test of the fallback also succeeded with forced DNS failure.
 
-Windows testing included guest sign-in, the live Nexus map stream, character fame updates, the local server and packet fixtures. Local tests cover protocol framing, timing, movement, equipment, trade messages, portable maps, local Realm entry, return to Nexus, death and saved-character recovery. The server does not report the client software used by the other players. A live teleport, realm combat, trade settlement, individual class behaviors, physical Xbox networking, controller feel, save-device behavior and performance still require play testing. Shop purchases, renaming, slot purchases and character deletion have not been exercised on live accounts. Registration and guest conversion were tested against an isolated local copy of the server. Guild administration, parts of the trade interface and some class-specific features remain incomplete.
+Windows testing included guest sign-in, the live Nexus map stream, character fame updates, the local server and packet fixtures. Local tests cover protocol framing, timing, movement, equipment, trade messages, portable maps, local Realm entry, return to Nexus, death and saved-character recovery. The server does not report the client software used by the other players. A live teleport, realm combat, trade settlement, individual class behaviors, physical Xbox networking, controller feel, save-device behavior and performance still require play testing. Shop purchases, renaming, slot purchases and character deletion have not been exercised on live accounts. Registration, guest conversion, verification, password changes and reset requests were tested against an isolated local server with a test inbox. Live email delivery remains unverified. Guild administration, parts of the trade interface and some class-specific features remain incomplete.
 
 ### Xbox 360 hardware checklist
 

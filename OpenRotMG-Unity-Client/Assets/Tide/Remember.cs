@@ -96,14 +96,12 @@ namespace Tide {
         bool remember,stored,canStore;
         string loginNote="";
         void LoginChoice() {
-            user=password=""; field=0; symbols=uppercase=false; remember=false; loginNote="";
+            RememberAccountOrigin();
+            field=0; symbols=uppercase=false; remember=false; loginNote="";
             stored=!review&&profile.SavedLogin;
             canStore=!review&&profile.CanRemember;
-#if UNITY_WEBGL && !UNITY_EDITOR
-            Go(Page.Login);
-#else
-            Go(Page.LoginChoice);
-#endif
+            if(!canStore&&!stored) OpenAccount(AccountView.SignIn);
+            else Go(Page.LoginChoice);
         }
         void LoginPicker() {
             Panel("Sign In","OpenRotMG.org");
@@ -112,15 +110,18 @@ namespace Tide {
             int i=0;
             if(stored) {
                 if(Row(i++,"Use saved login",117)) {
-                    if(profile.Login(false,ref user,ref password)) SignIn(false);
-                    else { user=password=""; loginNote="Cannot unlock this login. Check your installation key."; }
+                    string name="",secret="";
+                    if(profile.Login(false,ref name,ref secret)) {
+                        OpenAccount(AccountView.SignIn,name);loginFields[1]=secret;SubmitAccount();
+                    }
+                    else loginNote="Cannot unlock this login. Check your installation key.";
                     return;
                 }
             }
-            if(Row(i,"Sign in once",117+32*i)) { Go(Page.Login); return; }
+            if(Row(i,"Sign in once",117+32*i)) { OpenAccount(AccountView.SignIn); return; }
             i++;
             if(canStore) {
-                if(Row(i,stored?"Replace saved login":"Sign in and remember me",117+32*i)) { remember=true;Go(Page.Login);return; }
+                if(Row(i,stored?"Replace saved login":"Sign in and remember me",117+32*i)) { OpenAccount(AccountView.SignIn);remember=true;return; }
                 i++;
             }
             if(stored) {
@@ -131,7 +132,7 @@ namespace Tide {
                 }
                 i++;
             }
-            if(Row(i,"Back",117+32*i)||Back) { remember=false; Go(Page.Online);return; }
+            if(Row(i,"Back",117+32*i)||Back) { remember=false; Go(accountOrigin);return; }
             Hint(loginNote!=""?loginNote:TouchDeck.Mobile?"This device only keeps your password for the session.":canStore?"Only remember your login on a private profile.":"For saved login, run PrepareLogin.ps1 beside the XEX first.");
         }
     }
