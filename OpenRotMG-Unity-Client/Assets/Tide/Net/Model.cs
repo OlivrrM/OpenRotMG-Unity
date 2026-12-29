@@ -154,13 +154,34 @@ namespace Tide.Net {
         public int Badge { get { return HasFame?FameRank.Of(Stat[57]):0; } }
         public bool Critical { get { return Kind.Player && Life>0 && Life*5L<Stat[0]; } }
         public float X,Y,TargetX,TargetY,Delay,Flash;
+        // Only timed entrances have Decay in the 123.5.1 actors.xml. Static
+        // map portals, Nexus exits and Workshop doors must never count down.
+        public int PortalExpiry;
+        public static int PortalLifetime(int type) {
+            switch(type) {
+                case 0x70c: case 0x717: case 0x718: case 0x719: case 0x71a: case 0x71b:
+                case 0x72c: case 0x730: case 0x733: case 0x739: case 0x741: case 0x742:
+                case 0x890: return 30000;
+                case 0x721: return 120000;
+                default: return 0;
+            }
+        }
+        public float PortalWarning(int now) {
+            int left=PortalExpiry-now;
+            // No lifetime stat is sent for Decay. Use the game's five-second
+            // white warning pattern with the same half-sine as Flash effect 15.
+            return PortalExpiry>0&&left>0&&left<=5000?Pulse(left,200):0;
+        }
+        static float Pulse(float remaining,float period) {
+            return .5f*(float)Math.Sin(Math.PI*(remaining%period)/period);
+        }
         // SHOW_EFFECT 15 is a timed colour pulse, independent of damage.
         public int PulseColor;
         public float PulsePeriod,PulseRemaining;
         public float PulseStrength {
             get {
                 if(PulseRemaining<=0||PulsePeriod<=0) return 0;
-                return .5f*(float)Math.Sin(Math.PI*(PulseRemaining%PulsePeriod)/PulsePeriod);
+                return Pulse(PulseRemaining,PulsePeriod);
             }
         }
         public bool DamageTint(bool enhanced,bool flashing) {
@@ -274,6 +295,7 @@ namespace Tide.Net {
         public int Color;
     }
     public abstract partial class World {
+        public virtual int PortalClock { get { return 0; } }
         public abstract void Home();
         public abstract void Enter();
         public abstract void Use(int index,float x,float y);

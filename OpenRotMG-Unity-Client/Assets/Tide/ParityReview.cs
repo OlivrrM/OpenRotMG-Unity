@@ -807,6 +807,13 @@ namespace Tide {
             world.Actors[106]=cave;
             if(!cave.Kind.Portal||c.Catalog.Find(cave.Type).ShowName) throw new InvalidOperationException("Dungeon label");
             yield return null;yield return new WaitForEndOfFrame();Capture("DungeonEntrance");
+            int previousClock=remote.Clock;
+            cave.Place(me.X+1.5f,me.Y-1);
+            cave.PortalExpiry=30000;remote.Clock=24900;
+            yield return null;yield return new WaitForEndOfFrame();Capture("PortalBefore");
+            remote.Clock=25100;
+            yield return null;yield return new WaitForEndOfFrame();Capture("PortalWarning");
+            cave.PortalExpiry=0;remote.Clock=previousClock;cave.Place(me.X,me.Y-.45f);
             loot.Place(cave.X,cave.Y);world.Actors[loot.Id]=loot;
             int[] lootItems={0xa23,0xa22,0x707,0xaec,0xa97,0x152d,0xa2e,0x1541};
             for(int j=0;j<8;j++) {

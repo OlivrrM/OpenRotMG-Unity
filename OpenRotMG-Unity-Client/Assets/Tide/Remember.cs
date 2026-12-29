@@ -25,6 +25,58 @@ namespace Tide {
             if(Temporary||!opened) return false;
             sealedLogin=""; Save(); return true;
         }
+#elif UNITY_ANDROID && !UNITY_EDITOR
+        const string LoginPlugin="org.openrotmg.unityclient.LoginKeys";
+        const string LoginPref="OpenRotMG.SavedLogin.v1";
+        public bool CanRemember {
+            get {
+                try {
+                    using(var plugin=new AndroidJavaClass(LoginPlugin)) return plugin.CallStatic<bool>("available");
+                } catch(Exception) { return false; }
+            }
+        }
+        public bool SavedLogin { get { return PlayerPrefs.HasKey(LoginPref); } }
+        public bool Login(bool store,ref string user,ref string password) {
+            byte[] key=null,check=null;
+            try {
+                using(var plugin=new AndroidJavaClass(LoginPlugin)) {
+                    if(!store) {
+                        string record=PlayerPrefs.GetString(LoginPref,"");
+                        if(record.Length>3200) return false;
+                        string[] parts=record.Split('.');
+                        if(parts.Length!=2) return false;
+                        key=plugin.CallStatic<byte[]>("unwrap",Convert.FromBase64String(parts[0]));
+                        return key!=null&&LoginEnvelope.Open(key,parts[1],out user,out password);
+                    }
+                    key=plugin.CallStatic<byte[]>("fresh");
+                    if(key==null||key.Length!=64) return false;
+                    byte[] wrapped;
+                    using(var player=new AndroidJavaClass("com.unity3d.player.UnityPlayer"))
+                    using(var activity=player.GetStatic<AndroidJavaObject>("currentActivity"))
+                        wrapped=plugin.CallStatic<byte[]>("wrap",activity,key);
+                    if(wrapped==null||wrapped.Length==0) return false;
+                    // Read back through the device provider before replacing a working login.
+                    check=plugin.CallStatic<byte[]>("unwrap",wrapped);
+                    string blob=LoginEnvelope.Protect(key,user,password),name,pass;
+                    if(check==null||!LoginEnvelope.Open(check,blob,out name,out pass)||name!=user||pass!=password) return false;
+                    PlayerPrefs.SetString(LoginPref,Convert.ToBase64String(wrapped)+"."+blob);
+                    PlayerPrefs.Save();
+                    return true;
+                }
+            } catch(Exception) { return false; }
+            finally {
+                if(key!=null) Array.Clear(key,0,key.Length);
+                if(check!=null) Array.Clear(check,0,check.Length);
+            }
+        }
+        public bool Forget() {
+            try {
+                PlayerPrefs.DeleteKey(LoginPref);
+                PlayerPrefs.Save();
+                using(var plugin=new AndroidJavaClass(LoginPlugin)) plugin.CallStatic("clear");
+                return true;
+            } catch(Exception) { return false; }
+        }
 #elif UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
         const string Target="OpenRotMG-Unity/game.openrotmg.org";
         [StructLayout(LayoutKind.Sequential,CharSet=CharSet.Unicode)]
@@ -133,7 +185,7 @@ namespace Tide {
                 i++;
             }
             if(Row(i,"Back",117+32*i)||Back) { remember=false; Go(accountOrigin);return; }
-            Hint(loginNote!=""?loginNote:TouchDeck.Mobile?"This device only keeps your password for the session.":canStore?"Only remember your login on a private profile.":"For saved login, run PrepareLogin.ps1 beside the XEX first.");
+            Hint(loginNote!=""?loginNote:canStore?"Only remember your login on a private device.":TouchDeck.Mobile?"Secure storage unavailable. Sign in once.":"For saved login, run PrepareLogin.ps1 beside the XEX first.");
         }
     }
 }

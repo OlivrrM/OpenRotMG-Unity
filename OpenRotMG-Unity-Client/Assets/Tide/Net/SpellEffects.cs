@@ -61,6 +61,8 @@ namespace Tide.Net {
             Actors.TryGetValue(target,out a);
             if(kind==15) {
                 if(a!=null&&x>0&&x<=3600&&y>=1&&y<=10000) {
+                    // The server knows the real start time, even for late arrivals.
+                    if(a.Kind.Portal) a.PortalExpiry=0;
                     a.PulseColor=color;a.PulsePeriod=x;a.PulseRemaining=x*(int)y;
                 }
                 return;

@@ -45,4 +45,5 @@
 *.jks
 *.apk
 *.idsig
+**/Plugins/Android/LoginKeys.jar*
 /Tools/WebBridge/target/

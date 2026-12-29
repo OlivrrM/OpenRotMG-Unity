@@ -1,6 +1,6 @@
 # OpenRotMG-Unity player and build guide
 
-[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.23)
+[Download the builds](https://github.com/OlivrrM/OpenRotMG-Unity/releases/tag/v0.6.24)
 
 ## Start playing
 
@@ -45,7 +45,7 @@ The [original launcher](https://openrotmg.org/single-player/) serves a browser g
 
 The portable simulation reads the supplied Nexus, Vault, 2048×2048 Realm, Pirate Cave, Undead Lair and Oryx's Chamber maps. It runs in the client with nine active 16×16 blocks, 20 enemy updates per second and no bots. It has one character slot. The Windows version runs the Rust server. Portable play uses simplified enemy behavior, abilities, equipment progression and loot. Defeat five Realm enemies to open a Pirate Cave, twelve for an Undead Lair and twenty-four for Oryx's Chamber. No online accounts, merchants, guilds or paid currency are used in portable play.
 
-**Android** — Install the signed APK on a device that can run 32-bit ARMv7 apps. This Unity 5.4.1f1 build declares API 9 as its minimum and targets API 26. ARM64-only systems are incompatible. Test a guest first. Compatibility with individual devices, old HTTPS stacks and recent Android releases still needs testing. Older GPUs use the lightweight classic renderer. Rotate the phone to switch between [landscape](Docs/Compact.png) and [portrait](Docs/Portrait.png). Android keeps your password only for the current session.
+**Android** — Install the signed APK on a device that can run 32-bit ARMv7 apps. This Unity 5.4.1f1 build declares API 9 as its minimum and targets API 26. ARM64-only systems are incompatible. Test a guest first. Compatibility with individual devices, old HTTPS stacks and recent Android releases still needs testing. Older GPUs use the lightweight classic renderer. Rotate the phone to switch between [landscape](Docs/Compact.png) and [portrait](Docs/Portrait.png). On Android 4.3 or newer, open **Play → Sign in → Sign in and remember me** to [save your login](#remembering-your-login) if secure storage is available.
 
 - Hold the left stick to move. Hold the right stick to shoot and slide your thumb to move the cursor. Lift your thumb to stop shooting. The cursor stays put.
 - Tap the right stick to click at the cursor. Slide it to move away from a nearby player, chat name or sidebar button without activating it. The stick also works inside the player menu. To drag an item, position the cursor over it, lift, then press the stick again and slide. Lift to drop it. Direct taps still work. Shooting pauses over the sidebar.
@@ -61,8 +61,9 @@ Choose **Play → Tutorial** for the supplied tutorial and Kitchen on any platfo
 
 ### Remembering your login
 
-Choose **Sign in and remember me** on a private system. On Windows and Xbox 360 the game stores both the account identifier and password after a successful online roster request. **Use saved login** signs in without retyping either value. **Sign in once** keeps the existing saved entry. Use **Forget saved login** to remove it. The explicit roster logout also clears it. Returning to the title leaves the saved entry available.
+Choose **Sign in and remember me** on a private system. On Windows, supported Android devices and Xbox 360 the game stores both the account identifier and password after a successful online roster request. **Use saved login** signs in without retyping either value. **Sign in once** keeps the existing saved entry. Use **Forget saved login** to remove it. The explicit roster logout also clears it. Returning to the title leaves the saved entry available.
 
+* Android saves the encrypted login on the device and protects its keys with [Android Keystore](https://developer.android.com/privacy-and-security/keystore). Anyone who can use the unlocked game can select **Use saved login**. Android versions older than 4.3 and devices without a working Keystore support session-only sign-in. If you lose access after a device change, forget the saved login and sign in again.
 * Windows uses a local generic credential under your [Windows account](https://learn.microsoft.com/en-us/windows/win32/api/wincred/ns-wincred-credentialw). Software running as that user can read it.
 * On Xbox 360, sign in on controller one and select storage. Before copying the extracted release from Windows, run `./PrepareLogin.ps1` from PowerShell in the directory containing `default.xex`. This creates a private random 64-byte `OpenRotMG.localkey`. Keep it beside the XEX and carry it forward when updating. Setup leaves any existing key untouched. Sign-in remains available without a key, with remembering disabled.
 * The console player save contains an AES-CBC encrypted login with HMAC-SHA256 authentication. The installation file holds the separate encryption and authentication keys. Anyone with both the save and key could recover the login. Never upload or share a prepared game folder. If the key is lost, forget the old entry and sign in again with a newly prepared installation. Wait for saving to finish before exiting.
@@ -163,6 +164,8 @@ Use **Files → Export everything** or Ctrl + S to save a single **.realm** bund
 ## Portal names
 
 **Shift-click a dungeon entrance** in the world or its **Enter** panel to call it in chat. For example, Snake Pit sends `snake here` and Undead Lair sends `UDL here`. Each portal has its own 10-second cooldown. Three separate drops can be called immediately, even if they lead to the same dungeon. A blocked call shows a private countdown. Clicking **Enter** normally still enters the dungeon.
+
+Timed dungeon entrances pulse white during their last five seconds. **Flashing** controls this warning in both graphics modes. A server flash takes priority. Without one, online timing starts when the portal first comes into view, so you might miss the warning if you arrive late. Only the server closes online entrances. In lightweight singleplayer, dropped Pirate Cave and Undead Lair entrances last 30 seconds, even if you walk away. Permanent return portals stay open.
 
 The realm entrances in the Nexus show the realm name and player count. Object names, including gravestones and Realm entrances, stay fixed to the object. Players walk in front of the lettering. For a dungeon such as Pirate Cave, stand by the entrance to see its name in the lower right above **Enter**.
 
@@ -284,7 +287,9 @@ python Tools/PortableWorld.py
 .\Tools\Review.ps1 -Solo
 python Tools/BuildConsoleTls.py
 .\Tools\Build.ps1 ConsoleBuild
-# Android requires the Android module, SDK and JDK. Signing uses Android Studio and Build Tools 36.
+# Android requires the Android module, SDK Platform 23 and a JDK 8 on PATH.
+# Build.ps1 compiles the Keystore plugin before Unity. For editor builds run Tools/BuildAndroidLogin.ps1 first.
+# Signing uses Android Studio and Build Tools 36.
 .\Tools\Build.ps1 Android
 .\Tools\SignAndroid.ps1
 python Tools/Package.py

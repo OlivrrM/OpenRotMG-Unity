@@ -187,6 +187,15 @@ namespace Tide.Net {
                 int expected=i==24?0xd7b:i%12==0?0x71a:i%5==0?0x717:0;
                 if(expected!=0)Expect(w.loose[w.loose.Count-1].Type==expected,"portal after "+i+" kills");
             }
+            Actor door=w.Leave(0x717,(int)h.X,(int)h.Y,"Pirate Cave");
+            Actor exitDoor=w.Leave(0x71d,(int)h.X,(int)h.Y,"Nexus");
+            Actor distant=w.Leave(0x71a,1,1,"Undead Lair");
+            w.Actors.Remove(distant.Id);
+            w.elapsed+=25.1f;w.ExpirePortals();
+            Expect(w.Actors.ContainsKey(door.Id)&&door.PortalWarning(w.PortalClock)>.49f,"active portal warning");
+            w.elapsed+=5;w.ExpirePortals();
+            Expect(!w.Actors.ContainsKey(door.Id)&&!w.loose.Contains(door)&&!w.loose.Contains(distant),"expire dropped portals including unloaded blocks");
+            Expect(w.Actors.ContainsKey(exitDoor.Id)&&exitDoor.PortalExpiry==0,"permanent return portal remains");
             for(int j=0;j<180;j++)w.Leave(0x500,(int)h.X,(int)h.Y,"Loot");
             Expect(w.loose.Count<=128,"bounded ground objects");
             w.Home();

@@ -54,6 +54,7 @@ sources = common + [root / n for n in ['Web/index.html','Tools/XboxBridge.py','T
 web_files=['index.html','online.js','jsencrypt.min.js','jsencrypt.LICENSE.txt']
 sources += [root/'Web'/f for f in web_files[1:]]
 sources += [root/'Tools/BuildWebLauncher.ps1',root/'Tests/WebTransport.js']
+sources += [root/'Tools/BuildAndroidLogin.ps1',root/'Tools/Android/LoginKeys.java']
 sources += [root/'Tools/WebBridge'/f for f in ('Cargo.toml','Cargo.lock','src/main.rs')]
 sources += [project/'Assets'/p for p in ('Plugins/WebGL.meta','Plugins/WebGL/OpenRealm.jslib','Plugins/WebGL/OpenRealm.jslib.meta')]
 sources += [project/'Assets'/p for p in ('Plugins.meta','Plugins/Android.meta',

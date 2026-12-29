@@ -15,6 +15,16 @@ namespace Tide.Net {
         // Remember dynamic drops and doors while their map block is inactive.
         // Object references keep partially looted slots intact. Never reuse across maps.
         readonly List<Actor> loose=new List<Actor>();
+        public override int PortalClock { get { return (int)(elapsed*1000); } }
+        void ExpirePortals() {
+            int now=PortalClock;
+            for(int i=loose.Count-1;i>=0;i--) {
+                Actor door=loose[i];
+                if(door.PortalExpiry==0||door.PortalExpiry>now) continue;
+                Actors.Remove(door.Id);
+                loose.RemoveAt(i);
+            }
+        }
         Actor Leave(int type,int x,int y,string name) {
             if(loose.Count>=128) {
                 int evict=loose.FindIndex(delegate(Actor a) {return a.Kind.Bag;});
@@ -23,6 +33,8 @@ namespace Tide.Net {
                 loose.RemoveAt(evict);
             }
             Actor spawned=Add(type,x,y,name);
+            int lifetime=Actor.PortalLifetime(type);
+            if(lifetime>0) spawned.PortalExpiry=PortalClock+lifetime;
             loose.Add(spawned);
             return spawned;
         }
@@ -301,6 +313,7 @@ namespace Tide.Net {
             else if(victim.Type==0x685||realmKills%5==0) Leave(Cave,x,y,"Pirate Cave");
         }
         void ServerTick(float dt,bool hazardous) {
+            ExpirePortals();
             UpdateBlocks();
             concealed-=dt;think-=dt;spawnClock-=dt;hazardClock-=dt;
             if(spawnClock<=0) { spawnClock=3;RebuildTargets();Populate(); }

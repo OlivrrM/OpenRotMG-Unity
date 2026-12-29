@@ -91,6 +91,25 @@ namespace Tide.Net {
             }
             return automatic;
         }
+        public override int PortalClock { get { return Clock; } }
+        // UPDATE removes objects outside the view. Keep the original deadline
+        // by server object ID across re-entry, for at most the object's lifetime.
+        readonly Dictionary<int,int> portalDeadlines=new Dictionary<int,int>();
+        readonly Queue<int> portalOrder=new Queue<int>();
+        void ObservePortal(Actor a) {
+            int lifetime=Actor.PortalLifetime(a.Type);
+            // The Incantation opens a native Dungeon Portal for 2400 x 50 ms.
+            if(a.Type==0x700&&Map=="Oryx's Chamber") lifetime=120000;
+            if(lifetime==0) return;
+            int expiry;
+            if(!portalDeadlines.TryGetValue(a.Id,out expiry)) {
+                while(portalOrder.Count>0&&(portalOrder.Count>=512||portalDeadlines[portalOrder.Peek()]<=Clock))
+                    portalDeadlines.Remove(portalOrder.Dequeue());
+                portalDeadlines[a.Id]=expiry=Clock+lifetime;
+                portalOrder.Enqueue(a.Id);
+            }
+            a.PortalExpiry=expiry;
+        }
         void Status(Reader r,int type) {
             int id=r.Int();
             float x=r.Real(), y=r.Real();
@@ -99,6 +118,7 @@ namespace Tide.Net {
                 a=new Actor(id,type,types.Get(type));
                 a.Place(x,y);
                 Actors[id]=a;
+                if(a.Kind.Portal) ObservePortal(a);
                 if(a.Kind.Bag && Me!=null && Me.Distance2(x,y)<100) Cue(a.Type,11);
             } else if(Actors.TryGetValue(id,out a) && id!=Self) {
                 a.MoveTo(x,y,interpolation);

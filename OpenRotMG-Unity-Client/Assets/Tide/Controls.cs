@@ -313,7 +313,7 @@ namespace Tide {
             "Show soft halos around world sprites.",
             "Show pixel bursts from hits and deaths.",
             "Show ability and healing particles. Area warnings always stay visible.",
-            "Show timed enemy flashes. Enhanced Graphics also tints enemies on impact.",
+            "Flash enemies and expiring portals. Enhanced Graphics also tints enemies on impact.",
             "Enemy damage numbers change from green to red as health falls.",
             "Show health bars under other players.","Show enemy health bars.",
             "Always show XP or fame, HP and MP values in the sidebar.",

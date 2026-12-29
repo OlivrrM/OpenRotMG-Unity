@@ -2,6 +2,7 @@ param([ValidateSet("Prepare","Targets","Windows","Windows64","ConsoleBuild","And
       [string]$EditorPath="C:\Program Files\Unity\Editor\Unity.exe")
 $ErrorActionPreference="Stop"
 $workspace=Split-Path $PSScriptRoot
+if ($Action -eq 'Android') { & (Join-Path $PSScriptRoot 'BuildAndroidLogin.ps1') }
 $project=Join-Path $workspace "OpenRotMG-Unity-Client"
 $editor=(Resolve-Path -LiteralPath $EditorPath).Path
 $log=Join-Path $workspace "Logs\$Action.log"
